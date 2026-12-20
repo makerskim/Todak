@@ -1,6 +1,6 @@
 // 서비스 워커: 앱 파일과 글꼴은 저장해 둔 것을 먼저 쓰고(없으면 받아서 저장), 다른 출처(앱스 스크립트)와 POST는 건드리지 않는다.
-// 앱 파일을 고쳐 올릴 때마다 VERSION을 올려야 휴대폰이 새로 받는다.
-const VERSION = 'todak-v1';
+// 앱 파일을 고친 뒤에는 `npm run sw:version`으로 VERSION을 새로 계산해야 휴대폰이 새로 받는다(안 하면 tests/unit/sw-version.test.mjs가 실패).
+const VERSION = 'todak-cab8e845fb';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'fonts/pretendard/pretendard.css',
   'css/tokens.css', 'css/app.css', 'css/motion.css',
@@ -10,7 +10,7 @@ const CORE = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -30,7 +30,7 @@ self.addEventListener('fetch', (e) => {
       : await cache.match(req);
     if (hit) return hit;
     const res = await fetch(req);
-    if (res.ok && res.type === 'basic') cache.put(req, res.clone());
+    if (res.status === 200 && res.type === 'basic') cache.put(req, res.clone());
     return res;
   })());
 });

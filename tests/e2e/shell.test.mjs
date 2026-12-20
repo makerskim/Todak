@@ -252,3 +252,32 @@ test('동작 줄이기: 시트 움직임 시간 0', async () => {
     } finally { await ctx.close(); }
   }
 });
+
+test('밀어도 다음 탭을 삼키지 않음(클릭 없는 터치), 늦게 등록한 화면은 mount 없이 unmount 안 됨', async () => {
+  const { ctx, page, errors } = await open({ width: 375, scheme: 'light', key: 'k' });
+  try {
+    await page.goto(srv.url + '/'); await page.waitForSelector('.tabbar button');
+    await page.evaluate(async () => {
+      const { swipeRow } = await import('/js/ui/swipe.js'); const { h } = await import('/js/ui/dom.js');
+      window.__clicks = 0;
+      const row = h('div', { class: 'it', id: 'r2' }, h('div', { class: 'fg', style: 'min-height:58px', onclick: () => { window.__clicks++; } }, '행'));
+      document.body.append(row); swipeRow(row, { actions: [{ label: '수정', cls: 'e' }, { label: '삭제', cls: 'd' }] });
+      const fg = row.querySelector('.fg'); const r = fg.getBoundingClientRect();
+      const ev = (t, x) => fg.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: r.top + 10 }));
+      ev('pointerdown', r.right - 20); ev('pointermove', r.right - 60); ev('pointermove', r.right - 200); ev('pointerup', r.right - 200); // 클릭 없음
+    });
+    assert.equal(await page.locator('#r2.swiped').count(), 1);
+    await page.waitForTimeout(150);
+    await page.locator('#r2 .fg').click({ position: { x: 250, y: 10 }, force: true });
+    assert.equal(await page.evaluate(() => window.__clicks), 1, '다음 탭이 먹혀야 함');
+
+    const log = await page.evaluate(async () => {
+      const { registerScreen } = await import('/js/shell.js'); window.__l = [];
+      registerScreen('home', { mount() { window.__l.push('mount'); }, unmount() { window.__l.push('unmount'); } });
+      document.querySelector('.tabbar button[data-tab=today]').click();
+      return window.__l;
+    });
+    assert.deepEqual(log, ['mount', 'unmount']);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
