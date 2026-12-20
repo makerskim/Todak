@@ -43,7 +43,7 @@ export function wheelSheet(baby, { item, which, t, other, otherLabel, onSave, on
   paint(p0.hh, p0.mm);
   function go() {
     if (save.classList.contains('off')) return;
-    s.close(true);
+    if (!s.close(true)) return;
     onSave(ms);
   }
   return s;
@@ -86,7 +86,7 @@ export function mlSheet(baby, { title, sub, value, kv = [], time, onSave, onClos
         kv.length ? h('div', { class: 'kv num' }, kv.flatMap(([k, v]) => [h('span', {}, k), h('b', {}, v)])) : null),
       rulerEl),
     time ? h('div', { class: 'fields num', style: 'margin-top:0' }, h('button', { type: 'button', class: 'f tap', onclick: time.onClick }, '시간', timeB)) : null,
-    button('cta tap', '저장', () => { s.close(true); onSave(r.get()); }));
+    button('cta tap', '저장', () => { if (s.close(true)) onSave(r.get()); }));
   const s = sheet(baby, content, { onClose });
   const r = mlRuler(rulerEl, { value, onChange: (v) => { mv.textContent = v; bt.set(v); } });
   return {
@@ -117,8 +117,8 @@ export function pooSheet(baby, start, onDone) {
   const picked = (g) => g.querySelector('.sel')?.textContent || '';
   const content = h('div', {}, head(baby, `${baby.name} 대변`, hm(start)),
     h('div', { class: 'sl' }, '색'), gc, h('div', { class: 'sl' }, '묽기'), gk,
-    h('div', { class: 'row2' }, button('cta soft tap', '건너뛰기', () => { s.close(true); onDone(''); }),
-      button('cta tap', '저장', () => { s.close(true); onDone([picked(gc), picked(gk)].filter(Boolean).join('/')); })));
+    h('div', { class: 'row2' }, button('cta soft tap', '건너뛰기', () => { if (s.close(true)) onDone(''); }),
+      button('cta tap', '저장', () => { if (s.close(true)) onDone([picked(gc), picked(gk)].filter(Boolean).join('/')); })));
   const s = sheet(baby, content, { onClose: () => onDone('') });
   return s;
 }

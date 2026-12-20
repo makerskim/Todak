@@ -25,13 +25,13 @@ export function openWrite(baby) {
   const save = button('cta tap off', '저장', () => {
     const memo = ta.value.trim();
     if (!memo) return;
-    s.close(true);
+    if (!s.close(true)) return;
     const rec = sync.addRecord({ babyId: baby.id, item: ITEM, start: now, memo });
     toast(`${baby.name} 특이사항 저장`, { sub: `${hm(now)} · ${short(memo)}`, actions: [{ label: '취소', fn: () => { sync.deleteRecord(rec.id); toast(`${baby.name} 특이사항 취소`); } }] });
   });
   ta.addEventListener('input', () => save.classList.toggle('off', !ta.value.trim()));
   const s = sheet(baby, h('div', {}, head(baby, `${baby.name} 특이사항`, `${md(now)} ${hm(now)}`), ta,
-    h('div', { class: 'row2' }, button('cta soft tap', '모아보기', () => { s.close(true); setTimeout(() => openAll(baby), 200); }), save)));
+    h('div', { class: 'row2' }, button('cta soft tap', '모아보기', () => { if (s.close(true)) setTimeout(() => openAll(baby), 200); }), save)));
 }
 
 export function openAll(baby) {
@@ -48,5 +48,5 @@ export function openAll(baby) {
     toast(`${baby.name} 특이사항 공유`, { sub: `${L.length}건` });
   };
   const s = sheet(baby, h('div', {}, head(baby, `${baby.name} 특이사항 모아보기`, `${L.length}건 · 최근 순`), list,
-    h('div', { class: 'row2' }, button('cta soft tap', '추가', () => { s.close(true); setTimeout(() => openWrite(baby), 200); }), button('cta tap', '공유', share))));
+    h('div', { class: 'row2' }, button('cta soft tap', '추가', () => { if (s.close(true)) setTimeout(() => openWrite(baby), 200); }), button('cta tap', '공유', share))));
 }

@@ -24,7 +24,7 @@ export function load() {
   if (!raw) return;
   try {
     const d = JSON.parse(raw);
-    state.records = new Map((d.records || []).map((r) => [r.id, r]));
+    state.records = new Map((d.records || []).map((r) => [r.id, numValue(r)]));
     state.babies = d.babies || []; state.family = d.family || [];
     state.settings = d.settings || {}; state.me = d.me || null; state.since = d.since || 0;
     state.held = new Map((d.held || []).map((r) => [r.id, r]));
@@ -39,6 +39,14 @@ export function reset() {
 
 // 받아온 것 합치기. 보낼 목록에 걸린 기록은 덮지 않음(isPending(rec)).
 // 건너뛴 서버 기록은 held에 두었다가, 걸린 op가 없어지면 releaseHeld가 다시 적용(받아오기 기준 시각이 지나가도 잃지 않게).
+// 시트의 값 칸은 글자 칸(약 이름 대비)이라 숫자가 글자로 돌아옴 → 숫자로, 비었거나 숫자가 아니면 null (R24)
+export function numValue(r) {
+  if (!r || typeof r.value === 'number' || r.value === null || r.value === undefined) return r;
+  const t = String(r.value).trim();
+  const n = t === '' ? NaN : Number(t);
+  return { ...r, value: Number.isFinite(n) ? n : null };
+}
+
 function applyServer(r) {
   if (r.deleted) state.records.delete(r.id);
   else state.records.set(r.id, r);
@@ -56,7 +64,8 @@ export function releaseHeld(isPending = () => false) {
 }
 
 export function merge(res, isPending = () => false) {
-  for (const r of res.records || []) {
+  for (const raw of res.records || []) {
+    const r = numValue(raw);
     const mine = state.records.get(r.id);
     if (isPending(r) || (mine && isPending(mine))) { state.held.set(r.id, r); continue; }
     state.held.delete(r.id);
@@ -72,7 +81,7 @@ export function merge(res, isPending = () => false) {
 }
 
 // 내가 바꾼 기록(또는 서버가 돌려준 기록)을 바로 반영. 삭제 표시된 것도 남겨 [되돌리기]가 가능.
-export function upsertLocal(rec) { state.records.set(rec.id, rec); changed(); }
+export function upsertLocal(rec) { const r = numValue(rec); state.records.set(r.id, r); changed(); }
 export function removeLocal(id) { if (state.records.delete(id)) changed(); }
 
 // 화면에 보일 기록(삭제 표시 제외)
