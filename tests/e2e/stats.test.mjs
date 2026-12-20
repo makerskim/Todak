@@ -7,7 +7,7 @@ import { startServer } from './server.mjs';
 import { setupFamily, seedBabies, serverRecs, openPhone, noHScroll } from './helpers.mjs';
 import { seedDays } from './seed.mjs';
 import { periodRange, feedStats, sleepStats, diaperStats, daily, change } from '../../app/js/stats.js';
-import { durText, kstParts } from '../../app/js/time.js';
+import { durText, kstParts, dayStart } from '../../app/js/time.js';
 
 const SHOTS = '/tmp/claude-0/s/454356523940/scratchpad/';
 mkdirSync(SHOTS, { recursive: true });
@@ -61,8 +61,9 @@ const live = (id) => recs.filter((r) => r.babyId === id);
 const rng = (kind) => periodRange(kind, NOW);
 function expected(id, kind) {
   const r = rng(kind), rs = live(id);
+  const bs = dayStart(BIRTH), cf = Math.max(r.from, bs), pf = Math.min(Math.max(r.prevFrom, bs), r.prevTo); // 태어나기 전 날은 뺌
   const f = (a, b) => feedStats(rs, id, a, b), s = (a, b) => sleepStats(rs, id, a, b), d = (a, b) => diaperStats(rs, id, a, b);
-  return { feed: [f(r.from, r.to), f(r.prevFrom, r.prevTo)], sleep: [s(r.from, r.to), s(r.prevFrom, r.prevTo)], diaper: [d(r.from, r.to), d(r.prevFrom, r.prevTo)] };
+  return { feed: [f(cf, r.to), f(pf, r.prevTo)], sleep: [s(cf, r.to), s(pf, r.prevTo)], diaper: [d(cf, r.to), d(pf, r.prevTo)] };
 }
 const dur = (m) => { const t = Math.round(m); return t >= 60 ? (t % 60 ? `${Math.floor(t / 60)}시간 ${t % 60}분` : `${Math.floor(t / 60)}시간`) : `${t}분`; };
 const pctText = (cur, prev) => { const c = change(cur, prev); return c.pct === null ? '' : `${c.up ? '+' : '−'}${c.pct}%`; };
@@ -155,19 +156,23 @@ test('기간 바꾸기: 3개월은 지난 기간 기록이 없어 증감 글자 
   const e3 = expected(babies[0].id, '3m');
   await until(async () => (await cnt(page, 'feed').innerText()) === String(e3.feed[0].dailyMl));
   assert.equal(e3.feed[1].dailyMl, 0);
+  // 태어난 지 49일: 하루 수유량 = 49일 동안의 합 ÷ 49 (태어나기 전 42일을 0으로 세지 않음)
+  const mlSum = live(babies[0].id).filter((x) => x.item === '분유' && x.start >= dayStart(BIRTH)).reduce((a, x) => a + x.ml, 0);
+  assert.equal(e3.feed[0].dailyMl, Math.round(mlSum / 49));
+  assert.equal(await card(page, 'feed').locator('.ch small').innerText(), `11.02 – 12.20`);
+  assert.equal(await card(page, 'feed').locator('svg.chart polyline').first().evaluate((e) => e.getAttribute('points').trim().split(/\s+/)[0].split(',')[0]).then((x) => Number(x) < 60), true, '추세선이 0 바닥에서 시작하지 않음');
   assert.equal(await exp(page, 'feed', 0).locator('em').count(), 0, '이전이 0이면 %를 안 보임');
   assert.ok((await card(page, 'feed').locator('.mini').nth(0).innerText()).includes('지난 3개월'));
   const pts = (key) => card(page, key).locator('svg.chart polyline').first().getAttribute('points').then((p) => p.trim().split(/\s+/).length);
-  assert.equal(await pts('feed'), 91);
+  assert.equal(await pts('feed'), 49, '태어난 날(D+49)부터');
   await period(page, '6개월');
   assert.ok((await card(page, 'feed').locator('.mini').nth(0).innerText()).includes('지난 6개월'));
-  assert.equal(await pts('feed'), 26);
+  assert.equal(await pts('feed'), 7);
   await period(page, '1년');
   assert.ok((await card(page, 'feed').locator('.mini').nth(0).innerText()).includes('지난해'));
   for (const key of ['feed', 'sleep', 'diaper']) { const n = await pts(key); assert.ok(n <= 53 && n > 1, `${key} ${n}`); }
-  assert.equal(await pts('feed'), 53);
   const r = rng('1y');
-  assert.equal(await card(page, 'feed').locator('.ch small').innerText(), `${dot(r.from)} – ${dot(r.to - 1)}`);
+  assert.equal(await card(page, 'feed').locator('.ch small').innerText(), `${dot(dayStart(BIRTH))} – ${dot(r.to - 1)}`);
   assert.deepEqual(errors, []);
 });
 
@@ -278,4 +283,21 @@ test('화면 찍기(375 밝게·어둡게 그래프·목록, 320 그래프)', as
     await page.screenshot({ path: `${SHOTS}stats-${mode === '목록' ? 'list' : 'graph'}-${width}-${scheme}.png`, fullPage: true });
     await ctx.close();
   }
+});
+
+test('증감 색: 줄거나 같으면 회색, 늘면 초록. 수면 눈금은 시간 단위이고 최소 2시간 폭', async () => {
+  const { page } = await phone();
+  await goStats(page);
+  await until(async () => (await cnt(page, 'feed').innerText()) !== '0');
+  const up = await exp(page, 'feed', 0).locator('em').evaluate((e) => getComputedStyle(e).color);
+  const ref = await page.evaluate(() => ({ up: getComputedStyle(document.documentElement).getPropertyValue('--up'), sub: getComputedStyle(document.documentElement).getPropertyValue('--sub') }));
+  assert.ok(up !== 'rgb(107, 112, 122)');
+  // 수면은 0% → 회색
+  const flat = await exp(page, 'sleep', 0).locator('em').evaluate((e) => [e.className, getComputedStyle(e).color]);
+  assert.equal(flat[0], 'dn');
+  assert.equal(flat[1], 'rgb(107, 112, 122)', JSON.stringify(ref));
+  const ticks = await card(page, 'sleep').locator('svg.chart text').evaluateAll((es) => es.map((e) => e.textContent));
+  const hours = ticks.filter((t) => /시간$/.test(t));
+  assert.ok(hours.length >= 2 && hours.every((t) => /^\d+시간$/.test(t)), ticks.join());
+  assert.ok(!ticks.some((t) => /\d\.\d시간/.test(t)));
 });

@@ -21,19 +21,19 @@ const sign = (c) => (c.pct === null || c.pct === 0 ? '' : c.up ? '+' : '−');
 
 // 카드 정의: 고리 숫자(값, 세어 올리는 모양, 단위), 추세선 눈금, 보조 줄
 const CARDS = [
-  { key: 'feed', ic: 'bottle', title: '하루 수유량', fmt: 'int', unit: 'ml', pick: (r) => r.feed.map((x) => x.dailyMl), tick: { unit: 1, f: (v) => `${Math.round(v)}ml` },
+  { key: 'feed', ic: 'bottle', title: '하루 수유량', fmt: 'int', unit: 'ml', pick: (r) => r.feed.map((x) => x.dailyMl), tick: { unit: 1, minSpan: 100, f: (v) => `${Math.round(v)}ml` },
     minis: [
       ['수유 간격', (r, i) => dur(r.feed[i].gapMin)],
       ['1회 양', (r, i) => (r.feed[i].perFeedMl ? `${r.feed[i].perFeedMl}ml` : DASH)],
       ['하루 횟수', (r, i) => `${r.feed[i].perDay}회`],
       ['모유 시간', (r, i) => dur(r.feed[i].breastMinPerDay)],
     ] },
-  { key: 'sleep', ic: 'moon', title: '하루 수면', fmt: 'dur', unit: '', pick: (r) => r.sleep.map((x) => x.dailyMin), tick: { unit: 60, f: (v) => `${Math.round(v / 6) / 10}시간`.replace('.0시간', '시간') },
+  { key: 'sleep', ic: 'moon', title: '하루 수면', fmt: 'dur', unit: '', pick: (r) => r.sleep.map((x) => x.dailyMin), tick: { unit: 60, minSpan: 120, f: (v) => (Math.round(v) % 60 === 0 ? `${Math.round(v) / 60}시간` : hmm(Math.round(v))) },
     minis: [
       ['밤 최장', (r, i) => dur(r.sleep[i].longestNightMin)],
       ['낮잠', (r, i) => `${r.sleep[i].napCount}회 · ${dur(r.sleep[i].napMin)}`],
     ] },
-  { key: 'diaper', ic: 'drop', title: '하루 기저귀', fmt: 'dec', unit: '회', pick: (r) => r.diaper.map((x) => x.total), tick: { unit: 1, f: (v) => `${Math.round(v * 10) / 10}회` },
+  { key: 'diaper', ic: 'drop', title: '하루 기저귀', fmt: 'dec', unit: '회', pick: (r) => r.diaper.map((x) => x.total), tick: { unit: 1, minSpan: 2, f: (v) => `${Math.round(v * 10) / 10}회` },
     minis: [
       ['소변', (r, i) => `${r.diaper[i].pee}회`],
       ['대변', (r, i) => `${r.diaper[i].poo}회`],
@@ -50,19 +50,19 @@ function ringValue(c, row, cur, prevVal) {
   if (!has) { v.append(h('span', { class: 'nov' }, '기록 없음')); return { v, ratio: 0, ch }; }
   v.append(cnt(cur, c.fmt));
   if (c.unit) v.append(h('small', {}, c.unit));
-  if (ch.pct !== null) v.append(h('em', {}, sign(ch), cnt(ch.pct, 'int'), '%'));
+  if (ch.pct !== null) v.append(h('em', { class: ch.up && ch.pct > 0 ? '' : 'dn' }, sign(ch), cnt(ch.pct, 'int'), '%'));
   return { v, ratio: prevVal ? cur / prevVal : cur > 0 ? 1 : 0, ch };
 }
 
 function trendSpec(c, model) {
   const { range } = model;
-  return { unit: c.tick.unit, tick: c.tick.f, startDay: model.chartFrom, endDay: range.to - 86400e3 };
+  return { unit: c.tick.unit, minSpan: c.tick.minSpan, tick: c.tick.f, names: model.rows.length > 1, endDay: range.to - 86400e3 };
 }
 
 function cardEl(c, model, multi) {
   const { rows, range } = model;
   const el = h('div', { class: 'card', 'data-card': c.key });
-  el.append(h('div', { class: 'ch' }, h('span', { html: icon(c.ic) }), c.title, h('small', { class: 'num' }, rangeLabel(range))));
+  el.append(h('div', { class: 'ch' }, h('span', { html: icon(c.ic) }), c.title, h('small', { class: 'num' }, rangeLabel({ from: model.labelFrom, to: range.to }))));
   if (!rows.some((r) => r.has[c.key])) { el.append(none()); return el; }
   const rv = h('div', { class: 'rv num' });
   const items = [];
@@ -81,7 +81,7 @@ function cardEl(c, model, multi) {
   const ch = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   ch.setAttribute('class', 'chart'); ch.setAttribute('width', '100%'); ch.setAttribute('role', 'img'); ch.setAttribute('aria-label', `${c.title} 추세선`);
   el.append(ch);
-  charts.push({ svg: ch, series: rows.map((r) => ({ id: r.baby.id, name: r.baby.name, vars: babyVars(r.baby), pts: r.trend[c.key] })), spec: trendSpec(c, model) });
+  charts.push({ svg: ch, series: rows.filter((r) => r.has[c.key]).map((r) => ({ id: r.baby.id, name: r.baby.name, vars: babyVars(r.baby), pts: r.trend[c.key] })), spec: trendSpec(c, model) });
   const prevLabel = PREV_LABEL[model.period];
   for (const [label, fn] of c.minis) {
     const side = h('b', {});
@@ -117,7 +117,7 @@ function tableEl(model, multi) {
       const d = row.days[i];
       cols.forEach(([k], j) => {
         const t = k === 'feed' ? d.ml : k === 'sleep' ? d.sleep : d.diapers;
-        tds.push(h('td', { class: 'num' + (j === 0 ? ' g' : '') }, k === 'sleep' ? hmm(t) : String(t)));
+        tds.push(h('td', { class: 'num' + (j === 0 ? ' g' : '') }, d.pre ? DASH : k === 'sleep' ? hmm(t) : String(t)));
       });
     });
     body.push(h('tr', {}, h('th', { scope: 'row', class: 'dc num' }, dot(rows[0].days[i].day)), tds));

@@ -23,11 +23,12 @@ export function niceTicks(lo, hi, unit = 1) {
 export function drawChart(svg, series, spec, W) {
   W = Math.round(W || svg.getBoundingClientRect().width) || 311;
   const L = 46, maxName = Math.max(...series.map((s) => [...s.name].slice(0, 4).length), 1);
-  const PR = series.length > 1 ? Math.min(12 + maxName * 13, 64) : 12;
+  const PR = spec.names ? Math.min(12 + maxName * 13, 64) : 12;
   const all = series.flatMap((s) => s.pts.map((p) => p.value));
   let lo = Math.min(...all), hi = Math.max(...all);
   if (!all.length) { lo = 0; hi = 1; }
-  const pad = (hi - lo) * 0.08 || spec.unit;
+  if (hi - lo < spec.minSpan) { const mid = (hi + lo) / 2; lo = mid - spec.minSpan / 2; hi = mid + spec.minSpan / 2; } // 잔물결이 크게 보이지 않게 최소 폭
+  const pad = (hi - lo) * 0.08;
   lo -= pad; hi += pad;
   const X = (i, n) => (n > 1 ? L + i * (W - PR - L - 4) / (n - 1) : L + (W - PR - L - 4) / 2);
   const Y = (v) => H - (v - lo) / (hi - lo) * (H - 12);
@@ -45,7 +46,7 @@ export function drawChart(svg, series, spec, W) {
   // 끝 이름이 겹치면 서로 밀어냄
   ends.sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 16) ends[i].y = ends[i - 1].y + 16;
-  if (series.length > 1) for (const e of ends) s += `<text ${FONT} x="${W - PR + 8}" y="${e.y + 4}" font-size="12.5" font-weight="700" fill="var(--ink)">${esc([...e.name].slice(0, 4).join(''))}</text>`;
+  if (spec.names) for (const e of ends) s += `<text ${FONT} x="${W - PR + 8}" y="${e.y + 4}" font-size="12.5" font-weight="700" fill="var(--ink)">${esc([...e.name].slice(0, 4).join(''))}</text>`;
   const first = series.find((x) => x.pts.length)?.pts;
   if (first) {
     s += `<text ${FONT} x="${L}" y="${H + 16}" font-size="12" font-weight="500" fill="var(--sub)">${dot(spec.startDay ?? first[0].day)}</text>`;
