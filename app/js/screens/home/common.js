@@ -53,11 +53,13 @@ let onClosed = () => {};
 /** 창이 닫힐 때마다(저장·취소 모두) 부를 함수: 홈이 미뤄 둔 다시 그리기 */
 export function setOnSheetClosed(fn) { onClosed = fn; }
 export function sheet(baby, content, opts = {}) {
+  // 한 번만 닫힘: 두 번째 close(true)는 false를 돌려주므로 저장 처리는 처음 한 번만(두 번 누름 막기)
+  let shut = false;
   const closed = () => queueMicrotask(() => onClosed());
-  const s = openSheet(content, { ...opts, onClose: () => { opts.onClose?.(); closed(); } });
+  const s = openSheet(content, { ...opts, onClose: () => { if (shut) return; shut = true; opts.onClose?.(); closed(); } });
   s.el.setAttribute('style', babyVars(baby));
   const close = s.close;
-  s.close = (saved) => { close(saved); closed(); };
+  s.close = (saved) => { if (shut) return false; shut = true; close(saved); closed(); return true; };
   return s;
 }
 export const sheetOpen = () => !!document.querySelector('.sheet:not(.closing)');
@@ -89,6 +91,6 @@ export function recText(r) {
   let main = r.item;
   if (typeof r.ml === 'number') main += ` ${r.ml}ml`;
   else if (r.item === '대변' && r.poo) main += ` ${pooText(r.poo)}`;
-  else if (r.item === '체온' && r.value !== null && r.value !== '') main += ` ${Number(r.value)}도`; // 값 칸은 글자로 돌아올 수 있음
+  else if (r.item === '체온' && typeof r.value === 'number') main += ` ${r.value}도`;
   return [main, r.end ? rangeText(r.start, r.end) : hm(r.start)];
 }

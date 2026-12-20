@@ -482,3 +482,36 @@ test('화면: 날짜, D+49, 백일까지 51일, 숨긴 아기 없음, 375 밝게
     await page.context().close();
   }
 });
+
+test('[저장]을 빠르게 두 번 눌러도 한 번만: 특이사항·체온·분유 종료', async () => {
+  const { page, errors } = await phone();
+  const ops = [];
+  page.on('request', (r) => { if (r.method() === 'POST') { try { const b = JSON.parse(r.postData()); if (b.a === 'ops') ops.push(...b.ops); } catch {} } });
+  // 화면 안에서 같은 순간 두 번(움직임과 상관없이 막는지) + 사람처럼 두 번 누름
+  const twice = (loc) => loc.evaluate((e) => { e.click(); e.click(); });
+  await card(page, '하준').locator('.memo').click();
+  await sheet(page).locator('textarea').fill('기침');
+  await twice(pill(sheet(page), '저장'));
+  await toastIs(page, '하준 특이사항 저장');
+  await card(page, '하준').getByRole('button', { name: '더보기', exact: true }).click();
+  await pill(sheet(page), '체온').click();
+  await sheet(page).getByLabel('체온').fill('37.2');
+  await pill(sheet(page), '저장').dblclick();
+  await toastIs(page, '하준 체온 37.2도 저장');
+  await act(page, '하준', '분유').click();
+  await page.clock.fastForward(10 * MIN);
+  await pill(live(page, '하준', '분유'), '종료').click();
+  await until(async () => (await sheet(page).locator('.mv').innerText()) === '120');
+  await twice(pill(sheet(page), '저장'));
+  await toastIs(page, '하준 분유 120ml 저장');
+  await until(async () => (await page.locator('.sheet').count()) === 0, 2000); // 닫히는 창이 빠진 뒤 새 양 창이 없어야 함
+  await until(async () => { const r = await serverRecs(srv, fam.k); return r.length === 3 && r.find((x) => x.item === '분유').ml === 120; });
+  await page.waitForTimeout(500);
+  const all = await serverRecs(srv, fam.k);
+  assert.deepEqual(all.map((r) => r.item).sort(), ['분유', '체온', '특이사항']);
+  assert.equal(all.find((r) => r.item === '체온').value, '37.2'); // 서버 칸은 글자, 화면 사본은 숫자(R24)
+  assert.equal(ops.filter((o) => o.t === 'add').length, 2);
+  assert.equal(ops.filter((o) => o.t === 'update').length, 1);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('bl.state')).records.find((r) => r.item === '체온').value), 37.2);
+  assert.deepEqual(errors, []);
+});

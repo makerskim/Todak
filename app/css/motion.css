@@ -56,3 +56,4 @@
 .tap{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
+.sheet.closing{pointer-events:none}

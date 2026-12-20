@@ -357,3 +357,16 @@ test('보낼 목록이 빠져 걸린 기록이 풀리면 구독자에게 알리�
   const saved = JSON.parse(localStorage.getItem('bl.state'));
   assert.ok(saved.records.some((r) => r.id === 'OTHER'), '풀린 기록도 저장');
 });
+
+test('받아온 기록의 value는 숫자로(글자 칸이라 글자로 옴), 비었거나 숫자가 아니면 null', async () => {
+  const rec = (id, value) => ({ id, babyId: 'b1', item: '체온', start: 1, end: null, ml: null, poo: null, value, memo: '', by: '엄마', created: 1, updated: 2, deleted: false });
+  STORE.merge({ now: 5, records: [rec('a', '37.5'), rec('b', ''), rec('c', null), rec('d', '해열제'), rec('e', 4.2), rec('f', ' 52 ')] });
+  const v = (id) => STORE.state.records.get(id).value;
+  assert.deepEqual(['a', 'b', 'c', 'd', 'e', 'f'].map(v), [37.5, null, null, null, 4.2, 52]);
+  // 보내고 돌아온 기록(ops 결과)도 같은 모양
+  onOps = (op) => ({ opId: op.opId, ok: true, rec: { ...op.rec, value: '36.9' }, ended: [] });
+  SYNC.addRecord({ babyId: 'b1', item: '체온', start: 3, value: 36.9 });
+  await OUTBOX.flush();
+  assert.ok([...STORE.state.records.values()].some((r) => r.value === 36.9));
+  assert.ok(![...STORE.state.records.values()].some((r) => typeof r.value === 'string'));
+});

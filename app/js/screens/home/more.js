@@ -17,7 +17,7 @@ const ITEMS = ['유축수유', '유축', '체온', '약', '키몸무게', '메�
 export function openMore(baby) {
   const now = Date.now();
   const more = extras ? (extras(baby) || []) : [];
-  const row = (label, fn) => h('button', { type: 'button', class: 'f tap', onclick: () => { s.close(true); setTimeout(fn, 200); } }, h('b', {}, label), h('span', { class: 'mc', html: icon('chev') }));
+  const row = (label, fn) => h('button', { type: 'button', class: 'f tap', onclick: () => { if (s.close(true)) setTimeout(fn, 200); } }, h('b', {}, label), h('span', { class: 'mc', html: icon('chev') }));
   const s = sheet(baby, h('div', { class: 'more' }, head(baby, `${baby.name} 더보기`, hm(now)),
     h('div', { class: 'fields' }, ITEMS.map((it) => row(it, () => OPEN[it](baby))), more.map((x) => row(x.label, () => x.run(baby))))));
 }
@@ -43,7 +43,7 @@ function formSheet(baby, item, fields, check, save) {
     ? h('textarea', { class: 'memo-in', rows: '5', 'aria-label': f.label, placeholder: f.placeholder || '' })
     : h('input', { class: 'inp', type: 'text', inputmode: f.mode || 'text', 'aria-label': f.label, placeholder: f.placeholder || '', autocomplete: 'off' }));
   const vals = () => inputs.map((i) => i.value);
-  const cta = button('cta tap off', '저장', () => { if (!check(vals())) return; s.close(true); save(vals(), now); });
+  const cta = button('cta tap off', '저장', () => { if (!check(vals()) || !s.close(true)) return; save(vals(), now); });
   const upd = () => cta.classList.toggle('off', !check(vals()));
   inputs.forEach((i) => i.addEventListener('input', upd));
   const body = fields.map((f, i) => (f.area ? inputs[i] : h('label', { class: 'fld' }, h('span', {}, f.label), inputs[i])));
