@@ -12,3 +12,5 @@ test('자정 넘는 수면 나누기', ()=>{const p=T.splitByDay(K('2026-12-19T2
 test('dateTitle', ()=>assert.equal(T.dateTitle(K('2026-12-20T03:12')),'12월 20일 일요일'));
 test('돌이 지나면 n일째', ()=>{const b=K('2026-11-02T10:14');assert.equal(T.milestone(b,K('2027-11-03T09:00')),'367일째');});
 test('clock', ()=>{assert.equal(T.clock(65e3),'1:05');assert.equal(T.clock(3600e3+65e3),'1:01:05');assert.equal(T.clock(0),'0:00');});
+test('md와 relDay(홈 특이사항 줄)', ()=>{const now=K('2026-12-20T03:12');assert.equal(T.md(K('2026-12-19T21:40')),'12월 19일');assert.equal(T.relDay(K('2026-12-20T01:00'),now),'오늘');assert.equal(T.relDay(K('2026-12-19T21:40'),now),'어제');assert.equal(T.relDay(K('2026-12-18T14:05'),now),'18일');assert.equal(T.relDay(K('2026-11-30T14:05'),now),'11월 30일');assert.equal(T.relDay(K('2025-12-18T14:05'),now),'2025년 12월 18일');});
+test('ago: 지난 시간 글자', ()=>{assert.equal(T.ago(130*60e3),'2시간 10분 전');assert.equal(T.ago(20e3),'1분 전');});

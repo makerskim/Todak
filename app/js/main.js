@@ -5,7 +5,8 @@ import { getKey } from './api.js';
 import * as auth from './auth.js';
 import { handleReturn } from './screens/login.js';
 import './screens/setup.js';
-// 다음 작업이 여기에 화면을 import 한다: import './screens/home.js'; ...
+import './screens/home.js';
+// 다음 작업이 여기에 화면을 import 한다: import './screens/today.js'; ...
 
 export { registerScreen } from './shell.js';
 

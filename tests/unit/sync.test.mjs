@@ -339,3 +339,21 @@ test('op별 err:server는 버리지 않고 다시 보냄', async () => {
   await OUTBOX.flush();
   assert.equal(OUTBOX.size(), 0);
 });
+
+test('보낼 목록이 빠져 걸린 기록이 풀리면 구독자에게 알리고 저장함', async () => {
+  opsDown = true;
+  SYNC.toggle('b1', '수면');
+  await new Promise((r) => setImmediate(r));
+  server.recs.set('OTHER', { id: 'OTHER', babyId: 'b1', item: '모유', start: 5, end: null, ml: null, poo: null, value: null, memo: '', by: '아빠', created: 60, updated: 60, deleted: false });
+  await SYNC.pull();
+  assert.ok(!STORE.state.records.has('OTHER'));
+  const seen = [];
+  const off = STORE.subscribe((s) => seen.push(s.records.has('OTHER')));
+  opsDown = false;
+  await OUTBOX.flush();
+  off();
+  assert.ok(seen.includes(true), '풀린 뒤 알림');
+  assert.equal(seen[seen.length - 1], true);
+  const saved = JSON.parse(localStorage.getItem('bl.state'));
+  assert.ok(saved.records.some((r) => r.id === 'OTHER'), '풀린 기록도 저장');
+});

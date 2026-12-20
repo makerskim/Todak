@@ -15,7 +15,8 @@ export function save() {
   s.setItem(KEY, JSON.stringify({ records: [...records.values()], babies, family, settings, me, since, held: [...held.values()] }));
 }
 
-function changed() { save(); notify(); }
+// 사본이 바뀌었음을 저장하고 알림(보낼 목록이 걸린 기록을 풀었을 때 outbox도 부름)
+export function changed() { save(); notify(); }
 
 export function load() {
   const s = ls();
