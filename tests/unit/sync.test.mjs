@@ -250,3 +250,23 @@ test('start(): 노드에서도 안전, stop 반환', async () => {
   assert.equal(typeof stop, 'function');
   stop();
 });
+
+test('같은 묶음 안 임시 번호: toggle 뒤 update가 서버 기록 번호로 나가고 ml이 남음', async () => {
+  const real = { id: 'REAL', babyId: 'b1', item: '분유', start: 500, end: null, ml: null, poo: null, value: null, memo: '', by: '아빠', created: 500, updated: 500, deleted: false };
+  server.recs.set('REAL', real);
+  onOps = (op) => (op.t === 'toggle'
+    ? { opId: op.opId, ok: true, rec: real, ended: [] }
+    : (server.recs.has(op.id) ? { opId: op.opId, ok: true, rec: { ...real, ...op.patch, updated: 8 }, ended: [] } : { opId: op.opId, ok: false, err: 'not_found' }));
+  online = false;
+  const t = SYNC.toggle('b1', '분유');
+  SYNC.updateRecord(t.rec.id, { ml: 120 });
+  await new Promise((r) => setImmediate(r));
+  online = true; calls = [];
+  await OUTBOX.flush();
+  const sent = calls.filter((c) => c.body.a === 'ops').map((c) => c.body.ops);
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1][0].t, 'update');
+  assert.equal(sent[1][0].id, 'REAL');
+  assert.equal(STORE.state.records.get('REAL').ml, 120);
+  assert.ok(!STORE.state.records.has(t.rec.id));
+});
