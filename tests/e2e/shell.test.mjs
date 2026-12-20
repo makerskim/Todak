@@ -117,7 +117,7 @@ for (const width of [375, 320]) {
           assert.ok(s.sw <= s.iw && s.bw <= s.iw, `${name} ${JSON.stringify(s)}`);
           if (view === 'stats') assert.equal(await page.locator('#x-stats').count(), 1);
           // 아직 등록 안 된 화면은 빈 자리
-          if (view === 'today') assert.equal(await page.locator('[data-view=today] [data-empty]').count(), 1);
+          if (view === 'settings') assert.equal(await page.locator('[data-view=settings] [data-empty]').count(), 1);
         }
         assert.deepEqual(await page.evaluate(() => window.__log), ['mount', 'unmount']);
         assert.deepEqual(errors, []);

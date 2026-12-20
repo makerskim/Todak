@@ -11,9 +11,11 @@ const H = 3600e3;
 
 /**
  * 시간 바퀴 창. which '시작': other(지금·종료)보다 늦으면 "<otherLabel>보다 늦음".
+ * free: 길이 제한(16시간) 없음, 시작만 other보다 늦지 않으면 됨(한 번 항목의 시각).
+ * limit {ms, label}: 고른 시각이 ms보다 늦으면 "<label>보다 늦음"(지난 기록 종료가 지금을 넘지 못하게).
  * which '종료': other(시작)보다 이르면 다음 날로 보고 16시간이 넘으면 "<otherLabel>보다 이름". 틀리면 [저장] 꺼짐.
  */
-export function wheelSheet(baby, { item, which, t, other, otherLabel, onSave, onClose }) {
+export function wheelSheet(baby, { item, which, t, other, otherLabel, limit, free, onSave, onClose }) {
   const p0 = kstParts(t);
   const tv = h('span', { class: 'big tv' }, hm(t));
   const dv = h('span', { class: 'dv' });
@@ -30,8 +32,10 @@ export function wheelSheet(baby, { item, which, t, other, otherLabel, onSave, on
     ms = pick(hh, mm);
     tv.textContent = hm(ms);
     const [a, b] = which === '시작' ? [ms, other] : [other, ms];
-    const bad = !validRange(a, b);
-    dv.textContent = bad ? (which === '시작' ? `${otherLabel}보다 늦음` : `${otherLabel}보다 이름`) : durText((b - a) / MIN);
+    const over = !!limit && ms > limit.ms;
+    const rangeOk = free ? b >= a : validRange(a, b);
+    const bad = !rangeOk || over;
+    dv.textContent = bad ? (!rangeOk ? (which === '시작' ? `${otherLabel}보다 늦음` : `${otherLabel}보다 이름`) : `${limit.label}보다 늦음`) : (free ? `${durText((b - a) / MIN)} 전` : durText((b - a) / MIN));
     dlt.classList.toggle('bad', bad);
     save.classList.toggle('off', bad);
     save.setAttribute('aria-disabled', bad ? 'true' : 'false');
@@ -96,8 +100,8 @@ export function mlSheet(baby, { title, sub, value, kv = [], time, onSave, onClos
   };
 }
 
-const COLORS = [['노랑', '#E2B13C'], ['초록', '#6E9B3A'], ['갈색', '#8A5A2B'], ['검정', '#2B2B2B'], ['빨강', '#C8423B']];
-const KINDS = ['묽음', '보통', '단단'];
+export const COLORS = [['노랑', '#E2B13C'], ['초록', '#6E9B3A'], ['갈색', '#8A5A2B'], ['검정', '#2B2B2B'], ['빨강', '#C8423B']];
+export const KINDS = ['묽음', '보통', '단단'];
 
 /** 대변 창: 색·묽기(하나씩, 다시 누르면 해제). onDone("노랑/보통" | "") — 닫거나 [건너뛰기]는 "" */
 export function pooSheet(baby, start, onDone) {

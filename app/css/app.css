@@ -354,3 +354,37 @@ button.memo{width:100%;text-align:left;font:inherit;color:inherit}
 .form .memo-in{margin-top:0}
 .ml{white-space:nowrap}
 @media (max-width:360px){.feed{gap:10px}.ml{font-size:40px}}
+
+/* 오늘(Task 12): 시안 ⑥⑦⑧에 없던 작은 것들 */
+.topbar{display:flex;gap:8px;align-items:flex-start}
+.addp{flex:none;height:48px;padding:0 14px;border-radius:14px;background:var(--card);box-shadow:var(--lift);display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap}
+.addp svg{width:18px;height:18px}
+.dayrow .ibtn:disabled{opacity:.35}
+.dayrow b{min-width:0;white-space:nowrap}
+.filt{flex-wrap:wrap}
+.filt>button{height:40px;padding:0 14px;border-radius:999px;background:var(--card);color:var(--ink);box-shadow:var(--lift);display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;white-space:nowrap;border:0}
+.filt>button.sel{background:var(--ink);color:var(--card)}
+.it .w{overflow:hidden}
+
+.it .w small{overflow:hidden;text-overflow:ellipsis}
+.sum .r b{overflow:hidden;text-overflow:ellipsis}
+@media (max-width:360px){.it .fg{gap:8px;padding:0 12px 0 10px}.it .t{width:36px}}
+.cta.dng{background:var(--del)}
+.redit .chips{margin-top:16px}
+.redit .chips+.fields,.redit .chips+.chips{margin-top:12px}
+.redit .fields{margin:16px 0 12px}
+.redit .cta.del{margin-top:4px}
+.fields .f b.chev .bv{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fields .f b.chev.dim .bv{color:var(--sub);font-weight:500}
+.fields label.f{cursor:text}
+.fields .f .vin{width:96px;min-height:40px;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:600;font-size:16px;text-align:right;outline:none}
+.fields .f .vin:focus{box-shadow:inset 0 -2px 0 var(--c)}
+.fields .f b .u{color:var(--sub);font-weight:500;margin-left:2px}
+.fields .f b.dstep{display:flex;align-items:center;gap:4px}
+.dstep .sbtn{width:40px;height:40px;border:0;border-radius:12px;background:none;color:var(--ink);display:grid;place-items:center}
+.dstep .sbtn svg{width:18px;height:18px}
+.dstep .sbtn:disabled{opacity:.3}
+.it .t{white-space:nowrap}
+.it .w b .nt{max-width:72px;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.it .w b .nm{flex:none}
+@media (max-width:360px){.it .t{width:38px}.it .w b .nt{max-width:60px}}

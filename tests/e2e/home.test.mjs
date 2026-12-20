@@ -176,7 +176,7 @@ test('더보기: 유축수유·유축·체온·약·키몸무게·메모 저장,
   await more();
   let sh = sheet(page);
   assert.equal(await sh.locator('.shh h4').innerText(), '하준 더보기');
-  assert.deepEqual(await sh.locator('.fields .f').allInnerTexts(), ['유축수유', '유축', '체온', '약', '키몸무게', '메모']);
+  assert.deepEqual(await sh.locator('.fields .f').allInnerTexts(), ['유축수유', '유축', '체온', '약', '키몸무게', '메모', '지난 기록 추가']);
   await pill(sh, '유축수유').click();
   sh = sheet(page);
   await until(async () => (await sh.locator('.mv').innerText()) === '120');
