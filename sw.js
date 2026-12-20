@@ -1,0 +1,36 @@
+// 서비스 워커: 앱 파일과 글꼴은 저장해 둔 것을 먼저 쓰고(없으면 받아서 저장), 다른 출처(앱스 스크립트)와 POST는 건드리지 않는다.
+// 앱 파일을 고쳐 올릴 때마다 VERSION을 올려야 휴대폰이 새로 받는다.
+const VERSION = 'todak-v1';
+const CORE = [
+  './', 'index.html', 'manifest.webmanifest', 'fonts/pretendard/pretendard.css',
+  'css/tokens.css', 'css/app.css', 'css/motion.css',
+  'js/main.js', 'js/shell.js', 'js/api.js', 'js/store.js', 'js/outbox.js', 'js/sync.js', 'js/time.js', 'js/rules.js', 'js/stats.js',
+  'js/ui/dom.js', 'js/ui/icons.js', 'js/ui/sheet.js', 'js/ui/toast.js', 'js/ui/wheel.js', 'js/ui/ruler.js', 'js/ui/seg.js', 'js/ui/swipe.js',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(VERSION);
+    // 주소 뒤 ?code= 같은 것이 붙은 첫 화면도 같은 index.html
+    const hit = req.mode === 'navigate'
+      ? (await cache.match('index.html')) || (await cache.match(req))
+      : await cache.match(req);
+    if (hit) return hit;
+    const res = await fetch(req);
+    if (res.ok && res.type === 'basic') cache.put(req, res.clone());
+    return res;
+  })());
+});
