@@ -1,0 +1,252 @@
+// 앱스 스크립트 서비스의 작은 가짜. gas/src/*.gs가 쓰는 진짜 메서드 이름과 같은 것만 만든다.
+import { randomUUID } from 'node:crypto';
+
+const isDate = (v) => Object.prototype.toString.call(v) === '[object Date]';
+const clone = (v) => (isDate(v) ? new Date(v.getTime()) : v);
+
+// 시트가 setValues로 들어온 값을 해석하는 방식 흉내:
+// 서식이 '@'(일반 텍스트)면 글자 그대로, 아니면 "19:00"은 시각, "000123"은 숫자로 바뀐다.
+function coerce(format, v) {
+  if (v === null || v === undefined) return '';
+  if (format === '@') return v === '' ? '' : (isDate(v) ? v : String(v));
+  if (typeof v === 'string') {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(v);
+    if (m) return new Date(Date.UTC(1899, 11, 30, +m[1], +m[2]));
+    if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);
+  }
+  return clone(v);
+}
+
+class FakeRange {
+  constructor(sheet, row, col, nr, nc, stats) {
+    Object.assign(this, { sheet, row, col, nr, nc, stats });
+  }
+  getValues() {
+    this.stats.getValues++;
+    const out = [];
+    for (let r = 0; r < this.nr; r++) {
+      const line = [];
+      for (let c = 0; c < this.nc; c++) line.push(clone(this.sheet._get(this.row + r, this.col + c)));
+      out.push(line);
+    }
+    return out;
+  }
+  setValues(values) {
+    if (values.length !== this.nr || values.some((l) => l.length !== this.nc)) {
+      throw new Error(`setValues: 범위 ${this.nr}x${this.nc}와 값 크기가 다름`);
+    }
+    this.stats.setValues++;
+    values.forEach((line, r) => line.forEach((v, c) => this.sheet._set(this.row + r, this.col + c, v)));
+    return this;
+  }
+  setNumberFormat(fmt) {
+    for (let r = 0; r < this.nr; r++)
+      for (let c = 0; c < this.nc; c++) this.sheet.formats.set(`${this.row + r},${this.col + c}`, fmt);
+    return this;
+  }
+}
+
+class FakeSheet {
+  constructor(name, stats) {
+    this.name = name; this.stats = stats;
+    this.cells = new Map(); this.formats = new Map();
+    this.frozen = 0; this.maxRows = 1000; this.maxCols = 26;
+  }
+  _get(r, c) { const v = this.cells.get(`${r},${c}`); return v === undefined ? '' : v; }
+  _set(r, c, v) {
+    if (r < 1 || c < 1) throw new Error('행·열은 1부터');
+    if (r > this.maxRows) this.maxRows = r;
+    if (c > this.maxCols) this.maxCols = c;
+    const val = coerce(this.formats.get(`${r},${c}`), v);
+    if (val === '') this.cells.delete(`${r},${c}`); else this.cells.set(`${r},${c}`, val);
+  }
+  getName() { return this.name; }
+  getMaxRows() { return this.maxRows; }
+  getLastRow() {
+    let last = 0;
+    for (const k of this.cells.keys()) last = Math.max(last, +k.split(',')[0]);
+    return last;
+  }
+  getLastColumn() {
+    let last = 0;
+    for (const k of this.cells.keys()) last = Math.max(last, +k.split(',')[1]);
+    return last;
+  }
+  getRange(row, col, nr = 1, nc = 1) {
+    if (row < 1 || col < 1 || nr < 1 || nc < 1) throw new Error('잘못된 범위');
+    return new FakeRange(this, row, col, nr, nc, this.stats);
+  }
+  getDataRange() { return this.getRange(1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
+  appendRow(values) {
+    const row = this.getLastRow() + 1;
+    values.forEach((v, i) => this._set(row, i + 1, v));
+    return this;
+  }
+  setFrozenRows(n) { this.frozen = n; }
+  getFrozenRows() { return this.frozen; }
+}
+
+class FakeSpreadsheet {
+  constructor(stats) { this.stats = stats; this.sheets = []; this.tz = 'America/Los_Angeles'; }
+  getSheets() { return this.sheets.slice(); }
+  getSheetByName(name) { return this.sheets.find((s) => s.name === name) || null; }
+  insertSheet(name) {
+    if (this.getSheetByName(name)) throw new Error(`이미 있는 시트: ${name}`);
+    const s = new FakeSheet(name, this.stats);
+    this.sheets.push(s);
+    return s;
+  }
+  setSpreadsheetTimeZone(tz) { this.tz = tz; }
+  getSpreadsheetTimeZone() { return this.tz; }
+}
+
+function iterator(items) {
+  let i = 0;
+  return { hasNext: () => i < items.length, next: () => items[i++] };
+}
+
+export function makeGoogle({ now, kakao = {} } = {}) {
+  let clockMs = null;
+  const clock = () => (clockMs !== null ? clockMs : now ? now() : Date.now());
+  const setNow = (ms) => { clockMs = ms; };
+
+  // vm 안의 `new Date()`가 가짜 시계를 따르도록 하는 Date. 호스트 Date의 하위 클래스라 instanceof도 맞다.
+  class FakeDate extends Date {
+    constructor(...a) { if (a.length === 0) super(clock()); else super(...a); }
+    static now() { return clock(); }
+  }
+
+  const stats = { getValues: 0, setValues: 0 };
+  const ss = new FakeSpreadsheet(stats);
+  const SpreadsheetApp = { getActiveSpreadsheet: () => ss };
+
+  const lock = { waits: 0, releases: 0, held: false };
+  const LockService = {
+    getScriptLock: () => ({
+      waitLock(ms) {
+        if (typeof ms !== 'number') throw new Error('waitLock에는 밀리초가 필요');
+        if (lock.held) throw new Error('이미 잠겨 있음(한 번에 하나만)');
+        lock.waits++; lock.held = true;
+      },
+      releaseLock() { lock.releases++; lock.held = false; },
+      hasLock: () => lock.held,
+    }),
+  };
+
+  const props = new Map();
+  const PropertiesService = {
+    getScriptProperties: () => ({
+      getProperty: (k) => (props.has(k) ? props.get(k) : null),
+      setProperty(k, v) { props.set(k, String(v)); },
+      deleteProperty(k) { props.delete(k); },
+      getProperties: () => Object.fromEntries(props),
+    }),
+  };
+
+  const cacheMap = new Map(); // key -> {v, exp}
+  const cache = {
+    get(k) {
+      const e = cacheMap.get(k);
+      if (!e) return null;
+      if (e.exp <= clock()) { cacheMap.delete(k); return null; }
+      return e.v;
+    },
+    put(k, v, ttlSec = 600) { cacheMap.set(k, { v: String(v), exp: clock() + ttlSec * 1000 }); },
+    remove(k) { cacheMap.delete(k); },
+  };
+  const CacheService = { getScriptCache: () => cache };
+
+  const toBytes = (data) => (typeof data === 'string' ? [...Buffer.from(data, 'utf8')].map((b) => (b << 24) >> 24) : Array.from(data));
+  const toBuffer = (bytes) => Buffer.from(bytes.map((b) => b & 255));
+  const newBlob = (data, contentType = null, name = null) => {
+    let bytes = toBytes(data); let ct = contentType; let nm = name;
+    return {
+      getBytes: () => bytes.slice(),
+      getDataAsString: () => toBuffer(bytes).toString('utf8'),
+      getContentType: () => ct, setContentType(c) { ct = c; return this; },
+      getName: () => nm, setName(n) { nm = n; return this; },
+    };
+  };
+  const Utilities = {
+    getUuid: () => randomUUID(),
+    base64Encode: (x) => toBuffer(toBytes(x)).toString('base64'),
+    base64Decode: (s) => toBytes(Buffer.from(s, 'base64')),
+    newBlob,
+  };
+
+  // DriveApp: 폴더 이름으로 찾기/만들기, 파일 만들기/덮어쓰기/휴지통
+  let driveSeq = 0;
+  const driveFiles = new Map(); const driveFolders = new Map();
+  const makeFile = (folder, name, bytes, mime) => {
+    const f = { id: `file${++driveSeq}`, name, bytes, mime, trashed: false, folder };
+    driveFiles.set(f.id, f);
+    return fileApi(f);
+  };
+  const fileApi = (f) => ({
+    getId: () => f.id, getName: () => f.name, getMimeType: () => f.mime, isTrashed: () => f.trashed,
+    getBlob: () => newBlob(f.bytes, f.mime, f.name),
+    setContent(text) { f.bytes = toBytes(text); return this; },
+    setTrashed(t) { f.trashed = !!t; return this; },
+  });
+  const folderApi = (fo) => ({
+    getId: () => fo.id, getName: () => fo.name,
+    getFilesByName: (name) => iterator([...driveFiles.values()].filter((f) => f.folder === fo.id && f.name === name && !f.trashed).map(fileApi)),
+    createFile(a, b, c) {
+      if (typeof a === 'object') return makeFile(fo.id, a.getName(), a.getBytes(), a.getContentType());
+      return makeFile(fo.id, a, toBytes(b), c || 'text/plain');
+    },
+  });
+  const DriveApp = {
+    getFoldersByName: (name) => iterator([...driveFolders.values()].filter((f) => f.name === name).map(folderApi)),
+    createFolder(name) { const fo = { id: `folder${++driveSeq}`, name }; driveFolders.set(fo.id, fo); return folderApi(fo); },
+    getFolderById(id) { if (!driveFolders.has(id)) throw new Error('폴더 없음'); return folderApi(driveFolders.get(id)); },
+    getFileById(id) { if (!driveFiles.has(id)) throw new Error('파일 없음'); return fileApi(driveFiles.get(id)); },
+  };
+
+  const MimeType = { JSON: 'JSON', TEXT: 'TEXT' };
+  const ContentService = {
+    MimeType,
+    createTextOutput(text = '') {
+      let mime = MimeType.TEXT;
+      return {
+        setMimeType(m) { mime = m; return this; },
+        getContent: () => text, getMimeType: () => mime,
+      };
+    },
+  };
+
+  // UrlFetchApp: 카카오 토큰 교환과 사용자 정보만 흉내
+  const fetchLog = [];
+  const response = (code, body) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(body) });
+  const UrlFetchApp = {
+    fetch(url, params = {}) {
+      fetchLog.push({ url, method: (params.method || 'get').toLowerCase(), payload: params.payload, headers: params.headers || {} });
+      const u = new URL(url);
+      let res;
+      if (u.host === 'kauth.kakao.com' && u.pathname === '/oauth/token') {
+        const p = typeof params.payload === 'string' ? Object.fromEntries(new URLSearchParams(params.payload)) : (params.payload || {});
+        res = kakao[p.code] && p.grant_type === 'authorization_code'
+          ? response(200, { access_token: `tok-${p.code}`, token_type: 'bearer' })
+          : response(400, { error: 'invalid_grant', error_code: 'KOE320' });
+      } else if (u.host === 'kapi.kakao.com' && u.pathname === '/v2/user/me') {
+        const m = /^Bearer tok-(.+)$/.exec((params.headers || {}).Authorization || '');
+        const who = m && kakao[m[1]];
+        res = who ? response(200, { id: who.id, properties: { nickname: who.nickname } }) : response(401, { code: -401 });
+      } else {
+        throw new Error(`가짜 구글이 모르는 주소: ${url}`);
+      }
+      if (res.getResponseCode() >= 400 && !params.muteHttpExceptions) {
+        throw new Error(`Request failed for ${u.origin} returned code ${res.getResponseCode()}`);
+      }
+      return res;
+    },
+  };
+
+  const Session = { getScriptTimeZone: () => 'Asia/Seoul' };
+  const Logger = { log() {} };
+
+  return {
+    globals: { SpreadsheetApp, LockService, UrlFetchApp, PropertiesService, CacheService, Utilities, DriveApp, ContentService, Session, Logger, Date: FakeDate },
+    ss, setNow, fetchLog, lock, stats,
+  };
+}
