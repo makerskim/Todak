@@ -1,0 +1,124 @@
+// 홈의 창: 시간 바퀴, 양 창(젖병 + 눈금), 대변 창. 모양과 움직임은 시안 ③④⑤ 그대로.
+import { h } from '../../ui/dom.js';
+import { icon } from '../../ui/icons.js';
+import { timeWheel } from '../../ui/wheel.js';
+import { mlRuler } from '../../ui/ruler.js';
+import { hm, durText, kstParts, dayStart } from '../../time.js';
+import { validRange, wheelToMs } from '../../rules.js';
+import { head, sheet, button, DAY, MIN } from './common.js';
+
+const H = 3600e3;
+
+/**
+ * 시간 바퀴 창. which '시작': other(지금·종료)보다 늦으면 "<otherLabel>보다 늦음".
+ * which '종료': other(시작)보다 이르면 다음 날로 보고 16시간이 넘으면 "<otherLabel>보다 이름". 틀리면 [저장] 꺼짐.
+ */
+export function wheelSheet(baby, { item, which, t, other, otherLabel, onSave, onClose }) {
+  const p0 = kstParts(t);
+  const tv = h('span', { class: 'big tv' }, hm(t));
+  const dv = h('span', { class: 'dv' });
+  const dlt = h('span', { class: 'dlt' }, `${item} `, dv);
+  const save = button('cta tap', '저장', () => go());
+  const wheelEl = h('div', { class: 'wheel num' });
+  let ms = t;
+  const pick = (hh, mm) => {
+    if (hh === p0.hh && mm === p0.mm) return t; // 그대로면 초까지 그대로
+    if (which === '시작') { let c = dayStart(other) + hh * H + mm * MIN; if (c > other) c -= DAY; return c; }
+    return wheelToMs(other, hh, mm, { after: other });
+  };
+  const paint = (hh, mm) => {
+    ms = pick(hh, mm);
+    tv.textContent = hm(ms);
+    const [a, b] = which === '시작' ? [ms, other] : [other, ms];
+    const bad = !validRange(a, b);
+    dv.textContent = bad ? (which === '시작' ? `${otherLabel}보다 늦음` : `${otherLabel}보다 이름`) : durText((b - a) / MIN);
+    dlt.classList.toggle('bad', bad);
+    save.classList.toggle('off', bad);
+    save.setAttribute('aria-disabled', bad ? 'true' : 'false');
+  };
+  const content = h('div', {}, head(baby, `${baby.name} ${item} ${which}`, `기록 ${hm(t)}`),
+    h('div', { class: 'trow num' }, tv, dlt), wheelEl, save);
+  const s = sheet(baby, content, { onClose });
+  timeWheel(wheelEl, { hh: p0.hh, mm: p0.mm, onChange: paint });
+  paint(p0.hh, p0.mm);
+  function go() {
+    if (save.classList.contains('off')) return;
+    s.close(true);
+    onSave(ms);
+  }
+  return s;
+}
+
+// 젖병 그림(시안 bottle/setBottle)
+let clipN = 0;
+function bottle(ml) {
+  const top = 40, bot = 202, maxml = 240, y = (v) => bot - (Math.min(v, maxml) / maxml) * (bot - top);
+  const id = 'btc' + ++clipN;
+  const body = 'M16 40 Q16 30 26 26 L58 26 Q68 30 68 40 L68 192 Q68 204 56 204 L28 204 Q16 204 16 192 Z';
+  let s = `<defs><clipPath id="${id}"><path d="${body}"/></clipPath></defs><rect x="28" y="4" width="28" height="12" rx="6" fill="var(--well)"/><rect x="24" y="14" width="36" height="13" rx="4" fill="var(--line)"/>`;
+  s += `<g clip-path="url(#${id})"><rect class="milk" x="14" y="${y(ml)}" width="58" height="${bot - y(ml) + 6}" fill="var(--tint)" style="transition:y .25s ease,height .25s ease"/><rect class="lvl" x="14" y="${y(ml) - 1.5}" width="58" height="3" fill="var(--c)" style="transition:y .25s ease"/></g><path d="${body}" fill="none" stroke="var(--ink)" stroke-width="1.8"/>`;
+  for (let v = 40; v <= 200; v += 40) { const yy = y(v); s += `<line x1="16" x2="26" y1="${yy}" y2="${yy}" stroke="var(--ink)" stroke-width="1.5"/>`; }
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'bt2'); svg.setAttribute('viewBox', '12 0 60 214'); svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = s;
+  const set = (v) => {
+    svg.querySelector('.milk').setAttribute('y', y(v)); svg.querySelector('.milk').setAttribute('height', bot - y(v) + 6);
+    svg.querySelector('.lvl').setAttribute('y', y(v) - 1.5);
+  };
+  return { svg, set };
+}
+
+/**
+ * 양 창: 젖병 + 큰 숫자 + 세로 눈금(10ml). kv: [[이름, 값]], time: {text, onClick}이면 시간 줄.
+ * → {setSub(글), setTime(글)}
+ */
+export function mlSheet(baby, { title, sub, value, kv = [], time, onSave, onClose }) {
+  const bt = bottle(value);
+  const mv = h('span', { class: 'mv' }, String(value));
+  const rulerEl = h('div', {});
+  const small = h('small', { class: 'num' }, sub);
+  const shh = head(baby, title, '');
+  shh.querySelector('small').replaceWith(small);
+  const timeB = time ? h('b', { class: 'chev', html: time.text + icon('chev') }) : null;
+  const content = h('div', {}, shh,
+    h('div', { class: 'feed' }, bt.svg,
+      h('div', {}, h('div', { class: 'ml num' }, mv, h('small', {}, 'ml')),
+        kv.length ? h('div', { class: 'kv num' }, kv.flatMap(([k, v]) => [h('span', {}, k), h('b', {}, v)])) : null),
+      rulerEl),
+    time ? h('div', { class: 'fields num', style: 'margin-top:0' }, h('button', { type: 'button', class: 'f tap', onclick: time.onClick }, '시간', timeB)) : null,
+    button('cta tap', '저장', () => { s.close(true); onSave(r.get()); }));
+  const s = sheet(baby, content, { onClose });
+  const r = mlRuler(rulerEl, { value, onChange: (v) => { mv.textContent = v; bt.set(v); } });
+  return {
+    close: s.close,
+    setSub: (x) => { small.textContent = x; },
+    setTime: (x) => { if (timeB) timeB.innerHTML = x + icon('chev'); },
+  };
+}
+
+const COLORS = [['노랑', '#E2B13C'], ['초록', '#6E9B3A'], ['갈색', '#8A5A2B'], ['검정', '#2B2B2B'], ['빨강', '#C8423B']];
+const KINDS = ['묽음', '보통', '단단'];
+
+/** 대변 창: 색·묽기(하나씩, 다시 누르면 해제). onDone("노랑/보통" | "") — 닫거나 [건너뛰기]는 "" */
+export function pooSheet(baby, start, onDone) {
+  const group = (items) => {
+    const g = h('div', { class: 'chips' });
+    for (const [t, c] of items) {
+      const b = h('button', { type: 'button', class: 'tap', 'aria-pressed': 'false', onclick: () => {
+        const on = b.classList.contains('sel');
+        g.querySelectorAll('button').forEach((x) => { x.classList.remove('sel'); x.setAttribute('aria-pressed', 'false'); });
+        if (!on) { b.classList.add('sel'); b.setAttribute('aria-pressed', 'true'); }
+      } }, c ? h('i', { style: { background: c } }) : null, t);
+      g.append(b);
+    }
+    return g;
+  };
+  const gc = group(COLORS), gk = group(KINDS.map((k) => [k]));
+  const picked = (g) => g.querySelector('.sel')?.textContent || '';
+  const content = h('div', {}, head(baby, `${baby.name} 대변`, hm(start)),
+    h('div', { class: 'sl' }, '색'), gc, h('div', { class: 'sl' }, '묽기'), gk,
+    h('div', { class: 'row2' }, button('cta soft tap', '건너뛰기', () => { s.close(true); onDone(''); }),
+      button('cta tap', '저장', () => { s.close(true); onDone([picked(gc), picked(gk)].filter(Boolean).join('/')); })));
+  const s = sheet(baby, content, { onClose: () => onDone('') });
+  return s;
+}

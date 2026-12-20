@@ -48,4 +48,4 @@ export function wheelToMs(baseMs, hh, mm, { after } = {}) {
   return ms;
 }
 
-export { TIMED };
+export { TIMED, OVERDUE_MIN };

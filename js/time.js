@@ -55,3 +55,19 @@ export function splitByDay(start, end) {
   if (!out.length) out.push({ day: dayStart(start), start, end });
   return out;
 }
+
+// 날짜만: "12월 19일"
+export function md(ms) { const p = kstParts(ms); return `${p.m}월 ${p.d}일`; }
+
+// 가까운 날짜를 짧게: 오늘 / 어제 / 18일(같은 달) / 11월 30일(같은 해) / 2025년 12월 18일
+export function relDay(ms, nowMs) {
+  const n = dayNum(nowMs) - dayNum(ms);
+  if (n === 0) return '오늘';
+  if (n === 1) return '어제';
+  const a = kstParts(ms), b = kstParts(nowMs);
+  if (a.y !== b.y) return `${a.y}년 ${a.m}월 ${a.d}일`;
+  return a.m === b.m ? `${a.d}일` : `${a.m}월 ${a.d}일`;
+}
+
+// 지난 시간: "2시간 10분 전"
+export const ago = (ms) => `${durText(ms / 60e3)} 전`;

@@ -136,7 +136,7 @@ async function run(max) {
     }
     queue = queue.filter((op) => !done.has(op.opId));
     persist();
-    store.releaseHeld(touches);
+    if (store.releaseHeld(touches)) store.changed();
     if (afterApply) afterApply();
     if (retry || !done.size) { failures++; scheduleRetry(); return; }
   }
