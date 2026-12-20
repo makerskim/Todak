@@ -28,6 +28,8 @@ function respond_(result) {
 const ACTIONS = {
   pull: '보기',
   ops: '기록',
+  photo: '보기',
+  'baby.save': '기록',
   'siri.key': '기록',
   'settings.save': '관리자',
   'family.update': '관리자',
@@ -48,6 +50,8 @@ function route_(body) {
   if (!requireRole(member, ACTIONS[a])) return { ok: false, err: 'forbidden' };
   if (a === 'pull') return pull(member, body.since);
   if (a === 'ops') return applyOps(member, body.ops);
+  if (a === 'photo') return photo(body.photoId);
+  if (a === 'baby.save') return saveBaby(member, body.baby, body.photo);
   if (a === 'siri.key') return siriKeyNew(member);
   if (a === 'settings.save') return settingsSave(member, body);
   if (a === 'family.update') return familyUpdate(member, body);
@@ -62,6 +66,7 @@ function doPost(e) {
     return respond_({ ok: false, err: 'bad_request' });
   }
   if (!body || typeof body !== 'object') return respond_({ ok: false, err: 'bad_request' });
+  if (body.siri !== undefined && body.a === undefined) return ContentService.createTextOutput(siriHandle(body));
   let result;
   try {
     result = route_(body);

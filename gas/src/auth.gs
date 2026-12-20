@@ -186,6 +186,9 @@ const SETTING_KEYS = { recordName: '기록이름', nightStart: '밤잠시작', n
 function settingsSave(member, body) {
   const s = body.settings;
   if (!s || typeof s !== 'object') return { ok: false, err: 'bad_request' };
+  if (s.recordName !== undefined && (typeof s.recordName !== 'string' || s.recordName.length > 30)) {
+    return { ok: false, err: 'bad_request' };
+  }
   const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
   if ((s.nightStart !== undefined && !hhmm.test(s.nightStart)) || (s.nightEnd !== undefined && !hhmm.test(s.nightEnd))) {
     return { ok: false, err: 'bad_request' };

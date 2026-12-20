@@ -12,6 +12,14 @@ const REC_COLS = {
   value: '값', memo: '메모', by: '기록한사람', created: '만든시각', updated: '바뀐시각', deleted: '삭제됨',
 };
 
+// 걸린 시간 글자(앱과 같은 말씨): 40분, 1시간, 1시간 36분. 최소 1분.
+function durText_(min) {
+  const t = Math.max(1, Math.round(min));
+  const h = Math.floor(t / 60), m = t % 60;
+  if (!h) return m + '분';
+  return m ? h + '시간 ' + m + '분' : h + '시간';
+}
+
 function isTrue_(v) {
   return v === true || v === 'TRUE' || v === 'true';
 }
