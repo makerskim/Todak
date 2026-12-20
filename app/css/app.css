@@ -388,3 +388,40 @@ button.memo{width:100%;text-align:left;font:inherit;color:inherit}
 .it .w b .nt{max-width:72px;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
 .it .w b .nm{flex:none}
 @media (max-width:360px){.it .t{width:38px}.it .w b .nt{max-width:60px}}
+
+/* 통계(시안 ⑨): 위 맨 줄의 작은 고르기 칸, 기간·아기 칩, 카드 안 보조 줄, 목록 표 */
+.seg.sm{width:132px;margin:0;flex:none}
+.seg.sm>*{font-size:13px}
+.filt.per{margin-bottom:8px}
+.filt[hidden]{display:none}
+.filt i{width:8px;height:8px;border-radius:50%;flex:none}
+.rv .v{display:flex;flex-wrap:wrap;align-items:baseline;white-space:normal}
+.rv .v>*{white-space:nowrap}
+.rv .v small{margin-left:2px}
+.rv .v em{margin-left:8px}
+.rv .nov{font-size:15px;font-weight:600;color:var(--sub)}
+.rings .tr,.rings .trk{transition:none}
+.card .none{padding:28px 0 24px;text-align:center;font-size:15px;font-weight:600;color:var(--sub)}
+.card svg.chart{display:block;width:100%;height:auto;overflow:hidden}
+.mini .pb{display:block;text-align:right}
+.mini .pb+.pb{margin-top:8px}
+.mini .pb i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:1px}
+.mini .pb .nm{font-size:12px;font-weight:600;color:var(--cink);margin-right:6px}
+.mini.multi{align-items:flex-start}
+.mini.multi>span{padding-top:2px}
+.mini b{min-width:0}
+.tcard{padding:12px 8px 8px}
+.sub2.lg{display:flex;flex-wrap:wrap;gap:4px 12px;padding:0 8px;margin-bottom:8px}
+.sub2.lg span{display:inline-flex;align-items:center;gap:4px;font-size:12px}
+.sub2.lg svg{width:14px;height:14px}
+.stbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.stbl th,.stbl td{padding:0 2px;height:40px;text-align:center;font-weight:600;white-space:nowrap;overflow:hidden;border-bottom:1px solid var(--line)}
+.stbl thead th{height:32px;color:var(--sub);font-size:12px;font-weight:600}
+.stbl thead tr:first-child th{height:36px}
+.stbl .dc{width:44px;text-align:left;padding-left:6px;color:var(--sub);font-weight:500;font-size:12px}
+.stbl thead .dc{vertical-align:bottom;padding-bottom:6px}
+.stbl .bg{color:var(--cink);font-size:13px;font-weight:700;border-left:1px solid var(--line)}
+.stbl .bg i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:4px;vertical-align:1px}
+.stbl .g{border-left:1px solid var(--line)}
+.stbl .sc svg{width:16px;height:16px;display:inline-block;vertical-align:middle}
+.stbl tbody tr:last-child th,.stbl tbody tr:last-child td{border-bottom:0}

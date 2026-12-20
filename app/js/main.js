@@ -7,7 +7,7 @@ import { handleReturn } from './screens/login.js';
 import './screens/setup.js';
 import './screens/home.js';
 import './screens/today.js';
-// 다음 작업이 여기에 화면을 import 한다: import './screens/stats.js'; ...
+import './screens/stats.js';
 
 export { registerScreen } from './shell.js';
 
