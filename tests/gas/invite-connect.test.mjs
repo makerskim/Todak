@@ -86,3 +86,14 @@ test('connect.use: 내보낸 가족은 열쇠를 못 받음', () => {
   s.call({ a: 'family.update', k: s.admin.key, id: 'kakao:1002', removed: true });
   assert.equal(s.call({ a: 'connect.use', code: c.code }).err, 'bad_code');
 });
+
+test('connect.use: 12번 틀리면 11번째부터 busy(한꺼번에 와도 세어짐: 읽기·확인·쓰기가 잠금 안)', () => {
+  const s = setup();
+  const errs = [];
+  for (let i = 0; i < 12; i++) errs.push(s.call({ a: 'connect.use', code: '00000' + (i % 10) }).err);
+  assert.deepEqual(errs, [...Array(10).fill('bad_code'), 'busy', 'busy']);
+  // 잠금이 잡혀 있으면(다른 요청이 처리 중) 세기도 확인도 하지 않고 busy
+  s.g.lock.held = true;
+  assert.equal(s.call({ a: 'connect.use', code: '123456' }).err, 'busy');
+  s.g.lock.held = false;
+});

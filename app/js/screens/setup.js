@@ -5,7 +5,7 @@ import { registerScreen, showView } from '../shell.js';
 import * as auth from '../auth.js';
 
 const ERRS = {
-  already_setup: '이미 만들어진 기록이에요. 초대 링크로 참여하세요',
+  already_setup: '이미 있는 기록',
   kakao: '카카오 확인 필요',
   busy: '잠시 뒤 다시',
   network: '연결 필요',
@@ -18,7 +18,7 @@ function field(label, attrs) {
 
 function mountSetup(el, params = {}) {
   const err = h('div', { class: 'msgslot', role: 'alert' });
-  const say = (t) => err.replaceChildren(t ? h('div', { class: 'msg' }, h('b', {}, t)) : '');
+  const say = (t, hint) => err.replaceChildren(t ? h('div', { class: 'msg' }, h('b', {}, t), hint ? h('span', {}, hint) : null) : '');
   let busy = false;
   const run = (fn) => async () => {
     if (busy) return; busy = true; say('');
@@ -44,14 +44,14 @@ function mountSetup(el, params = {}) {
       const url = f.input.value.trim();
       const cfg = await auth.checkAddress(url);
       if (!cfg) { say('주소 확인 필요'); busy = false; return; }
-      if (cfg.hasAdmin) { say('이미 만들어진 기록이에요. 초대 링크로 참여하세요'); busy = false; return; }
+      if (cfg.hasAdmin) { say('이미 있는 기록', '초대 링크로 참여'); busy = false; return; }
       await auth.startKakao({ step: 'setup' });
     };
   }
   const go = run(onGo);
   f.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   el.append(h('div', { class: 'login setup' },
-    h('div', { class: 'sbk' }, params.code ? null : h('button', { type: 'button', class: 'lnk back', 'aria-label': '뒤로', html: icon('left', 2), onclick: () => showView('login') })),
+    h('div', { class: 'sbk' }, h('button', { type: 'button', class: 'lnk back', 'aria-label': '뒤로', html: icon('left', 2), onclick: () => showView('login') })),
     h('div', { class: 'hero sm', html: appIcon() }),
     h('h3', {}, title),
     f.el, err,

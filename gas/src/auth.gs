@@ -222,24 +222,25 @@ function connectCreate(member) {
   const cache = CacheService.getScriptCache();
   let code;
   do {
+    const hex = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
     code = '';
-    for (let i = 0; i < 6; i++) code += String(Math.floor(Math.random() * 10));
+    for (let i = 0; i < 6; i++) code += String(parseInt(hex.substr(i * 2, 2), 16) % 10);
   } while (cache.get('cc:' + code));
   cache.put('cc:' + code, member.id, CONNECT_SEC);
   return { ok: true, code: code };
 }
 
 function connectUse(body) {
-  const cache = CacheService.getScriptCache();
-  const now = nowMs();
-  let bad = { n: 0, t0: now };
-  const raw = cache.get('cc:bad');
-  if (raw) {
-    try { bad = JSON.parse(raw); } catch (e) { bad = { n: 0, t0: now }; }
-    if (now - bad.t0 >= CONNECT_WINDOW_MS) bad = { n: 0, t0: now };
-  }
-  if (bad.n >= CONNECT_TRIES) return { ok: false, err: 'busy' };
   return withLock_(function () {
+    const cache = CacheService.getScriptCache();
+    const now = nowMs();
+    let bad = { n: 0, t0: now };
+    const raw = cache.get('cc:bad');
+    if (raw) {
+      try { bad = JSON.parse(raw); } catch (e) { bad = { n: 0, t0: now }; }
+      if (now - bad.t0 >= CONNECT_WINDOW_MS) bad = { n: 0, t0: now };
+    }
+    if (bad.n >= CONNECT_TRIES) return { ok: false, err: 'busy' };
     const code = String(body.code || '');
     const id = /^\d{6}$/.test(code) ? cache.get('cc:' + code) : null;
     const m = id ? memberById_(id) : null;

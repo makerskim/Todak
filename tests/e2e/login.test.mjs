@@ -73,6 +73,21 @@ test('처음 사람: 시트 주소 → 카카오 → 기록 이름 → 아기 �
     await page.getByLabel('시트 주소').fill(srv.execUrl);
     await btn(page, '카카오로 시작').click();
     await page.getByLabel('기록 이름').waitFor();
+    // 이 화면에서 다시 열어도 주소는 기억하고, 뒤로 가면 로그인 화면
+    assert.equal(await lsGet(page, 'bl.endpoint'), srv.execUrl);
+    await page.reload();
+    await page.waitForSelector('[data-view="login"]');
+    assert.equal(await lsGet(page, 'bl.endpoint'), srv.execUrl);
+    await page.getByRole('button', { name: '새 기록', exact: true }).click();
+    await page.getByLabel('시트 주소').fill(srv.execUrl);
+    await btn(page, '카카오로 시작').click();
+    await page.getByLabel('기록 이름').waitFor();
+    await page.getByRole('button', { name: '뒤로', exact: true }).click();
+    await page.waitForSelector('[data-view="login"]');
+    await page.getByRole('button', { name: '새 기록', exact: true }).click();
+    await page.getByLabel('시트 주소').fill(srv.execUrl);
+    await btn(page, '카카오로 시작').click();
+    await page.getByLabel('기록 이름').waitFor();
     // 카카오에서 돌아온 주소는 code·state를 지움
     assert.doesNotMatch(page.url(), /code=|state=/);
     await page.getByLabel('기록 이름').fill('토닥이네');
@@ -104,7 +119,8 @@ test('이미 만들어진 기록에 새 기록으로 들어가면 안내', async
     await page.getByRole('button', { name: '새 기록', exact: true }).click();
     await page.getByLabel('시트 주소').fill(srv.execUrl);
     await btn(page, '카카오로 시작').click();
-    await page.getByText('이미 만들어진 기록이에요. 초대 링크로 참여하세요').waitFor();
+    await page.getByText('이미 있는 기록').waitFor();
+    await page.getByText('초대 링크로 참여').waitFor();
     assert.equal(await lsGet(page, 'bl.pending'), null);
   } finally { await ctx.close(); }
 });
