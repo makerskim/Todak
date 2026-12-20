@@ -17,3 +17,12 @@ export function loadGas(globals = {}) {
   }
   return vm.runInContext(`({${[...new Set(names)].join(',')}})`, ctx);
 }
+
+// 묶은 단일 파일(gas/dist/코드.gs)을 같은 방식으로 올린다.
+export function loadGasFile(file, globals = {}) {
+  const ctx = vm.createContext({ Date, ...globals });
+  const code = readFileSync(file, 'utf8');
+  vm.runInContext(code, ctx, { filename: path.basename(file) });
+  const names = [...code.matchAll(/^(?:function\s+(\w+)|(?:const|let|var)\s+(\w+))/gm)].map((m) => m[1] || m[2]);
+  return vm.runInContext(`({${[...new Set(names)].join(',')}})`, ctx);
+}
