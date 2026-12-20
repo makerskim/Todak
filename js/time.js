@@ -28,18 +28,29 @@ export function clock(ms) {
 // 태어난 날 = 1일 (한국 날짜 기준, 시각 무시)
 export const dPlus = (birthMs, nowMs) => dayNum(nowMs) - dayNum(birthMs) + 1;
 
+// 돌까지 남은 날(0이면 오늘 돌, 지났으면 음수). 2월 29일생 돌은 2월 28일
+function dolLeft(birthMs, nowMs) {
+  const b = kstParts(birthMs);
+  let d = b.d;
+  if (b.m === 2 && d === 29) d = 28;
+  return Date.UTC(b.y + 1, b.m - 1, d) / DAY - dayNum(nowMs);
+}
+
 export function milestone(birthMs, nowMs) {
   const n = dPlus(birthMs, nowMs);
   if (n < 100) return `백일까지 ${100 - n}일`;
   if (n === 100) return '오늘 백일';
-  const b = kstParts(birthMs);
-  let m = b.m, d = b.d;
-  if (m === 2 && d === 29) d = 28; // 2월 29일생 돌은 2월 28일
-  const first = Date.UTC(b.y + 1, m - 1, d) / DAY; // 돌 날짜의 일 번호
-  const left = first - dayNum(nowMs);
+  const left = dolLeft(birthMs, nowMs);
   if (left > 0) return `돌까지 ${left}일`;
   if (left === 0) return '오늘 돌';
   return `${n}일째`;
+}
+
+/** 아기 추가 화면의 두 줄: 백일(지났으면 빈 글자)과 돌(지났으면 빈 글자) */
+export function milestones(birthMs, nowMs) {
+  const n = dPlus(birthMs, nowMs);
+  const left = dolLeft(birthMs, nowMs);
+  return [n < 100 ? `백일까지 ${100 - n}일` : n === 100 ? '오늘 백일' : '', left > 0 ? `돌까지 ${left}일` : left === 0 ? '오늘 돌' : ''];
 }
 
 export function dateTitle(ms) { const p = kstParts(ms); return `${p.m}월 ${p.d}일 ${WEEK[p.dow]}`; }

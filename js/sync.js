@@ -1,5 +1,5 @@
 // 화면이 쓰는 입구: 사본에 먼저 반영하고, 보낼 목록에 넣고, 15초마다 받아옴.
-import { call, ApiError } from './api.js';
+import { call, getKey, ApiError } from './api.js';
 import * as store from './store.js';
 import * as outbox from './outbox.js';
 import { localToggle } from './rules.js';
@@ -12,11 +12,12 @@ outbox.setOnNeedPull(() => pull());
 export async function pull() {
   try {
     const res = await call('pull', { since: store.state.since });
+    if (!getKey()) return null; // 받는 사이 나갔으면 버림
     store.merge(res, outbox.touches);
     if (store.state.status !== 'ok') store.setStatus('ok');
     return res;
   } catch (e) {
-    if (e instanceof ApiError && (e.err === 'bad_key' || e.err === 'forbidden')) store.setStatus('auth');
+    if (e instanceof ApiError && e.err === 'bad_key') store.setStatus('auth'); // 내보내졌거나 열쇠가 틀림. 받아오기는 보기 권한이면 되므로 forbidden은 없음
     return null;
   }
 }

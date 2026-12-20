@@ -426,3 +426,72 @@ button.memo{width:100%;text-align:left;font:inherit;color:inherit}
 .stbl .g{border-left:1px solid var(--line)}
 .stbl .sc svg{width:16px;height:16px;display:inline-block;vertical-align:middle}
 .stbl tbody tr:last-child th,.stbl tbody tr:last-child td{border-bottom:0}
+
+/* 설정 · 아기 추가 · 시리(Task 14): 시안 ② ⑩ 규칙은 위에 있고, 버튼으로 옮긴 데 맞춘 것과 시안에 없던 작은 것 */
+.gl button{color:var(--b1-ink);font-weight:700;font-size:13px;min-height:40px;min-width:48px;justify-content:flex-end;margin:-8px 0;display:flex;align-items:center}
+.top .tt{display:flex;align-items:center;gap:4px;min-width:0}
+.top .tt .lnk{margin-left:-12px}
+.top .tt h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .pill.solid{background:var(--ink);color:var(--card)}
+.top .pill.off{opacity:.35;pointer-events:none}
+.view>.pg>.list>.row,.list>.row{width:100%}
+button.row,a.row{text-align:left;font:inherit;font-size:16px;font-weight:600;color:inherit;text-decoration:none;background:none;border:0;border-bottom:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
+button.row:last-child,a.row:last-child{border-bottom:0}
+.row .nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.row .v{flex:none}
+.row .v.dim{color:var(--sub)}
+.row .tag.hid{background:var(--well);color:var(--sub);margin-right:4px}
+.person{font-size:14px}
+.row.ro{cursor:default}
+.row.code{min-height:64px}
+.row.code b{font-size:24px;font-weight:700;letter-spacing:.12em}
+.row.stack{flex-wrap:wrap}
+.sheet .seg{margin:16px 0 0;background:var(--well)}
+.sheet .seg>button{min-height:44px}
+.sheet .row2 .cta{margin-top:0}
+.inv-link{margin-top:16px;border-radius:14px;background:var(--well);padding:12px 14px;font-size:13px;font-weight:500;line-height:1.45;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inv-exp{margin:8px 4px 16px;font-size:13px;font-weight:600;color:var(--sub)}
+.sheet .cta+.cta{margin-top:8px}
+.nightsel{margin-bottom:0}
+.sheet .inp{margin-top:16px;text-align:left;letter-spacing:0;font-size:17px}
+.sheet .msgslot .msg{margin-top:8px}
+
+/* 아기 추가(시안 ②): 시안의 div를 button·input으로 옮김 */
+.ph .big button.ring{border:0;padding:0;cursor:pointer}
+.ph .big .ring{position:relative}
+.ph .big .ring.empty{min-height:0}
+.ph .big .ring .phimg{animation:none}
+.ph .big .cam{border:0;cursor:pointer;width:40px;height:40px;right:-6px;bottom:-6px}
+.ph input[type=file]{display:none}
+.ph>div:last-child{min-width:0}
+.row .vin{margin-left:auto;min-width:0;max-width:62%;min-height:40px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:16px;font-weight:600;text-align:right;outline:none;font-variant-numeric:tabular-nums}
+.row .vin:focus{box-shadow:inset 0 -2px 0 var(--c)}
+.row .vin::-webkit-date-and-time-value{text-align:right}
+.row.dt{gap:8px}
+.row.dt .vin{margin-left:0;max-width:none;flex:1 1 0;width:0}
+.row.dt .vin+.vin{flex:0 0 auto;width:104px}
+.sex button{min-height:40px;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--sub);border-radius:9px;white-space:nowrap}
+.sex button.sel{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.row.sws{gap:4px;flex-wrap:wrap}
+.sw{gap:0}
+.sw button{width:40px;height:40px;display:grid;place-items:center;border-radius:50%}
+.sw button i{width:26px;height:26px;border-radius:50%;background:var(--s);display:block}
+.sw button.sel i{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--s)}
+.row .strong{color:var(--ink);font-size:16px;font-weight:600}
+.row.say{min-height:56px}
+.row.say .q{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pg .cta.soft{margin-top:20px}
+.pg .cta.dng{margin-top:8px}
+.msgline{margin:8px 8px 0;font-size:13px;font-weight:600;color:var(--del);min-height:18px}
+
+/* 시리 열쇠 */
+.krow{display:flex;align-items:center;gap:12px;min-height:64px;border-bottom:1px solid var(--line)}
+.krow:last-child{border-bottom:0}
+.krow .kt{min-width:0;flex:1}
+.krow .kt small{display:block;font-size:12px;color:var(--sub);font-weight:600}
+.krow .kt b{display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.krow .pill{background:var(--well);min-height:40px}
+.pg .cta.mk2{margin-top:16px}
+a.cta{text-decoration:none}
+.ph .Ds span{display:block}.ph .Ds span:empty{display:none}
+.cta.ink{background:var(--ink);color:var(--card)}

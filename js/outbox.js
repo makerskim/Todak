@@ -15,6 +15,7 @@ let failures = 0;
 let timer = null;
 let onNeedPull = null;
 let afterApply = null;
+let onDropped = null;
 
 function persist() { const s = ls(); if (s) s.setItem(KEY, JSON.stringify(queue)); }
 
@@ -31,6 +32,8 @@ export const size = () => queue.length;
 export const peek = () => queue.slice();
 export function setOnNeedPull(fn) { onNeedPull = fn; }
 export function setAfterApply(fn) { afterApply = fn; }
+/** 권한이 내려가 보낼 목록을 버렸을 때 부를 함수(n개) */
+export function setOnDropped(fn) { onDropped = fn; }
 
 // undo = { remove: [id], restore: [rec] }: 서버가 거절하면 사본을 이 모양으로 되돌림(op와 함께 저장).
 export function enqueue(op, undo) {
@@ -105,6 +108,19 @@ function undoOp(op) {
   if ((u.remove || []).length) queue = queue.filter((o) => o === op || !refs(o, u.remove));
 }
 
+// 못 보내는 것을 모두 되돌려 버림(사본을 보내기 전 모양으로)
+function dropAll() {
+  const dropped = queue.length;
+  for (const op of queue.slice().reverse()) {
+    const u = op.undo || {};
+    for (const id of u.remove || []) store.removeLocal(id);
+    for (const r of u.restore || []) store.upsertLocal(r);
+  }
+  queue = [];
+  persist();
+  if (dropped && onDropped) onDropped(dropped);
+}
+
 async function run(max) {
   let needPull = false;
   while (queue.length) {
@@ -113,9 +129,14 @@ async function run(max) {
     try {
       out = await call('ops', { ops: batch });
     } catch (e) {
-      if (e instanceof ApiError && (e.err === 'bad_key' || e.err === 'forbidden')) {
+      if (e instanceof ApiError && e.err === 'bad_key') { // 내보내졌거나 열쇠가 틀림 → 로그인 화면(main.js)
         store.setStatus('auth');
         return;
+      }
+      if (e instanceof ApiError && e.err === 'forbidden') { // 권한이 보기로 내려감: 로그아웃하지 않고 못 보낸 것을 되돌린 뒤 받아와 권한을 새로 고침
+        dropAll();
+        needPull = true;
+        break;
       }
       failures++;
       scheduleRetry();

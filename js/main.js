@@ -8,8 +8,18 @@ import './screens/setup.js';
 import './screens/home.js';
 import './screens/today.js';
 import './screens/stats.js';
+import './screens/settings.js';
+import './screens/baby-edit.js';
+import './screens/siri.js';
+import * as outbox from './outbox.js';
+import { toast } from './ui/toast.js';
 
 export { registerScreen } from './shell.js';
+
+// 내보내졌거나 열쇠가 틀리면(status auth) 한 곳에서 로그인 화면으로
+store.subscribe((st) => { if (st.status === 'auth' && getKey()) auth.logout({ keepEndpoint: true }); });
+// 권한이 보기로 내려가 못 보낸 기록은 버림(로그아웃하지 않음)
+outbox.setOnDropped((n) => toast('권한 변경', { sub: `보내지 않은 기록 ${n}개 취소` }));
 
 store.load();
 auth.initEndpoint();

@@ -82,5 +82,5 @@ export function start() {
   document.body.classList.toggle('has-tabs', loggedIn);
   const nav = document.getElementById('tabbar');
   nav.hidden = !loggedIn;
-  if (loggedIn) { drawTabs(); render(active); } else { nav.replaceChildren(); render('login'); }
+  if (loggedIn) { drawTabs(); render(active); } else { active = 'home'; nav.replaceChildren(); render('login'); }
 }

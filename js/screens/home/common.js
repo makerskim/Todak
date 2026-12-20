@@ -57,7 +57,7 @@ export function sheet(baby, content, opts = {}) {
   let shut = false;
   const closed = () => queueMicrotask(() => onClosed());
   const s = openSheet(content, { ...opts, onClose: () => { if (shut) return; shut = true; opts.onClose?.(); closed(); } });
-  s.el.setAttribute('style', babyVars(baby));
+  if (baby) s.el.setAttribute('style', babyVars(baby)); // 설정의 창은 아기 없이(잉크색)
   const close = s.close;
   s.close = (saved) => { if (shut) return false; shut = true; close(saved); closed(); return true; };
   return s;
