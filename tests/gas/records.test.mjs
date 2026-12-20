@@ -209,3 +209,43 @@ test('doPost: 탭 준비는 실행당 한 번만 확인(없는 시트에서도 �
   assert.equal(p.json.ok, true);
   assert.equal(g.ss.getSheets().length, 6);
 });
+
+test('Fix1: 1000줄을 넘겨도 쓰기 가능하고 글자 그대로(1/2, 000123, 19:00)', () => {
+  const { g, gas } = setup();
+  const sh = g.ss.getSheetByName('기록');
+  sh._set(1000, 1, 'filler');
+  assert.throws(() => sh.getRange(1001, 1)); // 가짜도 진짜처럼 범위 밖은 오류
+  gas.upsert('기록', { id: '000123', 아기id: 'b1', 항목: '메모', 시작: T0, 값: '19:00', 메모: '1/2', 삭제됨: false });
+  const r = plain(gas.readAll('기록')).find((x) => x['id'] === '000123');
+  assert.deepEqual([r['값'], r['메모']], ['19:00', '1/2']);
+  assert.ok(sh.getMaxRows() >= 1001);
+});
+
+test('Fix2: 종료한 toggle을 캐시 없이 다시 보내도 새 시작이 생기지 않음', () => {
+  const { g, gas } = setup();
+  run(gas, mom, [toggle('o1', 'b1', '수면', T0 - 600000, 'n1')]);
+  const first = run(gas, mom, [toggle('o2', 'b1', '수면', T0, 'n2')]);
+  assert.equal(first.results[0].rec.end, T0);
+  g.setNow(T0 + 7 * 3600000); // 캐시 만료 대신 다른 opId로 재전송 흉내
+  const replay = run(gas, mom, [toggle('o2-retry', 'b1', '수면', T0, 'n2')]);
+  assert.equal(replay.results[0].rec.id, 'n1');
+  assert.equal(rows(gas).length, 1);
+  assert.equal(rows(gas).filter((r) => r['종료'] === null).length, 0);
+});
+
+test('Fix3: 일괄 처리 도중 받아오기가 있어도 늦게 쓴 줄을 다음 받아오기가 가져옴', () => {
+  const g = makeGoogle({ now: () => T0 });
+  const cache = g.globals.CacheService.getScriptCache();
+  const origGet = cache.get.bind(cache);
+  let gas; let mid = null; let calls = 0;
+  cache.get = (k) => {
+    if (++calls === 2) { g.setNow(T0 + 10000); mid = plain(gas.pull(mom, 0)); } // 두 번째 op 직전에 시간이 흐르고 받아오기
+    return origGet(k);
+  };
+  gas = loadGas(g.globals);
+  gas.ensureTabs();
+  run(gas, mom, [toggle('a', 'b1', '분유', T0, 'n1'), toggle('b', 'b2', '분유', T0, 'n2')]);
+  assert.equal(mid.now, T0 + 10000);
+  const next = plain(gas.pull(mom, mid.now));
+  assert.deepEqual(next.records.map((r) => r.id), ['n2']);
+});

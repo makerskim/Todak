@@ -128,6 +128,8 @@ function upsert(tab, obj, key) {
     return v;
   });
   const at = found ? found.row : sheet.getLastRow() + 1;
+  // 진짜 시트는 줄 수 밖의 범위를 쓰면 오류가 나므로 먼저 줄을 늘린다.
+  if (at > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), Math.max(at - sheet.getMaxRows(), 1000));
   // 시트가 커져 처음 서식 범위를 넘은 줄도 글자 그대로 저장되도록, 쓰는 줄마다 서식을 한 번에 지정한다.
   sheet.getRange(at, 1, 1, heads.length).setNumberFormats([heads.map(function (h) {
     if (TEXT_COLS[tab].indexOf(h) >= 0) return '@';

@@ -65,6 +65,10 @@ class FakeSheet {
     const val = coerce(this.formats.get(`${r},${c}`), v);
     if (val === '') this.cells.delete(`${r},${c}`); else this.cells.set(`${r},${c}`, val);
   }
+  insertRowsAfter(after, n) {
+    if (after < 1 || n < 1) throw new Error('잘못된 인자');
+    this.maxRows += n;
+  }
   getName() { return this.name; }
   getMaxRows() { return this.maxRows; }
   getLastRow() {
@@ -79,6 +83,9 @@ class FakeSheet {
   }
   getRange(row, col, nr = 1, nc = 1) {
     if (row < 1 || col < 1 || nr < 1 || nc < 1) throw new Error('잘못된 범위');
+    if (row + nr - 1 > this.maxRows || col + nc - 1 > this.maxCols) {
+      throw new Error('The coordinates of the range are outside the dimensions of the sheet.');
+    }
     return new FakeRange(this, row, col, nr, nc, this.stats);
   }
   getDataRange() { return this.getRange(1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }

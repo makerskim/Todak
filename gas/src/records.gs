@@ -90,6 +90,11 @@ function opToggle_(member, op, now) {
     open.updated = now;
     return { ok: true, rec: saveRec_(open), ended: [] };
   }
+  // 이미 끝낸 동작을 다시 보낸 것(캐시가 사라진 뒤 재전송): 같은 시각에 끝난 기록이 있으면 그대로 돌려준다.
+  const already = recs.filter(function (r) {
+    return !r.deleted && r.babyId === babyId && r.item === item && r.end === at;
+  })[0];
+  if (already) return { ok: true, rec: already, ended: [] };
   const ended = [];
   const other = AUTO_END[item];
   if (other) {
@@ -142,7 +147,8 @@ function opSetDeleted_(op, now, deleted) {
   return { ok: true, rec: saveRec_(rec), ended: [] };
 }
 
-function runOp_(member, op, now) {
+function runOp_(member, op) {
+  const now = nowMs();
   if (op.t === 'toggle') return opToggle_(member, op, now);
   if (op.t === 'add') return opAdd_(member, op, now);
   if (op.t === 'update') return opUpdate_(member, op, now);
@@ -167,7 +173,7 @@ function applyOps(member, ops) {
       if (seen) return JSON.parse(seen);
       let res;
       try {
-        res = runOp_(member, op, now);
+        res = runOp_(member, op);
       } catch (e) {
         res = { ok: false, err: 'server' };
       }
