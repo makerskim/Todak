@@ -13,12 +13,13 @@ let uid = 0;
 Object.defineProperty(globalThis, 'crypto', { value: { randomUUID: () => 'id' + ++uid }, configurable: true });
 
 // 가짜 서버: 기록 표 + 요청 기록
-let online, server, calls, failAll, onOps;
+let opsDown = false, online, server, calls, failAll, onOps;
 function serverState() { return { now: 1000, recs: new Map(), me: { id: 'm1', name: '엄마', role: '관리자' }, babies: [{ id: 'b1', name: '하준' }] }; }
 globalThis.fetch = async (url, init) => {
   calls.push({ url, init, body: JSON.parse(init.body) });
   if (!online) throw new TypeError('fetch failed');
   if (failAll) return reply(failAll);
+  if (opsDown && JSON.parse(init.body).a === 'ops') throw new TypeError('ops down');
   const b = JSON.parse(init.body);
   if (b.a === 'pull') {
     return reply({ ok: true, now: server.now, records: [...server.recs.values()].filter((r) => r.updated > (b.since || 0)), babies: server.babies, family: [], settings: { recordName: 'x' }, me: server.me });
@@ -46,7 +47,7 @@ import * as OUTBOX from '../../app/js/outbox.js';
 import * as SYNC from '../../app/js/sync.js';
 
 beforeEach(() => {
-  mem.clear(); uid = 0; online = true; failAll = null; calls = []; server = serverState(); onOps = defaultOps;
+  mem.clear(); uid = 0; online = true; opsDown = false; failAll = null; calls = []; server = serverState(); onOps = defaultOps;
   STORE.reset(); OUTBOX.reset(); API.setEndpoint('https://example.test/exec'); API.setKey('KEY');
   STORE.merge({ now: 0, records: [], babies: server.babies, family: [], settings: {}, me: { id: 'm1', name: '엄마' } });
 });
@@ -200,6 +201,7 @@ test('개별 ok:false(bad_time): 그 op만 버리고 계속, 그리고 pull', as
   calls = [];
   await OUTBOX.flush();
   assert.equal(OUTBOX.size(), 0);
+  assert.ok(![...STORE.state.records.values()].some((r) => r.item === '분유'), '거절된 임시 기록은 사라짐');
   assert.ok(STORE.state.records.has(u.rec.id));
   await new Promise((r) => setImmediate(r));
   assert.ok(calls.some((c) => c.body.a === 'pull'), 'pull 호출');
@@ -269,4 +271,71 @@ test('같은 묶음 안 임시 번호: toggle 뒤 update가 서버 기록 번호
   assert.equal(sent[1][0].id, 'REAL');
   assert.equal(STORE.state.records.get('REAL').ml, 120);
   assert.ok(!STORE.state.records.has(t.rec.id));
+});
+
+test('받아오기가 보낼 목록에 걸린 기록을 건너뛰어도 목록이 빠진 뒤 다시 적용됨(기준 시각이 지나가도)', async () => {
+  opsDown = true;
+  SYNC.toggle('b1', '수면');
+  await new Promise((r) => setImmediate(r));
+  server.recs.set('OTHER', { id: 'OTHER', babyId: 'b1', item: '모유', start: 5, end: null, ml: null, poo: null, value: null, memo: '', by: '아빠', created: 60, updated: 60, deleted: false });
+  await SYNC.pull();
+  assert.equal(STORE.state.since, 1000);
+  assert.ok(!STORE.state.records.has('OTHER'), '아직 목록에 걸림');
+  opsDown = false;
+  await OUTBOX.flush();
+  assert.equal(OUTBOX.size(), 0);
+  assert.ok(STORE.state.records.has('OTHER'), '목록이 빠진 뒤 반영');
+  assert.equal(STORE.state.held.size, 0);
+});
+
+test('걸림 범위는 열린 기록과 새 번호뿐: 이미 끝난 기록은 바로 반영', async () => {
+  opsDown = true;
+  SYNC.toggle('b1', '수면');
+  await new Promise((r) => setImmediate(r));
+  server.recs.set('DONE', { id: 'DONE', babyId: 'b1', item: '수면', start: 5, end: 9, updated: 60, deleted: false });
+  await SYNC.pull();
+  assert.ok(STORE.state.records.has('DONE'));
+});
+
+test('거절된 update는 원래 값으로, 거절된 toggle은 자동 종료도 되돌림', async () => {
+  const x = { id: 'x', babyId: 'b1', item: '분유', start: 1, end: 2, ml: 10, memo: '', updated: 1, deleted: false };
+  const sl = { id: 'sl', babyId: 'b1', item: '수면', start: 1, end: null, memo: '', updated: 1, deleted: false };
+  STORE.upsertLocal(x); STORE.upsertLocal(sl);
+  onOps = (op) => ({ opId: op.opId, ok: false, err: op.t === 'update' ? 'bad_time' : 'bad_op' });
+  opsDown = true;
+  SYNC.updateRecord('x', { ml: 50 });
+  const t = SYNC.toggle('b1', '모유');
+  SYNC.updateRecord(t.rec.id, { memo: '뒤' });
+  assert.equal(STORE.state.records.get('x').ml, 50);
+  assert.notEqual(STORE.state.records.get('sl').end, null);
+  await new Promise((r) => setImmediate(r));
+  opsDown = false;
+  await OUTBOX.flush();
+  assert.equal(OUTBOX.size(), 0);
+  assert.equal(STORE.state.records.get('x').ml, 10);
+  assert.equal(STORE.state.records.get('sl').end, null);
+  assert.ok(!STORE.state.records.has(t.rec.id), '유령 기록 없음');
+});
+
+test('거절된 delete는 삭제 표시를 되돌림', async () => {
+  STORE.upsertLocal({ id: 'y', babyId: 'b1', item: '소변', start: 1, end: null, updated: 1, deleted: false });
+  onOps = (op) => ({ opId: op.opId, ok: false, err: 'not_found' });
+  SYNC.deleteRecord('y');
+  await OUTBOX.flush();
+  assert.equal(STORE.state.records.get('y').deleted, false);
+});
+
+test('op별 err:server는 버리지 않고 다시 보냄', async () => {
+  let n = 0;
+  onOps = (op) => (n++ === 0 ? { opId: op.opId, ok: false, err: 'server' } : defaultOps(op));
+  opsDown = true;
+  const t = SYNC.toggle('b1', '분유');
+  await new Promise((r) => setImmediate(r));
+  opsDown = false;
+  await OUTBOX.flush();
+  assert.equal(OUTBOX.size(), 1);
+  assert.ok(STORE.state.records.has(t.rec.id));
+  assert.equal(OUTBOX.retryPending(), true);
+  await OUTBOX.flush();
+  assert.equal(OUTBOX.size(), 0);
 });

@@ -3,7 +3,7 @@ const KEY = 'bl.state';
 const listeners = new Set();
 const ls = () => (typeof localStorage !== 'undefined' ? localStorage : null);
 
-const fresh = () => ({ records: new Map(), babies: [], family: [], settings: {}, me: null, since: 0, status: 'ok' });
+const fresh = () => ({ records: new Map(), babies: [], family: [], settings: {}, me: null, since: 0, status: 'ok', held: new Map() });
 export const state = fresh();
 
 function notify() { for (const fn of [...listeners]) fn(state); }
@@ -11,8 +11,8 @@ function notify() { for (const fn of [...listeners]) fn(state); }
 export function save() {
   const s = ls();
   if (!s) return;
-  const { records, babies, family, settings, me, since } = state;
-  s.setItem(KEY, JSON.stringify({ records: [...records.values()], babies, family, settings, me, since }));
+  const { records, babies, family, settings, me, since, held } = state;
+  s.setItem(KEY, JSON.stringify({ records: [...records.values()], babies, family, settings, me, since, held: [...held.values()] }));
 }
 
 function changed() { save(); notify(); }
@@ -26,6 +26,7 @@ export function load() {
     state.records = new Map((d.records || []).map((r) => [r.id, r]));
     state.babies = d.babies || []; state.family = d.family || [];
     state.settings = d.settings || {}; state.me = d.me || null; state.since = d.since || 0;
+    state.held = new Map((d.held || []).map((r) => [r.id, r]));
   } catch (e) { /* 깨진 사본은 버리고 새로 받음 */ }
   notify();
 }
@@ -36,13 +37,31 @@ export function reset() {
 }
 
 // 받아온 것 합치기. 보낼 목록에 걸린 기록은 덮지 않음(isPending(rec)).
+// 건너뛴 서버 기록은 held에 두었다가, 걸린 op가 없어지면 releaseHeld가 다시 적용(받아오기 기준 시각이 지나가도 잃지 않게).
+function applyServer(r) {
+  if (r.deleted) state.records.delete(r.id);
+  else state.records.set(r.id, r);
+}
+
+export function releaseHeld(isPending = () => false) {
+  let any = false;
+  for (const [id, r] of [...state.held]) {
+    const mine = state.records.get(id);
+    if (isPending(r) || (mine && isPending(mine))) continue;
+    state.held.delete(id);
+    if (!mine || (r.updated || 0) > (mine.updated || 0)) { applyServer(r); any = true; }
+  }
+  return any;
+}
+
 export function merge(res, isPending = () => false) {
   for (const r of res.records || []) {
     const mine = state.records.get(r.id);
-    if (isPending(r) || (mine && isPending(mine))) continue;
-    if (r.deleted) state.records.delete(r.id);
-    else state.records.set(r.id, r);
+    if (isPending(r) || (mine && isPending(mine))) { state.held.set(r.id, r); continue; }
+    state.held.delete(r.id);
+    applyServer(r);
   }
+  releaseHeld(isPending);
   if (res.babies) state.babies = res.babies;
   if (res.family) state.family = res.family;
   if (res.settings) state.settings = res.settings;
