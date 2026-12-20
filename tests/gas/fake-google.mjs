@@ -39,6 +39,11 @@ class FakeRange {
     values.forEach((line, r) => line.forEach((v, c) => this.sheet._set(this.row + r, this.col + c, v)));
     return this;
   }
+  setNumberFormats(fmts) {
+    if (fmts.length !== this.nr || fmts.some((l) => l.length !== this.nc)) throw new Error('setNumberFormats: 크기가 다름');
+    fmts.forEach((line, r) => line.forEach((f, c) => this.sheet.formats.set(`${this.row + r},${this.col + c}`, f)));
+    return this;
+  }
   setNumberFormat(fmt) {
     for (let r = 0; r < this.nr; r++)
       for (let c = 0; c < this.nc; c++) this.sheet.formats.set(`${this.row + r},${this.col + c}`, fmt);

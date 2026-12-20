@@ -22,7 +22,7 @@ const DATE_COLS = {
 // 시트가 숫자·날짜로 멋대로 바꾸지 못하게 "일반 텍스트"로 두는 칸
 // (예: 19:00이 시각으로, 000123이 123으로, 1/2가 날짜로 바뀌는 것을 막는다)
 const TEXT_COLS = {
-  '기록': ['id', '아기id', '항목', '대변상태', '메모', '기록한사람'],
+  '기록': ['id', '아기id', '항목', '대변상태', '값', '메모', '기록한사람'],
   '아기': ['id', '이름', '성별', '색', '사진파일id'],
   '가족': ['id', '로그인종류', '이름', '권한', '시리열쇠'],
   '기기': ['열쇠', '가족id'],
@@ -127,13 +127,12 @@ function upsert(tab, obj, key) {
     if (dates.indexOf(h) >= 0 && typeof v === 'number') return new Date(v);
     return v;
   });
-  let at;
-  if (found) {
-    at = found.row;
-    sheet.getRange(at, 1, 1, heads.length).setValues([row]);
-  } else {
-    sheet.appendRow(row);
-    at = sheet.getLastRow();
-  }
+  const at = found ? found.row : sheet.getLastRow() + 1;
+  // 시트가 커져 처음 서식 범위를 넘은 줄도 글자 그대로 저장되도록, 쓰는 줄마다 서식을 한 번에 지정한다.
+  sheet.getRange(at, 1, 1, heads.length).setNumberFormats([heads.map(function (h) {
+    if (TEXT_COLS[tab].indexOf(h) >= 0) return '@';
+    return dates.indexOf(h) >= 0 ? 'yyyy-mm-dd hh:mm:ss' : 'General';
+  })]);
+  sheet.getRange(at, 1, 1, heads.length).setValues([row]);
   return rowToObj_(tab, sheet.getRange(at, 1, 1, heads.length).getValues()[0]);
 }
