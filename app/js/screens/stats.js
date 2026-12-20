@@ -56,7 +56,7 @@ function ringValue(c, row, cur, prevVal) {
 
 function trendSpec(c, model) {
   const { range } = model;
-  return { unit: c.tick.unit, minSpan: c.tick.minSpan, tick: c.tick.f, names: model.rows.length > 1, endDay: range.to - 86400e3 };
+  return { unit: c.tick.unit, minSpan: c.tick.minSpan, tick: c.tick.f, names: model.rows.length > 1, startDay: model.chartStart, endDay: range.to - 86400e3 };
 }
 
 function cardEl(c, model, multi) {

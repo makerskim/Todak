@@ -59,5 +59,6 @@ export function buildStats({ records, babies, period, now, night }) {
     };
   });
   const labelFrom = Math.max(from, Math.min(...babies.map((b) => (typeof b.birth === 'number' ? dayStart(b.birth) : -Infinity))));
-  return { range, chartFrom, labelFrom, rows };
+  const chartStart = Math.max(chartFrom, Math.min(...babies.map((b) => (typeof b.birth === 'number' ? dayStart(b.birth) : -Infinity))));
+  return { range, chartFrom, chartStart, labelFrom, rows };
 }
