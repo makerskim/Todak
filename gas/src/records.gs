@@ -62,6 +62,7 @@ function settingsFromRows(rows) {
   return {
     recordName: m['기록이름'] === undefined ? '' : m['기록이름'],
     nightStart: m['밤잠시작'], nightEnd: m['밤잠끝'], tz: m['시간대'], version: m['버전'],
+    sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
   };
 }
 

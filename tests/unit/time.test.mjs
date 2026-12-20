@@ -14,3 +14,10 @@ test('돌이 지나면 n일째', ()=>{const b=K('2026-11-02T10:14');assert.equal
 test('clock', ()=>{assert.equal(T.clock(65e3),'1:05');assert.equal(T.clock(3600e3+65e3),'1:01:05');assert.equal(T.clock(0),'0:00');});
 test('md와 relDay(홈 특이사항 줄)', ()=>{const now=K('2026-12-20T03:12');assert.equal(T.md(K('2026-12-19T21:40')),'12월 19일');assert.equal(T.relDay(K('2026-12-20T01:00'),now),'오늘');assert.equal(T.relDay(K('2026-12-19T21:40'),now),'어제');assert.equal(T.relDay(K('2026-12-18T14:05'),now),'18일');assert.equal(T.relDay(K('2026-11-30T14:05'),now),'11월 30일');assert.equal(T.relDay(K('2025-12-18T14:05'),now),'2025년 12월 18일');});
 test('ago: 지난 시간 글자', ()=>{assert.equal(T.ago(130*60e3),'2시간 10분 전');assert.equal(T.ago(20e3),'1분 전');});
+test('milestones: 아기 추가 화면의 백일·돌 두 줄(11월 2일생, 12월 20일 → 51일, 317일)', () => {
+  const b = K('2026-11-02T10:14');
+  assert.deepEqual(T.milestones(b, K('2026-12-20T09:00')), ['백일까지 51일', '돌까지 317일']);
+  assert.deepEqual(T.milestones(b, K('2027-02-09T09:00')), ['오늘 백일', '돌까지 266일']);
+  assert.deepEqual(T.milestones(b, K('2027-11-02T09:00')), ['', '오늘 돌']);
+  assert.deepEqual(T.milestones(b, K('2027-11-03T09:00')), ['', '']);
+});

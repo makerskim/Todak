@@ -211,6 +211,7 @@ function settingsFromRows(rows) {
   return {
     recordName: m['기록이름'] === undefined ? '' : m['기록이름'],
     nightStart: m['밤잠시작'], nightEnd: m['밤잠끝'], tz: m['시간대'], version: m['버전'],
+    sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
   };
 }
 
@@ -542,6 +543,16 @@ function siriKeyNew(member) {
   });
 }
 
+// 내 이름 바꾸기: 본인만. 옛 기록의 by(글자)는 건드리지 않는다.
+function meRename(member, body) {
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (!name || name.length > 20) return { ok: false, err: 'bad_name' };
+  return withLock_(function () {
+    upsert('가족', { id: member.id, 이름: name }, 'id');
+    return { ok: true, me: memberById_(member.id) };
+  });
+}
+
 const SETTING_KEYS = { recordName: '기록이름', nightStart: '밤잠시작', nightEnd: '밤잠끝' };
 
 function settingsSave(member, body) {
@@ -833,6 +844,7 @@ const ACTIONS = {
   'family.update': '관리자',
   'invite.create': '관리자',
   'connect.create': '보기',
+  'me.rename': '보기',
 };
 
 function route_(body) {
@@ -857,6 +869,7 @@ function route_(body) {
   if (a === 'settings.save') return settingsSave(member, body);
   if (a === 'family.update') return familyUpdate(member, body);
   if (a === 'connect.create') return connectCreate(member);
+  if (a === 'me.rename') return meRename(member, body);
   return inviteCreate(member, body);
 }
 

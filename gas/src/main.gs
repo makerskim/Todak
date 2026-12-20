@@ -35,6 +35,7 @@ const ACTIONS = {
   'family.update': '관리자',
   'invite.create': '관리자',
   'connect.create': '보기',
+  'me.rename': '보기',
 };
 
 function route_(body) {
@@ -59,6 +60,7 @@ function route_(body) {
   if (a === 'settings.save') return settingsSave(member, body);
   if (a === 'family.update') return familyUpdate(member, body);
   if (a === 'connect.create') return connectCreate(member);
+  if (a === 'me.rename') return meRename(member, body);
   return inviteCreate(member, body);
 }
 

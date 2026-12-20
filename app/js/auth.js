@@ -92,6 +92,24 @@ export async function afterLogin(res, { showCode = false } = {}) {
   return res.me;
 }
 
+/**
+ * 나가기: 열쇠·사본·보낼 목록을 지우고 로그인 화면으로. 받아오기도 멈춤.
+ * keepEndpoint(기본 true)면 시트 주소는 남겨 같은 기록으로 다시 로그인, false면 주소와 주소 뒤(#)도 지워 "새 기록"부터.
+ */
+export function logout({ keepEndpoint = true } = {}) {
+  if (stopSync) { stopSync(); stopSync = null; }
+  outbox.reset();
+  setKey(null);
+  const s = ls();
+  if (s) { s.removeItem('bl.state'); s.removeItem('bl.outbox'); s.removeItem(PENDING); if (!keepEndpoint) s.removeItem(ENDPOINT); }
+  store.reset();
+  if (!keepEndpoint) {
+    setEndpoint('');
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  shell.start();
+}
+
 /** 이미 열쇠가 있는 채로 켠 앱: 받아오기 시작 */
 export function resume() {
   if (stopSync) return;

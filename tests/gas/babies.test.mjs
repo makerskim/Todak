@@ -110,3 +110,30 @@ test('settings.save: 기록이름 30자, 밤잠 HH:MM, 관리자만', () => {
   const rec = invite(s, '기록', 'code-dad');
   assert.equal(s.call(rec, { a: 'settings.save', settings: { recordName: 'a' } }).err, 'forbidden');
 });
+
+test('me.rename: 본인만 바꾸고(보기도 가능), 1–20자, 옛 기록의 by는 그대로', () => {
+  const s = setup();
+  const view = invite(s, '보기', 'code-gma');
+  s.call(s.admin.key, { a: 'baby.save', baby: b1 });
+  const r = s.call(view, { a: 'me.rename', name: '  외할머니 ' });
+  assert.deepEqual([r.ok, r.me.name, r.me.role], [true, '외할머니', '보기']);
+  const p = s.call(s.admin.key, { a: 'pull', since: 0 });
+  assert.deepEqual(p.family.map((m) => m.name).sort(), ['엄마', '외할머니']);
+  assert.equal(p.family.find((m) => m.name === '엄마').role, '관리자');
+  assert.equal(s.call(view, { a: 'me.rename', name: '' }).err, 'bad_name');
+  assert.equal(s.call(view, { a: 'me.rename', name: '   ' }).err, 'bad_name');
+  assert.equal(s.call(view, { a: 'me.rename', name: 'ㄱ'.repeat(21) }).err, 'bad_name');
+  assert.equal(s.call(view, { a: 'me.rename', name: 7 }).err, 'bad_name');
+  assert.equal(s.call(view, { a: 'me.rename', name: 'ㄱ'.repeat(20) }).ok, true);
+  assert.equal(s.call('nope', { a: 'me.rename', name: '가' }).err, 'bad_key');
+  // 옛 기록의 by 는 이름 글자 그대로
+  const mom = s.admin.key;
+  s.call(mom, { a: 'ops', ops: [{ opId: 'o1', t: 'add', rec: { id: 'r1', babyId: 'x', item: '소변', start: T0 } }] });
+  s.call(mom, { a: 'me.rename', name: '엄마2' });
+  assert.equal(s.call(mom, { a: 'pull', since: 0 }).records.find((x) => x.id === 'r1').by, '엄마');
+});
+
+test('pull.settings.sheetUrl: 스프레드시트 주소', () => {
+  const s = setup();
+  assert.match(s.call(s.admin.key, { a: 'pull', since: 0 }).settings.sheetUrl, /^https:\/\/docs\.google\.com\/spreadsheets\/d\/.+/);
+});

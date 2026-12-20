@@ -110,6 +110,7 @@ class FakeSpreadsheet {
   }
   setSpreadsheetTimeZone(tz) { this.tz = tz; }
   getSpreadsheetTimeZone() { return this.tz; }
+  getUrl() { return 'https://docs.google.com/spreadsheets/d/FAKE-SHEET-ID/edit'; }
 }
 
 function iterator(items) {

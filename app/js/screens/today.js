@@ -27,10 +27,20 @@ function build() {
   const next = h('button', { type: 'button', class: 'ibtn', 'aria-label': '다음 날', html: icon('right'), onclick: () => go(1) });
   const segEl = h('div', { style: 'flex:1;min-width:0' });
   const sg = seg(segEl, ['그래프', '목록'], mode, (i) => { mode = i; render(true); });
-  const add = canEdit() ? h('button', { type: 'button', class: 'addp tap', html: icon('plus') + '<span>지난 기록</span>', onclick: () => openRecordEdit(null, { day }) }) : null;
   const body = h('div', { class: 'tbody' });
-  root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'dayrow' }, prev, title, next), h('div', { class: 'topbar' }, segEl, add), body));
-  parts = { title, prev, next, body, sg };
+  const topbar = h('div', { class: 'topbar' }, segEl);
+  root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'dayrow' }, prev, title, next), topbar, body));
+  parts = { title, prev, next, body, sg, topbar, add: null };
+  syncAdd();
+}
+
+// [지난 기록] 버튼은 권한이 바뀌면(보기로 내려감) 그 자리에서 없애거나 만듦
+function syncAdd() {
+  const can = canEdit();
+  if (can === !!parts.add) return;
+  parts.add?.remove();
+  parts.add = can ? h('button', { type: 'button', class: 'addp tap', html: icon('plus') + '<span>지난 기록</span>', onclick: () => openRecordEdit(null, { day }) }) : null;
+  if (parts.add) parts.topbar.append(parts.add);
 }
 
 function go(dir) {
@@ -54,6 +64,7 @@ function render(replay = false) {
   next.disabled = day >= dayStart(now);
   prev.disabled = false;
   parts.sg.set(mode);
+  syncAdd();
   const babies = visibleBabies();
   const records = store.list();
   if (mode === 0) {
