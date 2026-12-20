@@ -6,7 +6,7 @@ import { icon, appIcon } from './ui/icons.js';
 const TABS = [['home', '홈', 'home'], ['today', '오늘', 'today'], ['stats', '통계', 'stats'], ['settings', '설정', 'gear']];
 const screens = new Map();
 let active = 'home';
-let shown = null; // {name, def}
+let shown = null; // {name, def} def = 붙일 때 쓴 정의(없으면 null)
 let playTimer;
 
 /** registerScreen('home', {mount(el), unmount?()}) — 이름: login, home, today, stats, settings. */
@@ -35,11 +35,11 @@ function drawTabs() {
 
 function render(name) {
   const root = document.getElementById('screen');
-  if (shown) { try { screens.get(shown.name)?.unmount?.(); } catch (e) { console.error(e); } }
+  if (shown) { try { shown.def?.unmount?.(); } catch (e) { console.error(e); } }
   const el = h('div', { class: 'view', 'data-view': name });
   root.replaceChildren(el);
-  shown = { name };
   const def = screens.get(name);
+  shown = { name, def: def || null };
   if (def) def.mount(el);
   else if (name === 'login') el.append(loginPlaceholder());
   else el.append(h('div', { class: 'pg empty', 'data-empty': '' }, h('div', { class: 'top' }, h('h3', {}, (TABS.find((t) => t[0] === name) || [])[1] || ''))));

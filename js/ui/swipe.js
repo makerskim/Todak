@@ -16,7 +16,7 @@ export function swipeRow(el, { actions = [] } = {}) {
   fg.addEventListener('pointermove', (e) => {
     if (x0 === null) return;
     const mx = e.clientX - x0;
-    if (!moved) { if (Math.abs(mx) < 8 || Math.abs(e.clientY - y0) > Math.abs(mx)) return; moved = true; fg.setPointerCapture(e.pointerId); fg.style.transition = 'none'; }
+    if (!moved) { if (Math.abs(mx) < 8 || Math.abs(e.clientY - y0) > Math.abs(mx)) return; moved = true; try { fg.setPointerCapture(e.pointerId); } catch {} fg.style.transition = 'none'; }
     dx = Math.max(-total, Math.min(0, base + mx)); fg.style.transform = `translateX(${dx}px)`;
   });
   const end = () => {
@@ -24,7 +24,10 @@ export function swipeRow(el, { actions = [] } = {}) {
     if (!moved) return;
     fg.style.transition = ''; fg.style.transform = '';
     if (dx < -total / 2) open(); else close();
-    fg.addEventListener('click', (e) => e.stopPropagation(), { capture: true, once: true });
+    // 밀고 손 뗄 때 뒤따르는 클릭만 막음. 클릭이 안 오는 터치에서도 곧 풀어서 다음 탭을 삼키지 않게.
+    const swallow = (e) => e.stopPropagation();
+    fg.addEventListener('click', swallow, { capture: true, once: true });
+    setTimeout(() => fg.removeEventListener('click', swallow, { capture: true }), 50);
   };
   fg.addEventListener('pointerup', end); fg.addEventListener('pointercancel', end);
   return { open, close };
