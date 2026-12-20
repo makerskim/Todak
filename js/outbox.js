@@ -32,8 +32,10 @@ export const peek = () => queue.slice();
 export function setOnNeedPull(fn) { onNeedPull = fn; }
 export function setAfterApply(fn) { afterApply = fn; }
 
-export function enqueue(op) {
+// undo = { remove: [id], restore: [rec] }: 서버가 거절하면 사본을 이 모양으로 되돌림(op와 함께 저장).
+export function enqueue(op, undo) {
   const full = { ...op, opId: uuid() };
+  if (undo) full.undo = undo;
   queue.push(full);
   persist();
   return full;
@@ -42,7 +44,10 @@ export function enqueue(op) {
 // 이 기록이 아직 못 보낸 op에 걸려 있는지(받아온 값으로 덮지 않기 위해)
 export function touches(rec) {
   return queue.some((op) => {
-    if (op.t === 'toggle') return op.newId === rec.id || (op.babyId === rec.babyId && (op.item === rec.item || AUTO_END[op.item] === rec.item));
+    if (op.t === 'toggle') {
+      if (op.newId === rec.id) return true;
+      return rec.end === null && !rec.deleted && op.babyId === rec.babyId && (op.item === rec.item || AUTO_END[op.item] === rec.item);
+    }
     if (op.t === 'add') return op.rec.id === rec.id;
     return op.id === rec.id;
   });
@@ -50,6 +55,9 @@ export function touches(rec) {
 
 function remap(from, to) {
   for (const op of queue) {
+    if (op.undo) {
+      op.undo = { remove: (op.undo.remove || []).map((i) => (i === from ? to : i)), restore: (op.undo.restore || []).map((r) => (r.id === from ? { ...r, id: to } : r)) };
+    }
     if (op.t === 'add' && op.rec.id === from) op.rec = { ...op.rec, id: to };
     else if (op.t !== 'toggle' && op.t !== 'add' && op.id === from) op.id = to;
   }
@@ -87,6 +95,16 @@ function cutBatch(max) {
   return batch;
 }
 
+const refs = (op, ids) => (op.t === 'add' ? ids.includes(op.rec.id) : op.t !== 'toggle' && ids.includes(op.id));
+
+// 거절된 op: 사본을 되돌리고, 없어진 임시 기록을 가리키는 뒤의 op는 함께 버림
+function undoOp(op) {
+  const u = op.undo || {};
+  for (const id of u.remove || []) store.removeLocal(id);
+  for (const r of u.restore || []) store.upsertLocal(r);
+  if ((u.remove || []).length) queue = queue.filter((o) => o === op || !refs(o, u.remove));
+}
+
 async function run(max) {
   let needPull = false;
   while (queue.length) {
@@ -107,17 +125,20 @@ async function run(max) {
     if (store.state.status === 'auth' || store.state.status === 'offline') store.setStatus('ok');
     const byId = new Map((out.results || []).map((r) => [r.opId, r]));
     const done = new Set();
+    let retry = false;
     for (const op of batch) {
       const res = byId.get(op.opId);
-      if (!res) continue; // 답이 없으면 목록에 남겨 다시 보냄
+      if (!res) { retry = true; continue; } // 답이 없으면 목록에 남겨 다시 보냄
+      if (!res.ok && res.err === 'server') { retry = true; continue; } // 일시 오류는 다시 보냄
       done.add(op.opId);
       if (res.ok) applyResult(op, res);
-      else needPull = true; // 서버가 거절: 버리고 받아와 사본을 바로잡음
+      else { undoOp(op); needPull = true; } // 서버가 거절: 되돌리고 버린 뒤 받아와 바로잡음
     }
     queue = queue.filter((op) => !done.has(op.opId));
     persist();
+    store.releaseHeld(touches);
     if (afterApply) afterApply();
-    if (!done.size) { failures++; scheduleRetry(); return; }
+    if (retry || !done.size) { failures++; scheduleRetry(); return; }
   }
   if (needPull && onNeedPull) Promise.resolve(onNeedPull()).catch(() => {});
 }

@@ -27,9 +27,11 @@ export function toggle(babyId, item) {
   const at = Date.now();
   const newId = uuid();
   const r = localToggle([...store.state.records.values()], { babyId, item, at, newId, by: meName() });
+  const before = new Map([...store.state.records].filter(([id]) => id === r.rec.id || r.ended.some((e) => e.id === id)));
+  const undo = { remove: r.created ? [newId] : [], restore: [...before.values()] };
   for (const e of r.ended) store.upsertLocal(e);
   store.upsertLocal(r.rec);
-  outbox.enqueue({ t: 'toggle', babyId, item, at, newId });
+  outbox.enqueue({ t: 'toggle', babyId, item, at, newId }, undo);
   outbox.kick();
   return { created: r.created, ended: r.ended, rec: r.rec };
 }
@@ -37,8 +39,9 @@ export function toggle(babyId, item) {
 export function addRecord(rec) {
   const now = Date.now();
   const full = { end: null, ml: null, poo: null, value: null, memo: '', ...rec, id: rec.id || uuid(), by: meName(), created: now, updated: now, deleted: false };
+  const prev = store.state.records.get(full.id);
   store.upsertLocal(full);
-  outbox.enqueue({ t: 'add', rec: full });
+  outbox.enqueue({ t: 'add', rec: full }, { remove: prev ? [] : [full.id], restore: prev ? [prev] : [] });
   outbox.kick();
   return full;
 }
@@ -46,7 +49,7 @@ export function addRecord(rec) {
 export function updateRecord(id, patch) {
   const cur = store.state.records.get(id);
   if (cur) store.upsertLocal({ ...cur, ...patch, updated: Date.now() });
-  outbox.enqueue({ t: 'update', id, patch });
+  outbox.enqueue({ t: 'update', id, patch }, { remove: [], restore: cur ? [cur] : [] });
   outbox.kick();
   return store.state.records.get(id) || null;
 }
@@ -54,7 +57,7 @@ export function updateRecord(id, patch) {
 function setDeleted(id, deleted) {
   const cur = store.state.records.get(id);
   if (cur) store.upsertLocal({ ...cur, deleted, updated: Date.now() });
-  outbox.enqueue({ t: deleted ? 'delete' : 'restore', id });
+  outbox.enqueue({ t: deleted ? 'delete' : 'restore', id }, { remove: [], restore: cur ? [cur] : [] });
   outbox.kick();
 }
 export const deleteRecord = (id) => setDeleted(id, true);
