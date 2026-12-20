@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { makeGoogle } from './fake-google.mjs';
 import { loadGas } from './load.mjs';
 import { TOGGLE_CASES } from '../shared/toggle-cases.mjs';
+import { KAKAO, post, setupAdmin } from './helpers.mjs';
 
 const T0 = Date.UTC(2026, 11, 20, 3, 0, 0);
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -10,7 +11,7 @@ const mom = { id: 'f1', name: '엄마', role: '관리자' };
 const dad = { id: 'f2', name: '아빠', role: '기록' };
 
 const setup = () => {
-  const g = makeGoogle({ now: () => T0 });
+  const g = makeGoogle({ now: () => T0, kakao: KAKAO });
   const gas = loadGas(g.globals);
   gas.ensureTabs();
   return { g, gas };
@@ -185,28 +186,29 @@ test('upsert: 처음 서식 범위를 넘은 줄에도 글자 그대로(1/2, 000
   assert.equal(plain(gas.readAll('기록'))[0]['값'], '000456');
 });
 
-function post(gas, body) {
-  const out = gas.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } });
-  return { out, json: JSON.parse(out.getContent()) };
-}
-
 test('doPost: ops/pull 경로, JSON 응답, 잘못된 요청 코드', () => {
-  const { gas } = setup();
-  const a = post(gas, { a: 'ops', k: 'test', ops: [toggle('o1', 'b1', '분유', T0, 'n1')] });
+  const { g, gas } = setup();
+  const { key } = setupAdmin(g, gas);
+  const a = post(gas, { a: 'ops', k: key, ops: [toggle('o1', 'b1', '분유', T0, 'n1')] });
   assert.equal(a.out.getMimeType(), 'JSON');
   assert.equal(a.json.ok, true); assert.equal(a.json.results[0].rec.id, 'n1');
-  const p = post(gas, { a: 'pull', k: 'test', since: 0 });
+  const p = post(gas, { a: 'pull', k: key, since: 0 });
   assert.equal(p.json.ok, true); assert.equal(p.json.records.length, 1);
-  assert.equal(post(gas, { a: 'nope', k: 'test' }).json.err, 'bad_action');
+  assert.equal(p.json.me.name, '엄마'); assert.equal(p.json.me.role, '관리자');
+  assert.equal(post(gas, { a: 'nope', k: key }).json.err, 'bad_action');
   assert.equal(post(gas, '{깨진').json.err, 'bad_request');
   assert.equal(post(gas, { a: 'pull', k: 'wrong', since: 0 }).json.ok, false);
 });
 
 test('doPost: 탭 준비는 실행당 한 번만 확인(없는 시트에서도 바로 동작)', () => {
-  const g = makeGoogle({ now: () => T0 });
+  const g = makeGoogle({ now: () => T0, kakao: KAKAO });
   const gas = loadGas(g.globals); // ensureTabs를 부르지 않음
-  const p = post(gas, { a: 'pull', k: 'test', since: 0 });
+  const { key } = setupAdmin(g, gas);
+  const p = post(gas, { a: 'pull', k: key, since: 0 });
   assert.equal(p.json.ok, true);
+  assert.equal(g.ss.getSheets().length, 6);
+  g.ss.sheets.pop(); // 시트 하나가 지워지면 다시 만든다
+  assert.equal(post(gas, { a: 'pull', k: key, since: 0 }).json.ok, true);
   assert.equal(g.ss.getSheets().length, 6);
 });
 
@@ -248,4 +250,16 @@ test('Fix3: 일괄 처리 도중 받아오기가 있어도 늦게 쓴 줄을 다
   assert.equal(mid.now, T0 + 10000);
   const next = plain(gas.pull(mom, mid.now));
   assert.deepEqual(next.records.map((r) => r.id), ['n2']);
+});
+
+test('toggle: 진행 중 기록 시작보다 이르거나 같은 시각은 그대로 돌려줌(by 무관)', () => {
+  const { gas } = setup();
+  run(gas, mom, [toggle('o1', 'b1', '수면', T0, 'n1')]);
+  for (const [i, at] of [T0 - 1000, T0].entries()) {
+    const r = run(gas, mom, [toggle('p' + i, 'b1', '수면', at, 'm' + i)]);
+    assert.equal(r.results[0].ok, true);
+    assert.equal(r.results[0].rec.id, 'n1'); assert.equal(r.results[0].rec.end, null);
+    assert.deepEqual(r.results[0].ended, []);
+  }
+  assert.equal(rows(gas).length, 1);
 });

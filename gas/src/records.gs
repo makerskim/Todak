@@ -84,8 +84,8 @@ function opToggle_(member, op, now) {
   const recs = allRecs_();
   const open = recs.filter(function (r) { return isOpen_(r, babyId, item); })[0];
   if (open) {
+    if (at <= open.start) return { ok: true, rec: open, ended: [] };
     if (at - open.start < DUP_WINDOW_MS && open.by !== member.name) return { ok: true, rec: open, ended: [] };
-    if (at < open.start) return { ok: false, err: 'bad_time' };
     open.end = at;
     open.updated = now;
     return { ok: true, rec: saveRec_(open), ended: [] };

@@ -1,0 +1,199 @@
+// 로그인 · 기기 열쇠 · 초대 · 권한. 쓰기 동작은 withLock_ 안에서 돈다.
+// KAKAO_REST_KEY 상수는 여기 없다(빌드가 맨 위에 한 번 넣는다). kakaoRestKey_()로만 읽는다.
+
+const ROLES = ['보기', '기록', '관리자'];
+const INVITE_MS = 7 * 24 * 3600 * 1000;
+const AUTHORIZE_URL = 'https://kauth.kakao.com/oauth/authorize';
+const INVITE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+function kakaoRestKey_() {
+  if (typeof KAKAO_REST_KEY !== 'undefined' && KAKAO_REST_KEY) return KAKAO_REST_KEY;
+  return PropertiesService.getScriptProperties().getProperty('KAKAO_REST_KEY') || '';
+}
+
+function newKey() {
+  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 32);
+}
+
+function newInviteCode_() {
+  const hex = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  let out = '';
+  for (let i = 0; i < 10; i++) out += INVITE_CHARS.charAt(parseInt(hex.substr(i * 2, 2), 16) % INVITE_CHARS.length);
+  return out;
+}
+
+function roleRank_(role) {
+  return ROLES.indexOf(role);
+}
+
+function requireRole(member, min) {
+  return !!member && roleRank_(member.role) >= roleRank_(min);
+}
+
+// 카카오에 물어 {id, nickname}을 얻는다. 실패하면 null.
+function kakaoUser(code, redirect) {
+  try {
+    if (!code) return null;
+    const tok = UrlFetchApp.fetch('https://kauth.kakao.com/oauth/token', {
+      method: 'post',
+      payload: { grant_type: 'authorization_code', client_id: kakaoRestKey_(), redirect_uri: redirect || '', code: String(code) },
+      muteHttpExceptions: true,
+    });
+    if (tok.getResponseCode() !== 200) return null;
+    const access = JSON.parse(tok.getContentText()).access_token;
+    if (!access) return null;
+    const me = UrlFetchApp.fetch('https://kapi.kakao.com/v2/user/me', {
+      method: 'get', headers: { Authorization: 'Bearer ' + access }, muteHttpExceptions: true,
+    });
+    if (me.getResponseCode() !== 200) return null;
+    const u = JSON.parse(me.getContentText());
+    if (u.id === undefined || u.id === null) return null;
+    const profile = (u.kakao_account && u.kakao_account.profile) || {};
+    const nickname = (u.properties && u.properties.nickname) || profile.nickname || '';
+    return { id: String(u.id), nickname: String(nickname) };
+  } catch (e) {
+    return null;
+  }
+}
+
+function memberByKey(k) {
+  if (typeof k !== 'string' || !k) return null;
+  const dev = findRow('기기', '열쇠', k);
+  if (!dev) return null;
+  const fam = findRow('가족', 'id', dev.obj['가족id']);
+  if (!fam) return null;
+  const m = memberFromRow(fam.obj);
+  return m.removed ? null : m;
+}
+
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+  } catch (e) {
+    return { ok: false, err: 'busy' };
+  }
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function addDevice_(memberId) {
+  const k = newKey();
+  upsert('기기', { 열쇠: k, 가족id: memberId, 만든시각: nowMs() }, '열쇠');
+  return k;
+}
+
+function memberById_(id) {
+  const f = findRow('가족', 'id', id);
+  return f ? memberFromRow(f.obj) : null;
+}
+
+function authConfig() {
+  const props = PropertiesService.getScriptProperties();
+  const rn = readAll('설정').filter(function (r) { return r['이름'] === '기록이름'; })[0];
+  return {
+    ok: true, kakaoKey: kakaoRestKey_(), hasAdmin: readAll('가족').length > 0,
+    recordName: rn && rn['값'] !== undefined ? String(rn['값']) : '',
+    authorizeUrl: props.getProperty('KAKAO_AUTH_URL') || AUTHORIZE_URL,
+  };
+}
+
+function setupFamily(body) {
+  const u = kakaoUser(body.code, body.redirect);
+  return withLock_(function () {
+    if (readAll('가족').length > 0) return { ok: false, err: 'already_setup' };
+    if (!u) return { ok: false, err: 'kakao' };
+    const id = 'kakao:' + u.id;
+    upsert('가족', { id: id, 로그인종류: '카카오', 이름: u.nickname, 권한: '관리자', 시리열쇠: null, 참여시각: nowMs(), 내보냄: false });
+    upsert('설정', { 이름: '기록이름', 값: String(body.recordName || '') }, '이름');
+    return { ok: true, k: addDevice_(id), me: memberById_(id) };
+  });
+}
+
+function login(body) {
+  const u = kakaoUser(body.code, body.redirect);
+  if (!u) return { ok: false, err: 'kakao' };
+  return withLock_(function () {
+    const id = 'kakao:' + u.id;
+    const cur = memberById_(id);
+    if (cur && !cur.removed) return { ok: true, k: addDevice_(id), me: cur };
+    if (!body.invite) return { ok: false, err: 'not_member' };
+    const inv = findRow('초대', '코드', body.invite);
+    if (!inv) return { ok: false, err: 'bad_invite' };
+    const now = nowMs();
+    if (typeof inv.obj['만료'] !== 'number' || now > inv.obj['만료']) return { ok: false, err: 'invite_expired' };
+    if (ROLES.indexOf(inv.obj['권한']) < 0) return { ok: false, err: 'bad_invite' };
+    upsert('가족', { id: id, 로그인종류: '카카오', 이름: u.nickname, 권한: inv.obj['권한'], 시리열쇠: null, 참여시각: now, 내보냄: false });
+    const used = String(inv.obj['사용한사람'] || '').split(',').filter(Boolean);
+    if (used.indexOf(u.nickname) < 0) used.push(u.nickname);
+    upsert('초대', { 코드: inv.obj['코드'], 사용한사람: used.join(',') }, '코드');
+    return { ok: true, k: addDevice_(id), me: memberById_(id) };
+  });
+}
+
+function inviteCreate(member, body) {
+  if (ROLES.indexOf(body.role) < 0) return { ok: false, err: 'bad_role' };
+  return withLock_(function () {
+    const code = newInviteCode_();
+    const expires = nowMs() + INVITE_MS;
+    upsert('초대', { 코드: code, 권한: body.role, 만료: expires, 사용한사람: '' }, '코드');
+    return { ok: true, code: code, expires: expires };
+  });
+}
+
+function activeAdmins_() {
+  return readAll('가족').map(memberFromRow).filter(function (m) { return m.role === '관리자' && !m.removed; });
+}
+
+function familyUpdate(member, body) {
+  if (body.role !== undefined && ROLES.indexOf(body.role) < 0) return { ok: false, err: 'bad_role' };
+  return withLock_(function () {
+    const target = memberById_(body.id);
+    if (!target) return { ok: false, err: 'not_found' };
+    const demote = body.role !== undefined && body.role !== '관리자';
+    const remove = body.removed === true;
+    if ((demote || remove) && target.role === '관리자' && !target.removed) {
+      const others = activeAdmins_().filter(function (m) { return m.id !== target.id; });
+      if (others.length === 0) return { ok: false, err: 'last_admin' };
+    }
+    const patch = { id: target.id };
+    if (body.role !== undefined) patch['권한'] = body.role;
+    if (body.removed !== undefined) patch['내보냄'] = body.removed === true;
+    if (remove) {
+      patch['시리열쇠'] = null;
+      readAll('기기').forEach(function (d) {
+        if (String(d['가족id']) === target.id) upsert('기기', { 열쇠: d['열쇠'], 가족id: null }, '열쇠');
+      });
+    }
+    upsert('가족', patch, 'id');
+    return { ok: true, member: memberById_(target.id) };
+  });
+}
+
+function siriKeyNew(member) {
+  return withLock_(function () {
+    const k = newKey();
+    upsert('가족', { id: member.id, 시리열쇠: k }, 'id');
+    return { ok: true, siriKey: k };
+  });
+}
+
+const SETTING_KEYS = { recordName: '기록이름', nightStart: '밤잠시작', nightEnd: '밤잠끝' };
+
+function settingsSave(member, body) {
+  const s = body.settings;
+  if (!s || typeof s !== 'object') return { ok: false, err: 'bad_request' };
+  const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if ((s.nightStart !== undefined && !hhmm.test(s.nightStart)) || (s.nightEnd !== undefined && !hhmm.test(s.nightEnd))) {
+    return { ok: false, err: 'bad_request' };
+  }
+  return withLock_(function () {
+    Object.keys(SETTING_KEYS).forEach(function (k) {
+      if (s[k] !== undefined) upsert('설정', { 이름: SETTING_KEYS[k], 값: String(s[k]) }, '이름');
+    });
+    return { ok: true, settings: settingsFromRows(readAll('설정')) };
+  });
+}

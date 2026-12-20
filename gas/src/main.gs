@@ -1,36 +1,57 @@
-// 웹 앱 진입점. 열쇠 확인은 Task 4에서 resolveMember_ 안으로 들어간다.
+// 웹 앱 진입점: 동작 이름으로 나누고, 열쇠로 가족을 찾아 권한을 확인한다.
 
 const TABS_VERSION = '1';
 
+function tabsReady_() {
+  if (PropertiesService.getScriptProperties().getProperty('tabsVersion') !== TABS_VERSION) return false;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  return Object.keys(TABS).every(function (t) { return !!ss.getSheetByName(t); });
+}
+
+// 탭이 없거나 버전이 다르면 잠금 안에서 만든다.
 function readyTabs_() {
-  const props = PropertiesService.getScriptProperties();
-  if (props.getProperty('tabsVersion') !== TABS_VERSION) {
-    ensureTabs();
-    props.setProperty('tabsVersion', TABS_VERSION);
-  }
-}
-
-// 시험용: k가 "test"이면 관리자. Task 4가 기기 열쇠 확인으로 바꾼다.
-function __testMember(k) {
-  return k === 'test' ? { id: 'test', name: '시험', role: '관리자', joined: null, removed: false } : null;
-}
-
-function resolveMember_(body) {
-  return __testMember(body.k);
+  if (tabsReady_()) return { ok: true };
+  return withLock_(function () {
+    if (!tabsReady_()) {
+      ensureTabs();
+      PropertiesService.getScriptProperties().setProperty('tabsVersion', TABS_VERSION);
+    }
+    return { ok: true };
+  });
 }
 
 function respond_(result) {
   return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
 }
 
+// 열쇠가 필요한 동작: 최소 권한
+const ACTIONS = {
+  pull: '보기',
+  ops: '기록',
+  'siri.key': '기록',
+  'settings.save': '관리자',
+  'family.update': '관리자',
+  'invite.create': '관리자',
+};
+
 function route_(body) {
   const a = body.a;
-  if (a !== 'pull' && a !== 'ops') return { ok: false, err: 'bad_action' };
-  const member = resolveMember_(body);
+  const open = a === 'config' || a === 'setup' || a === 'login';
+  if (!open && !ACTIONS[a]) return { ok: false, err: 'bad_action' };
+  const ready = readyTabs_();
+  if (!ready.ok) return ready;
+  if (a === 'config') return authConfig();
+  if (a === 'setup') return setupFamily(body);
+  if (a === 'login') return login(body);
+  const member = memberByKey(body.k);
   if (!member) return { ok: false, err: 'bad_key' };
-  readyTabs_();
+  if (!requireRole(member, ACTIONS[a])) return { ok: false, err: 'forbidden' };
   if (a === 'pull') return pull(member, body.since);
-  return applyOps(member, body.ops);
+  if (a === 'ops') return applyOps(member, body.ops);
+  if (a === 'siri.key') return siriKeyNew(member);
+  if (a === 'settings.save') return settingsSave(member, body);
+  if (a === 'family.update') return familyUpdate(member, body);
+  return inviteCreate(member, body);
 }
 
 function doPost(e) {
