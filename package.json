@@ -1,1 +1,13 @@
-{"type":"module","scripts":{"test":"node --test \"tests/unit/*.test.mjs\" \"tests/gas/*.test.mjs\"","test:e2e":"node --test --test-concurrency=1 \"tests/e2e/*.test.mjs\"","build:gas":"node tools/build-gas.mjs"}}
+{
+ "type": "module",
+ "scripts": {
+  "test": "node --test \"tests/unit/*.test.mjs\" \"tests/gas/*.test.mjs\"",
+  "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.mjs\"",
+  "build:gas": "node tools/build-gas.mjs",
+  "fonts": "node tools/copy-fonts.mjs",
+  "icons": "node tools/make-icons.mjs"
+ },
+ "devDependencies": {
+  "pretendard": "^1.3.9"
+ }
+}

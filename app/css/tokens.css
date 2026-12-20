@@ -1,0 +1,23 @@
+/* 토닥 디자인 토큰 (design/시안.src.html :root 그대로)
+   글꼴: 프리텐다드 하나 (500 본문 · 600 라벨 · 700 제목·숫자)
+   글자 크기: 12 · 13 · 15 · 17 · 20 · 24 · 30 · 56
+   간격: 4 · 8 · 12 · 16 · 20 · 24 · 32
+   모서리: 12 칩 · 16 버튼 · 24 카드 · 32 시트
+   색: 아기 구분(파랑·주황)과 '지금'(빨강)만 색을 쓴다 */
+:root{
+  --bg:#F4F5F7; --card:#FFFFFF; --ink:#191B20; --sub:#6B707A; --faint:#C3C6CC; --line:#ECEDF0; --well:#F4F5F7;
+  --b1:#3366E6; --b1-solid:#3366E6; --b1-tint:#EBF0FD; --b1-ink:#2450C2;
+  --b2:#E86A32; --b2-solid:#B8521F; --b2-tint:#FDF0E9; --b2-ink:#B4481A;
+  --now:#E5484D; --del:#D93036; --up:#16794A;
+  --sans:"Pretendard",-apple-system,"Apple SD Gothic Neo",sans-serif;
+  --lift:0 1px 2px rgba(25,27,32,.04),0 4px 16px -6px rgba(25,27,32,.08);
+}
+/* 시안의 .dark 클래스 → 휴대폰의 어두운 모드 */
+@media (prefers-color-scheme:dark){
+:root{
+  --bg:#111215; --card:#1B1C21; --ink:#F1F2F4; --sub:#A4A8B1; --faint:#4B4E56; --line:#2A2C33; --well:#24262C;
+  --b1:#5F86F2; --b1-solid:#3D66D6; --b1-tint:#1C2538; --b1-ink:#A9C0FA;
+  --b2:#E07848; --b2-solid:#B8521F; --b2-tint:#2F2019; --b2-ink:#F4AE8C;
+  --now:#FF6B6F; --up:#5FD394; --lift:none;
+}
+}
