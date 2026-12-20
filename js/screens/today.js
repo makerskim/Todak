@@ -1,0 +1,110 @@
+// 오늘(시안 ⑥⑦): 날짜 넘기기 + [그래프|목록] + [+ 지난 기록]. 그래프는 시계·합계 표(dial.js), 목록은 필터·줄(timeline.js).
+// 사본이 바뀌면 다시 그림(창이 떠 있거나 줄을 밀고 있는 동안은 미룸). 그래프·목록 모양은 시안 그대로.
+import { registerScreen, playScreen } from '../shell.js';
+import * as store from '../store.js';
+import { h } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
+import { seg } from '../ui/seg.js';
+import { dateTitle, dayStart } from '../time.js';
+import { visibleBabies, canEdit, sheetOpen, setOnSheetClosed, babyVars, MIN, DAY } from './home/common.js';
+import { setMoreExtras } from './home.js';
+import { drawDial, legend, summary } from './dial.js';
+import { dayRecords, timeline } from './timeline.js';
+import { openRecordEdit, confirmDelete, setAddedHook, babyById } from './record-edit.js';
+
+// 홈 더보기 끝에 [지난 기록 추가] (보기 권한은 없음)
+setMoreExtras((baby) => (canEdit() ? [{ label: '지난 기록 추가', run: () => openRecordEdit(null, { babyId: baby.id }) }] : []));
+
+let root = null, unsub = null, timer = null, queued = false, dirty = false, lastMin = 0, down = false;
+let day = 0, mode = 0, filter = null, swiped = null; // mode 0 그래프, 1 목록
+let parts = null; // 한 번 만든 머리(날짜 줄, 고르기 칸)
+
+const on = { open: (r) => openRecordEdit(r), del: (r) => confirmDelete(r, null) };
+
+function build() {
+  const title = h('b', { 'aria-live': 'polite' });
+  const prev = h('button', { type: 'button', class: 'ibtn', 'aria-label': '이전 날', html: icon('left'), onclick: () => go(-1) });
+  const next = h('button', { type: 'button', class: 'ibtn', 'aria-label': '다음 날', html: icon('right'), onclick: () => go(1) });
+  const segEl = h('div', { style: 'flex:1;min-width:0' });
+  const sg = seg(segEl, ['그래프', '목록'], mode, (i) => { mode = i; render(true); });
+  const add = canEdit() ? h('button', { type: 'button', class: 'addp tap', html: icon('plus') + '<span>지난 기록</span>', onclick: () => openRecordEdit(null, { day }) }) : null;
+  const body = h('div', { class: 'tbody' });
+  root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'dayrow' }, prev, title, next), h('div', { class: 'topbar' }, segEl, add), body));
+  parts = { title, prev, next, body, sg };
+}
+
+function go(dir) {
+  const t = dayStart(Date.now());
+  const n = day + dir * DAY;
+  if (n > t) return;
+  day = n; swiped = null;
+  render(true);
+}
+
+function render(replay = false) {
+  queued = false;
+  if (!root || !parts) return;
+  if (!replay && (sheetOpen() || down)) { dirty = true; return; }
+  dirty = false;
+  if (!replay) swiped = parts.body.querySelector('.it.swiped')?.dataset.id || null;
+  const now = Date.now();
+  lastMin = Math.floor(now / MIN);
+  const { title, prev, next, body } = parts;
+  title.textContent = dateTitle(day);
+  next.disabled = day >= dayStart(now);
+  prev.disabled = false;
+  parts.sg.set(mode);
+  const babies = visibleBabies();
+  const records = store.list();
+  if (mode === 0) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('id', 'dial'); svg.setAttribute('viewBox', '0 0 300 300'); svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', `${dateTitle(day)} 24시간 시계`);
+    drawDial(svg, { babies, records, day, now });
+    body.replaceChildren(h('div', { class: 'dialcard' }, svg, legend(babies)), summary(babies, records, day, now));
+  } else {
+    if (filter && !babies.some((b) => b.id === filter)) filter = null;
+    const chips = h('div', { class: 'filt' },
+      h('button', { type: 'button', class: 'tap' + (filter === null ? ' sel' : ''), 'aria-pressed': String(filter === null), onclick: () => setFilter(null) }, '전체'),
+      babies.map((b) => h('button', { type: 'button', class: 'tap' + (filter === b.id ? ' sel' : ''), 'aria-pressed': String(filter === b.id), onclick: () => setFilter(b.id) },
+        h('i', { style: babyVars(b) + ';background:var(--c)' }), b.name)));
+    const ids = new Set(babies.filter((b) => !filter || b.id === filter).map((b) => b.id));
+    const recs = dayRecords(records, ids, day, now);
+    body.replaceChildren(chips, timeline(recs, babyById, now, canEdit() ? on : null, swiped));
+  }
+  if (replay) playScreen();
+}
+
+function setFilter(id) { filter = id; swiped = null; render(true); }
+
+function schedule() {
+  if (queued) return;
+  queued = true;
+  queueMicrotask(() => render());
+}
+
+registerScreen('today', {
+  mount(el) {
+    root = el;
+    day = dayStart(Date.now()); filter = null; swiped = null; down = false;
+    build();
+    setOnSheetClosed(() => { if (dirty) schedule(); });
+    setAddedHook((rec) => { day = dayStart(rec.start); filter = null; render(true); });
+    // 줄을 밀거나 누르는 동안은 다시 그리지 않음
+    const pd = (e) => { if (e.target.closest?.('.it .fg')) down = true; };
+    const pu = () => { if (!down) return; down = false; if (dirty) schedule(); };
+    el.addEventListener('pointerdown', pd);
+    window.addEventListener('pointerup', pu); window.addEventListener('pointercancel', pu);
+    el._off = () => { window.removeEventListener('pointerup', pu); window.removeEventListener('pointercancel', pu); };
+    unsub = store.subscribe(schedule);
+    timer = setInterval(() => { if (Math.floor(Date.now() / MIN) !== lastMin) render(); else if (dirty && !sheetOpen() && !down) render(); }, 1000);
+    render();
+  },
+  unmount() {
+    unsub?.(); unsub = null;
+    clearInterval(timer); timer = null;
+    root?._off?.();
+    setAddedHook(null);
+    root = null; parts = null;
+  },
+});

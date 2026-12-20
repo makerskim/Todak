@@ -1,0 +1,213 @@
+// 기록 수정(시안 ⑧)·지난 기록 추가·삭제 확인. openRecordEdit(rec) = 수정, openRecordEdit(null, {babyId, day}) = 지난 기록 추가.
+// 시작·종료는 홈의 시간 바퀴 창, 양은 홈의 양 창을 그대로 씀. 저장·삭제는 sheet()의 한 번만 닫힘 확인(두 번 누름 막기)을 거친다.
+import * as sync from '../sync.js';
+import * as store from '../store.js';
+import { h } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
+import { toast } from '../ui/toast.js';
+import { hm, md, durText, rangeText, dayStart } from '../time.js';
+import { validRange, TIMED } from '../rules.js';
+import { wheelSheet, mlSheet, COLORS, KINDS } from './home/sheets.js';
+import { head, sheet, button, babyVars, visibleBabies, lastMl } from './home/common.js';
+
+const MIN = 60e3, H = 3600e3, DAY = 24 * H;
+export const ITEMS = ['분유', '모유', '수면', '소변', '대변', '유축수유', '유축', '체온', '약', '키몸무게', '메모', '특이사항'];
+const ML = ['분유', '유축수유', '유축'];
+const NEED_MEMO = ['약', '메모', '특이사항'];
+const MEMO_LABEL = { 약: '약 이름' };
+
+let addedHook = null;
+/** 추가가 끝나면 부를 함수(오늘 화면이 그 기록의 날짜로 넘어감). 해제는 null */
+export function setAddedHook(fn) { addedHook = typeof fn === 'function' ? fn : null; }
+
+const stub = { id: '', name: '', color: '#6B707A' };
+export const babyById = (id) => store.state.babies.find((b) => b.id === id) || stub;
+const num = (t) => { const s = String(t ?? '').trim().replace(',', '.'); if (s === '') return null; const n = Number(s); return Number.isFinite(n) ? n : NaN; };
+const inRange = (x, lo, hi) => x !== null && Number.isFinite(x) && x >= lo && x <= hi;
+const pooParts = (poo) => { const p = String(poo || '').split('/'); return { color: p.find((x) => COLORS.some((c) => c[0] === x)) || '', kind: p.find((x) => KINDS.includes(x)) || '' }; };
+
+/** 지울지 한 번 더 묻기. parent: 같이 닫을 수정 창. 지운 뒤 알림 [취소]로 되살림. */
+export function confirmDelete(rec, parent) {
+  const baby = babyById(rec.babyId);
+  const s = sheet(baby, h('div', {}, head(baby, '이 기록 삭제?', `${baby.name} ${rec.item} ${hm(rec.start)}`),
+    h('div', { class: 'row2' },
+      button('cta dng tap', '삭제', () => {
+        if (!s.close(true)) return;
+        parent?.close(true);
+        sync.deleteRecord(rec.id);
+        toast(`${baby.name} ${rec.item} 삭제`, { sub: hm(rec.start), actions: [{ label: '취소', fn: () => { sync.restoreRecord(rec.id); toast(`${baby.name} ${rec.item} 삭제 취소`); } }] });
+      }),
+      button('cta soft tap', '취소', () => { s.close(); }))));
+  return s;
+}
+
+export function openRecordEdit(rec, { babyId, day } = {}) {
+  const add = !rec;
+  const t0 = Date.now();
+  const babies = visibleBabies();
+  let d;
+  if (rec) d = { babyId: rec.babyId, item: rec.item, start: rec.start, end: rec.end, ml: rec.ml, poo: rec.poo || '', vtext: rec.value == null ? '' : String(rec.value), memo: rec.memo || '' };
+  else {
+    let start = Math.floor((t0 - H) / MIN) * MIN;
+    if (day && day !== dayStart(t0)) start = day + (start - dayStart(start)); // 다른 날을 보다가 눌렀으면 그 날의 같은 시각
+    d = { babyId: babyId || babies[0]?.id, item: '분유', start, end: start + 15 * MIN, ml: null, poo: '', vtext: '', memo: '' };
+  }
+  const timed = () => TIMED.includes(d.item);
+  const baby = () => babyById(d.babyId);
+  const mlNow = () => d.ml ?? (add ? lastMl(d.babyId, d.item) : null);
+
+  // 저장할 수 있나
+  const check = () => {
+    const t = Date.now();
+    if (!d.babyId || d.start > t) return false;
+    if (timed() && d.end !== null && !(validRange(d.start, d.end) && d.end <= t)) return false;
+    if (d.item === '체온' && !inRange(num(d.vtext), 30, 45)) return false;
+    if (d.item === '키몸무게') {
+      const v = num(d.vtext);
+      if (Number.isNaN(v) || (v !== null && !inRange(v, 0.5, 30)) || (v === null && !d.memo.trim())) return false;
+    }
+    if (NEED_MEMO.includes(d.item) && !d.memo.trim()) return false;
+    return true;
+  };
+
+  const headBox = h('div', {});
+  const body = h('div', {});
+  const cta = button('cta tap', '저장', () => save());
+  const s = sheet(baby(), h('div', { class: 'redit' }, headBox, body, cta, add ? null : button('cta del tap', '삭제', () => confirmDelete(rec, s))));
+  const refreshCta = () => { const bad = !check(); cta.classList.toggle('off', bad); cta.setAttribute('aria-disabled', bad ? 'true' : 'false'); };
+
+  const row = (label, text, onclick, { dim } = {}) => (onclick
+    ? h('button', { type: 'button', class: 'f tap', onclick }, label, h('b', { class: 'chev' + (dim ? ' dim' : ''), html: '' }, h('span', { class: 'bv' }, text), h('span', { html: icon('chev') })))
+    : h('div', { class: 'f' }, label, h('b', {}, text)));
+
+  const pickStart = () => {
+    const t = Date.now();
+    const useEnd = timed() && d.end !== null;
+    // 한 번 항목: 그 날의 끝(오늘이면 지금)을 기준으로 삼아 고른 날짜가 그대로 유지됨, 길이 제한 없음
+    const other = useEnd ? d.end : (dayStart(d.start) !== dayStart(t) ? dayStart(d.start) + DAY - 1 : t);
+    wheelSheet(baby(), { item: d.item, which: '시작', t: d.start, other, otherLabel: useEnd ? '종료' : '지금', free: !timed(), onSave: (ms) => { d.start = ms; paint(); } });
+  };
+  const pickEnd = () => {
+    const t = Date.now();
+    wheelSheet(baby(), { item: d.item, which: '종료', t: d.end ?? Math.max(t, d.start), other: d.start, otherLabel: '시작', limit: { ms: t, label: '지금' }, onSave: (ms) => { d.end = ms; paint(); } });
+  };
+  const pickMl = () => mlSheet(baby(), { title: `${baby().name} ${d.item}`, sub: '양', value: mlNow() ?? lastMl(d.babyId, d.item), onSave: (ml) => { d.ml = ml; paint(); } });
+  const pickMemo = () => {
+    const label = MEMO_LABEL[d.item] || '메모';
+    const ta = h('textarea', { class: 'memo-in', rows: '4', 'aria-label': label, placeholder: label }, '');
+    ta.value = d.memo;
+    const ok = () => !NEED_MEMO.includes(d.item) || !!ta.value.trim();
+    const sv = button('cta tap' + (ok() ? '' : ' off'), '저장', () => { if (!ok() || !m.close(true)) return; d.memo = ta.value.trim(); paint(); });
+    ta.addEventListener('input', () => sv.classList.toggle('off', !ok()));
+    const m = sheet(baby(), h('div', {}, head(baby(), `${baby().name} ${d.item} ${label}`, hm(d.start)), ta, sv));
+  };
+  const moveDay = (dir) => {
+    d.start += dir * DAY; if (d.end !== null) d.end += dir * DAY;
+    paint();
+  };
+
+  const chipsBaby = () => h('div', { class: 'chips who' }, babies.map((b) => h('button', {
+    type: 'button', class: 'tap' + (b.id === d.babyId ? ' sel' : ''), 'aria-pressed': String(b.id === d.babyId), style: babyVars(b),
+    onclick: () => { d.babyId = b.id; d.ml = null; paint(); },
+  }, h('i', { style: 'background:var(--c)' }), b.name)));
+  const chipsItem = () => h('div', { class: 'chips item' }, ITEMS.map((it) => h('button', {
+    type: 'button', class: 'tap' + (it === d.item ? ' sel' : ''), 'aria-pressed': String(it === d.item),
+    onclick: () => {
+      if (it === d.item) return;
+      d.item = it; d.ml = null; d.poo = ''; d.vtext = '';
+      d.end = TIMED.includes(it) ? Math.min(d.start + 15 * MIN, Math.max(Date.now(), d.start)) : null;
+      paint();
+    },
+  }, it)));
+  const pooChips = () => {
+    const p = pooParts(d.poo);
+    const group = (items, key) => h('div', { class: 'chips' }, items.map(([name, color]) => h('button', {
+      type: 'button', class: 'tap' + (p[key] === name ? ' sel' : ''), 'aria-pressed': String(p[key] === name),
+      onclick: () => { const q = { ...p, [key]: p[key] === name ? '' : name }; d.poo = [q.color, q.kind].filter(Boolean).join('/'); paint(); },
+    }, color ? h('i', { style: { background: color } }) : null, name)));
+    return [h('div', { class: 'sl' }, '색'), group(COLORS, 'color'), h('div', { class: 'sl' }, '묽기'), group(KINDS.map((k) => [k]), 'kind')];
+  };
+  const valueRow = () => {
+    const [label, unit, ph] = d.item === '체온' ? ['체온', '도', '36.5'] : ['몸무게', 'kg', '4.2'];
+    const inp = h('input', { class: 'vin num', type: 'text', inputmode: 'decimal', 'aria-label': label, placeholder: ph, autocomplete: 'off', value: d.vtext });
+    inp.addEventListener('input', () => { d.vtext = inp.value; refreshCta(); });
+    return h('label', { class: 'f' }, label, h('b', {}, inp, h('span', { class: 'u' }, unit)));
+  };
+  const dateRow = () => {
+    const t = Date.now(), last = d.end ?? d.start;
+    return h('div', { class: 'f' }, '날짜', h('b', { class: 'dstep' },
+      h('button', { type: 'button', class: 'sbtn', 'aria-label': '하루 전', html: icon('left'), onclick: () => moveDay(-1) }),
+      h('span', {}, md(d.start)),
+      h('button', { type: 'button', class: 'sbtn', 'aria-label': '하루 뒤', html: icon('right'), disabled: last + DAY > t, onclick: () => moveDay(1) })));
+  };
+
+  function paint() {
+    const b = baby();
+    s.el.setAttribute('style', babyVars(b));
+    const sub = timed() ? (d.end === null ? `${hm(d.start)} 시작` : `${hm(d.start)} – ${hm(d.end)}`) : hm(d.start);
+    headBox.replaceChildren(head(b, add ? '지난 기록 추가' : `${b.name} ${d.item}`, add ? `${md(d.start)} ${sub}` : sub));
+    const fields = [];
+    if (add) fields.push(dateRow());
+    fields.push(row(timed() ? '시작' : '시각', hm(d.start), pickStart));
+    if (timed()) {
+      fields.push(row('종료', d.end === null ? '진행 중' : hm(d.end), pickEnd));
+      fields.push(row('걸린 시간', d.end === null ? '진행 중' : (validRange(d.start, d.end) ? durText((d.end - d.start) / MIN) : '시간 확인'), null));
+    }
+    if (ML.includes(d.item)) fields.push(row('양', mlNow() === null ? '없음' : `${mlNow()}ml`, pickMl, { dim: mlNow() === null }));
+    if (d.item === '체온' || d.item === '키몸무게') fields.push(valueRow());
+    fields.push(row(MEMO_LABEL[d.item] || '메모', d.memo ? d.memo : '없음', pickMemo, { dim: !d.memo }));
+    fields.push(row('기록', add ? (store.state.me?.name || '') : (rec.by || ''), null));
+    body.replaceChildren(...[
+      add && babies.length > 1 ? chipsBaby() : null, add ? chipsItem() : null,
+      d.item === '대변' ? pooChips() : null,
+      h('div', { class: 'fields num' }, fields)].flat().filter(Boolean));
+    refreshCta();
+  }
+
+  function patchOf() {
+    const p = {};
+    if (d.start !== rec.start) p.start = d.start;
+    if (timed() && d.end !== rec.end) p.end = d.end;
+    if (ML.includes(d.item) && d.ml !== null && d.ml !== rec.ml) p.ml = d.ml;
+    if (d.item === '대변' && d.poo !== (rec.poo || '')) p.poo = d.poo || null;
+    if ((d.item === '체온' || d.item === '키몸무게') && num(d.vtext) !== (rec.value ?? null)) p.value = num(d.vtext);
+    if (d.memo !== (rec.memo || '')) p.memo = d.memo;
+    return p;
+  }
+
+  function save() {
+    if (cta.classList.contains('off')) return;
+    if (add) return create();
+    const patch = patchOf();
+    if (!Object.keys(patch).length) { s.close(true); return; }
+    if (!s.close(true)) return;
+    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, rec[k] ?? null]));
+    const b = baby();
+    sync.updateRecord(rec.id, patch);
+    const at = patch.start ?? rec.start, en = 'end' in patch ? patch.end : rec.end;
+    toast(`${b.name} ${rec.item} 수정`, {
+      sub: TIMED.includes(rec.item) && en !== null ? rangeText(at, en) : hm(at),
+      actions: [{ label: '취소', fn: () => { sync.updateRecord(rec.id, before); toast(`${b.name} ${rec.item} 수정 취소`); } }],
+    });
+  }
+
+  function create() {
+    if (!s.close(true)) return;
+    const b = baby(), t = Date.now();
+    const r = { id: crypto.randomUUID(), babyId: d.babyId, item: d.item, start: d.start, by: store.state.me?.name || '' };
+    if (timed()) r.end = d.end;
+    if (ML.includes(d.item)) r.ml = mlNow();
+    if (d.item === '대변' && d.poo) r.poo = d.poo;
+    const v = num(d.vtext);
+    if ((d.item === '체온' || d.item === '키몸무게') && v !== null) r.value = v;
+    if (d.memo) r.memo = d.memo;
+    const full = sync.addRecord(r);
+    const title = `${b.name} ${d.item}` + (typeof r.ml === 'number' ? ` ${r.ml}ml` : '') + (d.item === '체온' ? ` ${r.value}도` : '') + ' 저장';
+    const when = timed() && r.end !== null ? rangeText(r.start, r.end) : hm(r.start);
+    toast(title, { sub: dayStart(r.start) === dayStart(t) ? when : `${md(r.start)} ${when}`, actions: [{ label: '취소', fn: () => { sync.deleteRecord(full.id); toast(`${b.name} ${d.item} 취소`); } }] });
+    addedHook?.(full);
+  }
+
+  paint();
+  return s;
+}
