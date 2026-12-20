@@ -75,10 +75,22 @@ function applyResult(op, res) {
   }
 }
 
+// 묶음은 최대 max개. 뒤의 op가 가리키는 임시 번호의 toggle이 있으면 거기서 끊어, 답을 받아 번호를 바로잡은 뒤 보냄.
+function cutBatch(max) {
+  const batch = queue.slice(0, max);
+  for (let i = 0; i < batch.length; i++) {
+    const op = batch[i];
+    if (op.t !== 'toggle') continue;
+    const used = queue.slice(i + 1).some((o) => (o.t === 'add' ? o.rec.id === op.newId : o.t !== 'toggle' && o.id === op.newId));
+    if (used) return batch.slice(0, i + 1);
+  }
+  return batch;
+}
+
 async function run(max) {
   let needPull = false;
   while (queue.length) {
-    const batch = queue.slice(0, max);
+    const batch = cutBatch(max);
     let out;
     try {
       out = await call('ops', { ops: batch });
