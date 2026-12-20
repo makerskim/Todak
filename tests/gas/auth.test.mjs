@@ -50,7 +50,7 @@ test('setup: 관리자 생성, k로 pull, 기록이름 저장, 두 번째는 alr
   const r = call(gas, { a: 'setup', code: 'code-mom', recordName: '토닥이네', name: '해커', id: 'kakao:9' });
   assert.equal(r.ok, true);
   assert.equal(r.k.length, 32);
-  assert.deepEqual(plain(r.me), { id: 'kakao:1001', name: '엄마', role: '관리자', joined: T0, removed: false });
+  assert.deepEqual(plain(r.me), { id: 'kakao:1001', name: '엄마', role: '관리자', joined: T0, removed: false, hasSiriKey: false });
   const p = call(gas, { a: 'pull', k: r.k, since: 0 });
   assert.equal(p.ok, true);
   assert.equal(p.settings.recordName, '토닥이네');
@@ -93,7 +93,7 @@ test('login: 초대 코드로 가족 추가(권한·사용한사람), 같은 코
   assert.equal(inv.code.length, 10); assert.match(inv.code, /^[A-Za-z0-9_-]{10}$/);
   assert.equal(inv.expires, T0 + 7 * DAY);
   const a = login(gas, 'code-dad', inv.code);
-  assert.deepEqual(plain(a.me), { id: 'kakao:1002', name: '아빠', role: '보기', joined: T0, removed: false });
+  assert.deepEqual(plain(a.me), { id: 'kakao:1002', name: '아빠', role: '보기', joined: T0, removed: false, hasSiriKey: false });
   const b = login(gas, 'code-gma', inv.code);
   assert.equal(b.me.role, '보기');
   assert.equal(plain(gas.readAll('초대'))[0]['사용한사람'], '아빠,할머니');
@@ -131,7 +131,7 @@ test('열쇠: 없거나 모르면 bad_key, pull은 시리열쇠를 내보내지 
   call(gas, { a: 'siri.key', k: admin.key });
   const p = call(gas, { a: 'pull', k: admin.key, since: 0 });
   assert.ok(!JSON.stringify(p).includes(plain(gas.readAll('가족'))[0]['시리열쇠']));
-  assert.equal(Object.keys(p.me).sort().join(), 'id,joined,name,removed,role');
+  assert.equal(Object.keys(p.me).sort().join(), 'hasSiriKey,id,joined,name,removed,role');
 });
 
 test('권한: 보기는 ops forbidden, 기록은 ops 되고 관리자 일은 forbidden', () => {

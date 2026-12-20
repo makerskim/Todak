@@ -202,7 +202,10 @@ function babyFromRow(r) {
 }
 
 function memberFromRow(r) {
-  return { id: String(r['id']), name: r['이름'], role: r['권한'], joined: r['참여시각'], removed: isTrue_(r['내보냄']) };
+  return {
+    id: String(r['id']), name: r['이름'], role: String(r['권한'] === undefined || r['권한'] === null ? '' : r['권한']).trim(), joined: r['참여시각'], removed: isTrue_(r['내보냄']),
+    hasSiriKey: r['시리열쇠'] !== undefined && r['시리열쇠'] !== null && String(r['시리열쇠']) !== '', // 열쇠 자체는 내보내지 않음
+  };
 }
 
 function settingsFromRows(rows) {

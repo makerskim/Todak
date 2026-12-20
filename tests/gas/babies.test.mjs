@@ -137,3 +137,24 @@ test('pull.settings.sheetUrl: 스프레드시트 주소', () => {
   const s = setup();
   assert.match(s.call(s.admin.key, { a: 'pull', since: 0 }).settings.sheetUrl, /^https:\/\/docs\.google\.com\/spreadsheets\/d\/.+/);
 });
+
+test('me.hasSiriKey: 열쇠를 만들기 전 false, 만든 뒤 true, 열쇠 글자는 pull 어디에도 없음', () => {
+  const s = setup();
+  assert.equal(s.call(s.admin.key, { a: 'pull', since: 0 }).me.hasSiriKey, false);
+  const k = s.call(s.admin.key, { a: 'siri.key' }).siriKey;
+  const p = s.call(s.admin.key, { a: 'pull', since: 0 });
+  assert.equal(p.me.hasSiriKey, true);
+  assert.equal(p.family[0].hasSiriKey, true);
+  assert.equal(Object.keys(p.me).includes('siriKey'), false);
+  assert.equal(JSON.stringify(p).includes(k), false);
+});
+
+test('권한 칸의 앞뒤 공백(손으로 고친 시트)은 무시: "기록 "도 기록 권한', () => {
+  const s = setup();
+  const k = invite(s, '기록', 'code-dad');
+  const f = s.gas.readAll('가족').find((r) => r['이름'] === '아빠');
+  s.gas.upsert('가족', { id: f['id'], 권한: ' 기록 ' }, 'id');
+  const r = s.call(k, { a: 'ops', ops: [{ opId: 'o1', t: 'add', rec: { id: 'r1', babyId: 'x', item: '소변', start: T0 } }] });
+  assert.equal(r.ok, true);
+  assert.equal(s.call(k, { a: 'pull', since: 0 }).me.role, '기록');
+});

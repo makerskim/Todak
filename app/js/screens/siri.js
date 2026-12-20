@@ -13,18 +13,20 @@ function mount(el) {
   const who = store.state.me && store.state.me.id;
   const body = h('div', {});
   let busy = false;
+  const hasKey = () => !!(made && made.who === who) || !!(store.state.me && store.state.me.hasSiriKey);
 
   async function create() {
     if (busy) return; busy = true;
     try {
       const r = await call('siri.key');
       made = { who, key: r.siriKey };
+      if (store.state.me) store.state.me = { ...store.state.me, hasSiriKey: true };
       draw();
     } catch (e) { toast(errText(e)); }
     busy = false;
   }
   const press = () => {
-    if (!made || made.who !== who) return create();
+    if (!hasKey()) return create(); // 이미 열쇠가 있으면(예전에 만들었거나 이번에 만듦) 꼭 묻기
     confirmSheet({ title: '새 열쇠?', sub: '예전 단축어는 멈춤', ok: '만들기', danger: false, onOk: create });
   };
   const row = (label, value) => h('div', { class: 'krow', 'data-key-row': label },
@@ -35,7 +37,7 @@ function mount(el) {
     const k = made && made.who === who ? made.key : null;
     body.replaceChildren(
       ...(k ? [h('div', { class: 'list', 'data-keys': '' }, row('열쇠', k), row('시트 주소', getEndpoint()))] : []),
-      h('button', { type: 'button', class: 'cta ink mk2 tap', onclick: press }, k ? '새 열쇠 만들기' : '열쇠 만들기'),
+      h('button', { type: 'button', class: 'cta ink mk2 tap', onclick: press }, hasKey() ? '새 열쇠 만들기' : '열쇠 만들기'),
       h('a', { class: 'cta soft tap', href: 'guide/siri.html', target: '_blank', rel: 'noopener' }, '안내 보기'));
   }
 

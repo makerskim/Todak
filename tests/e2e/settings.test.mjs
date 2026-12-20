@@ -532,10 +532,35 @@ test('화면 그림: 설정·아기 추가·시리 (375, 밝게·어둡게)', as
     await page.screenshot({ path: `${SHOTS}task14-baby-edit-375-${scheme}.png` });
     await page.getByRole('button', { name: '뒤로' }).click();
     await page.locator('[data-row=siri]').click();
-    await btn(page, '열쇠 만들기').click();
+    if (scheme === 'light') await btn(page, '열쇠 만들기').click();
+    else { await btn(page, '새 열쇠 만들기').click(); await btn(sheet(page), '만들기').click(); }
     await page.locator('[data-key-row]').first().waitFor();
     await page.waitForTimeout(1900);
     if (scheme === 'light') await page.screenshot({ path: `${SHOTS}task14-siri-375-${scheme}.png` });
     else await page.screenshot({ path: `${SHOTS}task14-siri-375-${scheme}.png` });
   }
+});
+
+test('시리: 앱을 다시 열어도 열쇠가 있으면 처음 누를 때부터 묻고, 취소하면 열쇠는 그대로', async () => {
+  const { fam } = await boot();
+  const { page } = await phone(fam.k);
+  await gotoSettings(page);
+  await page.locator('[data-row=siri]').click();
+  await btn(page, '열쇠 만들기').click();
+  await page.locator('[data-key-row="열쇠"]').waitFor();
+  const key = await page.locator('[data-key-row="열쇠"] b').innerText();
+  await page.reload();
+  await page.waitForSelector('[data-view="home"] .baby');
+  await gotoSettings(page);
+  await page.locator('[data-row=siri]').click();
+  assert.equal(await page.locator('[data-key-row]').count(), 0, '열쇠 글자는 다시 열면 보이지 않음');
+  await btn(page, '새 열쇠 만들기').click();
+  await sheet(page).locator('h4', { hasText: '새 열쇠?' }).waitFor();
+  assert.equal(await sheet(page).locator('small').innerText(), '예전 단축어는 멈춤');
+  await btn(sheet(page), '취소').click();
+  await sheet(page).waitFor({ state: 'detached' });
+  assert.equal(await page.locator('[data-key-row]').count(), 0, '취소하면 만들지 않음');
+  // 취소 뒤에도 옛 열쇠가 그대로 통함(잘못된 열쇠와 답이 다름)
+  const say = async (siri) => (await fetch(srv.execUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ siri, say: '하준 소변' }) })).text();
+  assert.notEqual(await say(key), await say('x'.repeat(32)));
 });
