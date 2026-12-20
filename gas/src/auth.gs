@@ -200,3 +200,55 @@ function settingsSave(member, body) {
     return { ok: true, settings: settingsFromRows(readAll('설정')) };
   });
 }
+
+// 초대 미리보기: 열쇠 없이 기록 이름과 숨기지 않은 아기 이름만 돌려준다(열쇠·가족 정보 없음).
+function invitePeek(body) {
+  const inv = body.invite ? findRow('초대', '코드', String(body.invite)) : null;
+  if (!inv) return { ok: false, err: 'bad_invite' };
+  if (typeof inv.obj['만료'] !== 'number' || nowMs() > inv.obj['만료']) return { ok: false, err: 'invite_expired' };
+  const rn = readAll('설정').filter(function (r) { return r['이름'] === '기록이름'; })[0];
+  const babies = readAll('아기').map(babyFromRow).filter(function (x) { return !x.hidden; })
+    .sort(function (a, b) { return a.order - b.order; })
+    .map(function (x) { return x.name; });
+  return { ok: true, recordName: rn && rn['값'] !== undefined ? String(rn['값']) : '', babies: babies };
+}
+
+// 연결 코드: 홈 화면 앱으로 로그인이 돌아오지 못할 때. 6자리, 5분, 한 번만. 같은 가족에게 새 기기 열쇠를 준다.
+const CONNECT_SEC = 300;
+const CONNECT_TRIES = 10;
+const CONNECT_WINDOW_MS = 10 * 60 * 1000;
+
+function connectCreate(member) {
+  const cache = CacheService.getScriptCache();
+  let code;
+  do {
+    code = '';
+    for (let i = 0; i < 6; i++) code += String(Math.floor(Math.random() * 10));
+  } while (cache.get('cc:' + code));
+  cache.put('cc:' + code, member.id, CONNECT_SEC);
+  return { ok: true, code: code };
+}
+
+function connectUse(body) {
+  const cache = CacheService.getScriptCache();
+  const now = nowMs();
+  let bad = { n: 0, t0: now };
+  const raw = cache.get('cc:bad');
+  if (raw) {
+    try { bad = JSON.parse(raw); } catch (e) { bad = { n: 0, t0: now }; }
+    if (now - bad.t0 >= CONNECT_WINDOW_MS) bad = { n: 0, t0: now };
+  }
+  if (bad.n >= CONNECT_TRIES) return { ok: false, err: 'busy' };
+  return withLock_(function () {
+    const code = String(body.code || '');
+    const id = /^\d{6}$/.test(code) ? cache.get('cc:' + code) : null;
+    const m = id ? memberById_(id) : null;
+    if (!m || m.removed) {
+      bad.n += 1;
+      cache.put('cc:bad', JSON.stringify(bad), CONNECT_WINDOW_MS / 1000);
+      return { ok: false, err: 'bad_code' };
+    }
+    cache.remove('cc:' + code);
+    return { ok: true, k: addDevice_(m.id), me: m };
+  });
+}

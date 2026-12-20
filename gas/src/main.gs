@@ -34,17 +34,20 @@ const ACTIONS = {
   'settings.save': '관리자',
   'family.update': '관리자',
   'invite.create': '관리자',
+  'connect.create': '보기',
 };
 
 function route_(body) {
   const a = body.a;
-  const open = a === 'config' || a === 'setup' || a === 'login';
+  const open = a === 'config' || a === 'setup' || a === 'login' || a === 'invite.peek' || a === 'connect.use';
   if (!open && !ACTIONS[a]) return { ok: false, err: 'bad_action' };
   const ready = readyTabs_();
   if (!ready.ok) return ready;
   if (a === 'config') return authConfig();
   if (a === 'setup') return setupFamily(body);
   if (a === 'login') return login(body);
+  if (a === 'invite.peek') return invitePeek(body);
+  if (a === 'connect.use') return connectUse(body);
   const member = memberByKey(body.k);
   if (!member) return { ok: false, err: 'bad_key' };
   if (!requireRole(member, ACTIONS[a])) return { ok: false, err: 'forbidden' };
@@ -55,6 +58,7 @@ function route_(body) {
   if (a === 'siri.key') return siriKeyNew(member);
   if (a === 'settings.save') return settingsSave(member, body);
   if (a === 'family.update') return familyUpdate(member, body);
+  if (a === 'connect.create') return connectCreate(member);
   return inviteCreate(member, body);
 }
 
