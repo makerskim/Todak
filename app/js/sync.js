@@ -1,0 +1,80 @@
+// 화면이 쓰는 입구: 사본에 먼저 반영하고, 보낼 목록에 넣고, 15초마다 받아옴.
+import { call, ApiError } from './api.js';
+import * as store from './store.js';
+import * as outbox from './outbox.js';
+import { localToggle } from './rules.js';
+
+const uuid = () => globalThis.crypto.randomUUID();
+const meName = () => (store.state.me && store.state.me.name) || '';
+
+outbox.setOnNeedPull(() => pull());
+
+export async function pull() {
+  try {
+    const res = await call('pull', { since: store.state.since });
+    store.merge(res, outbox.touches);
+    if (store.state.status !== 'ok') store.setStatus('ok');
+    return res;
+  } catch (e) {
+    if (e instanceof ApiError && (e.err === 'bad_key' || e.err === 'forbidden')) store.setStatus('auth');
+    return null;
+  }
+}
+
+export const flushNow = () => outbox.flush();
+
+export function toggle(babyId, item) {
+  const at = Date.now();
+  const newId = uuid();
+  const r = localToggle([...store.state.records.values()], { babyId, item, at, newId, by: meName() });
+  for (const e of r.ended) store.upsertLocal(e);
+  store.upsertLocal(r.rec);
+  outbox.enqueue({ t: 'toggle', babyId, item, at, newId });
+  outbox.kick();
+  return { created: r.created, ended: r.ended, rec: r.rec };
+}
+
+export function addRecord(rec) {
+  const now = Date.now();
+  const full = { end: null, ml: null, poo: null, value: null, memo: '', ...rec, id: rec.id || uuid(), by: meName(), created: now, updated: now, deleted: false };
+  store.upsertLocal(full);
+  outbox.enqueue({ t: 'add', rec: full });
+  outbox.kick();
+  return full;
+}
+
+export function updateRecord(id, patch) {
+  const cur = store.state.records.get(id);
+  if (cur) store.upsertLocal({ ...cur, ...patch, updated: Date.now() });
+  outbox.enqueue({ t: 'update', id, patch });
+  outbox.kick();
+  return store.state.records.get(id) || null;
+}
+
+function setDeleted(id, deleted) {
+  const cur = store.state.records.get(id);
+  if (cur) store.upsertLocal({ ...cur, deleted, updated: Date.now() });
+  outbox.enqueue({ t: deleted ? 'delete' : 'restore', id });
+  outbox.kick();
+}
+export const deleteRecord = (id) => setDeleted(id, true);
+export const restoreRecord = (id) => setDeleted(id, false);
+
+// 시작: 저장된 사본·목록을 읽고, 15초마다 받아옴. 돌려주는 stop()으로 끔.
+export function start({ interval = 15000 } = {}) {
+  store.load();
+  outbox.load();
+  const tick = () => { pull(); outbox.kick(); };
+  const id = setInterval(tick, interval);
+  if (id && typeof id.unref === 'function') id.unref();
+  const onVis = () => { if (typeof document !== 'undefined' && document.visibilityState === 'visible') tick(); };
+  const onOnline = () => outbox.kick();
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
+  if (typeof window !== 'undefined') window.addEventListener('online', onOnline);
+  tick();
+  return () => {
+    clearInterval(id);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis);
+    if (typeof window !== 'undefined') window.removeEventListener('online', onOnline);
+  };
+}
