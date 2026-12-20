@@ -6,13 +6,15 @@ import { icon, appIcon } from './ui/icons.js';
 const TABS = [['home', '홈', 'home'], ['today', '오늘', 'today'], ['stats', '통계', 'stats'], ['settings', '설정', 'gear']];
 const screens = new Map();
 let active = 'home';
-let shown = null; // {name, def} def = 붙일 때 쓴 정의(없으면 null)
+let shown = null; // {name, def, params} def = 붙일 때 쓴 정의(없으면 null)
+const VIEW_TITLES = { setup: '새 기록', invite: '초대', 'baby-edit': '아기 추가' };
+const BARE_VIEWS = ['setup', 'invite']; // 탭 막대 없는 화면(로그인 전)
 let playTimer;
 
 /** registerScreen('home', {mount(el), unmount?()}) — 이름: login, home, today, stats, settings. */
 export function registerScreen(name, def) {
   screens.set(name, def);
-  if (shown && shown.name === name) render(name); // 이미 빈 자리가 떠 있으면 바로 갈아 끼움
+  if (shown && shown.name === name) render(name, shown.params); // 이미 빈 자리가 떠 있으면 바로 갈아 끼움
 }
 
 /** 화면 등장 움직임(#screen.play)을 처음부터 다시 */
@@ -33,16 +35,16 @@ function drawTabs() {
   })));
 }
 
-function render(name) {
+function render(name, params = {}) {
   const root = document.getElementById('screen');
   if (shown) { try { shown.def?.unmount?.(); } catch (e) { console.error(e); } }
   const el = h('div', { class: 'view', 'data-view': name });
   root.replaceChildren(el);
   const def = screens.get(name);
-  shown = { name, def: def || null };
-  if (def) def.mount(el);
+  shown = { name, def: def || null, params };
+  if (def) def.mount(el, params);
   else if (name === 'login') el.append(loginPlaceholder());
-  else el.append(h('div', { class: 'pg empty', 'data-empty': '' }, h('div', { class: 'top' }, h('h3', {}, (TABS.find((t) => t[0] === name) || [])[1] || ''))));
+  else el.append(h('div', { class: 'pg empty', 'data-empty': '' }, h('div', { class: 'top' }, h('h3', {}, (TABS.find((t) => t[0] === name) || [])[1] || VIEW_TITLES[name] || ''))));
   playScreen();
 }
 
@@ -56,6 +58,20 @@ export function showTab(name) {
   active = name;
   drawTabs();
   render(name);
+  window.scrollTo(0, 0);
+}
+
+/** 탭이 아닌 화면(setup, invite, baby-edit ...)을 붙임. setup·invite는 탭 막대를 숨김. 등록 안 된 화면은 이름표만 있는 빈 화면. */
+export function showView(name, params = {}) {
+  if (TABS.some((t) => t[0] === name)) return showTab(name);
+  const loggedIn = !!getKey();
+  const bare = BARE_VIEWS.includes(name) || !loggedIn;
+  document.body.classList.toggle('lgn', bare);
+  document.body.classList.toggle('has-tabs', !bare);
+  const nav = document.getElementById('tabbar');
+  nav.hidden = bare;
+  if (!bare) drawTabs();
+  render(name, params);
   window.scrollTo(0, 0);
 }
 

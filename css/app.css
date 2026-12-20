@@ -303,3 +303,30 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .ruler,.wheel{-webkit-user-select:none;user-select:none}
 /* 화면 자리표시 */
 .empty{min-height:40vh}
+
+/* 로그인 보조: 안내, 입력, 작은 링크, 연결 코드 줄 */
+.view{position:relative}
+.msgslot{align-self:stretch;min-height:0}
+.msg{margin-top:12px;display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:1.45;color:var(--del)}
+.msg b{font-weight:600}
+.msg span{font-size:12px;color:var(--sub);font-weight:500}
+.lnks{align-self:stretch;display:flex;justify-content:center;gap:8px}
+.lnk{min-height:40px;padding:0 12px;font-size:13px;font-weight:600;color:var(--sub);display:inline-flex;align-items:center;justify-content:center}
+.fld{align-self:stretch;display:flex;flex-direction:column;gap:6px;text-align:left;margin-bottom:8px}
+.fld span{font-size:12px;color:var(--sub);font-weight:600}
+.inp{width:100%;min-height:56px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;font:inherit;font-size:16px;font-weight:500;outline:none}
+.inp:focus{border-color:var(--b1)}
+.login.setup{padding-top:calc(env(safe-area-inset-top,0px) + 8px)}
+.login.setup .sbk{align-self:flex-start;min-height:48px;display:flex;align-items:center;margin-left:-12px}
+.login.setup .hero.sm{width:72px;height:72px;border-radius:22px;margin:16px 0 24px}
+.login.setup .hero.sm svg{width:48px;height:48px}
+.login.setup .cta,.login.setup .kakao{align-self:stretch;margin-top:16px}
+.lnk.back svg{width:24px;height:24px}
+.cform{display:flex;flex-direction:column;gap:12px;padding-top:8px}
+.cform h4{font-size:20px;font-weight:700}
+.cform .inp{text-align:center;letter-spacing:.3em;font-size:24px;font-weight:700}
+.ccline{position:fixed;left:12px;right:12px;bottom:calc(var(--tabh) + 8px);z-index:20;display:flex;align-items:center;gap:8px;min-height:40px;padding:0 4px 0 14px;border-radius:14px;background:var(--card);box-shadow:var(--lift);font-size:12px;font-weight:500;color:var(--sub)}
+.ccline b{font-size:15px;font-weight:700;color:var(--ink);letter-spacing:.12em}
+.ccline button{margin-left:auto;min-height:40px;padding:0 12px;font-size:12px;font-weight:600;color:var(--sub)}
+.ph-login{background-image:url(../img/login.jpg)}
+.login h3+.cta{margin-top:20px}
