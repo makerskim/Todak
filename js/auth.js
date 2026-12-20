@@ -38,7 +38,7 @@ export async function checkAddress(url) {
   if (!validAddress(url)) return null;
   const before = getEndpoint();
   setEndpoint(url);
-  try { return await call('config'); } catch (e) { setEndpoint(before); return null; }
+  try { const cfg = await call('config'); ls().setItem(ENDPOINT, url); return cfg; } catch (e) { setEndpoint(before); return null; }
 }
 
 const randomState = () => Array.from(globalThis.crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');

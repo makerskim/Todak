@@ -46,7 +46,7 @@ function mountLogin(el, params = {}) {
       msg,
       h('div', { class: 'grow' }),
       h('div', { class: 'lnks' },
-        endpoint ? null : h('button', { type: 'button', class: 'lnk', onclick: () => showView('setup') }, '새 기록'),
+        h('button', { type: 'button', class: 'lnk', onclick: () => showView('setup') }, '새 기록'),
         h('button', { type: 'button', class: 'lnk', onclick: () => openConnect(el) }, '연결 코드 입력')),
       h('div', { class: 'fine', html: brand('drive') + '<span>기록은 내 구글 드라이브에</span>' })));
 }
