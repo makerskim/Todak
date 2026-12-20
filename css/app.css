@@ -399,6 +399,7 @@ button.memo{width:100%;text-align:left;font:inherit;color:inherit}
 .rv .v>*{white-space:nowrap}
 .rv .v small{margin-left:2px}
 .rv .v em{margin-left:8px}
+.rv .v em.dn{color:var(--sub)}
 .rv .nov{font-size:15px;font-weight:600;color:var(--sub)}
 .rings .tr,.rings .trk{transition:none}
 .card .none{padding:28px 0 24px;text-align:center;font-size:15px;font-weight:600;color:var(--sub)}

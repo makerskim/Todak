@@ -1,6 +1,6 @@
 // 통계 화면이 쓰는 숫자를 한 번에 모음(순수 함수). 계산은 모두 ../stats.js 가 하고, 여기서는 기간·아기별로 불러 묶기만 한다.
 import { periodRange, feedStats, sleepStats, diaperStats, daily, movingAvg, change, bucketWeekly } from '../stats.js';
-import { kstParts } from '../time.js';
+import { kstParts, dayStart } from '../time.js';
 
 const DAY = 86400e3;
 const FEEDS = ['분유', '모유', '유축수유'];
@@ -34,25 +34,30 @@ export function buildStats({ records, babies, period, now, night }) {
   const opts = night ? { night } : {};
   const smooth = (s) => (weekly ? bucketWeekly(s) : movingAvg(s, 7));
 
+  // 태어나기 전 날은 평균에서 뺌: 아기마다 기간 시작을 태어난 날로 자름(R27). 지난 기간이 통째로 태어나기 전이면 기록 없음(pct 없음).
   const rows = babies.map((baby) => {
     const rs = by.get(baby.id), id = baby.id;
-    const inCur = rs.filter((r) => r.start >= from && r.start < to);
+    const bStart = typeof baby.birth === 'number' ? dayStart(baby.birth) : -Infinity;
+    const cFrom = Math.max(from, bStart), pFrom = Math.min(Math.max(prevFrom, bStart), prevTo);
+    const inCur = rs.filter((r) => r.start >= cFrom && r.start < to);
     const has = {
       feed: inCur.some((r) => FEEDS.includes(r.item)),
       sleep: inCur.some((r) => r.item === '수면'),
       diaper: inCur.some((r) => r.item === '소변' || r.item === '대변'),
     };
-    const diaper = [diaperStats(rs, id, from, to), diaperStats(rs, id, prevFrom, prevTo)].map((d) => ({ ...d, total: r1(d.pee + d.poo) }));
+    const diaper = [diaperStats(rs, id, cFrom, to), diaperStats(rs, id, pFrom, prevTo)].map((d) => ({ ...d, total: r1(d.pee + d.poo) }));
     const ml = daily(rs, id, chartFrom, to, 'ml'), sl = daily(rs, id, chartFrom, to, 'sleep'), di = daily(rs, id, chartFrom, to, 'diapers');
-    const days = ml.map((p, i) => ({ day: p.day, ml: p.value, sleep: sl[i].value, diapers: di[i].value })).slice(-listDays).reverse();
+    const days = ml.map((p, i) => ({ day: p.day, ml: p.value, sleep: sl[i].value, diapers: di[i].value, pre: p.day < bStart })).slice(-listDays).reverse();
+    const born = (s) => s.filter((p) => p.day >= bStart); // 추세선은 태어난 날부터
     return {
       baby, has,
-      feed: [feedStats(rs, id, from, to), feedStats(rs, id, prevFrom, prevTo)],
-      sleep: [sleepStats(rs, id, from, to, opts), sleepStats(rs, id, prevFrom, prevTo, opts)],
+      feed: [feedStats(rs, id, cFrom, to), feedStats(rs, id, pFrom, prevTo)],
+      sleep: [sleepStats(rs, id, cFrom, to, opts), sleepStats(rs, id, pFrom, prevTo, opts)],
       diaper,
-      trend: { feed: smooth(ml), sleep: smooth(sl), diaper: smooth(di) },
+      trend: { feed: smooth(born(ml)), sleep: smooth(born(sl)), diaper: smooth(born(di)) },
       days,
     };
   });
-  return { range, chartFrom, rows };
+  const labelFrom = Math.max(from, Math.min(...babies.map((b) => (typeof b.birth === 'number' ? dayStart(b.birth) : -Infinity))));
+  return { range, chartFrom, labelFrom, rows };
 }
