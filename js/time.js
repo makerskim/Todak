@@ -1,0 +1,57 @@
+// 한국 시간(Asia/Seoul) 계산. 서머타임이 없으므로 +9시간을 UTC로 읽는다.
+const H = 3600e3, DAY = 24 * H, OFF = 9 * H;
+const WEEK = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+const pad = (n) => String(n).padStart(2, '0');
+
+export function kstParts(ms) {
+  const d = new Date(ms + OFF);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), hh: d.getUTCHours(), mm: d.getUTCMinutes(), dow: d.getUTCDay() };
+}
+export const dayStart = (ms) => Math.floor((ms + OFF) / DAY) * DAY - OFF;
+const dayNum = (ms) => Math.floor((ms + OFF) / DAY);
+export function hm(ms) { const p = kstParts(ms); return `${pad(p.hh)}:${pad(p.mm)}`; }
+
+export function durText(min) {
+  const t = Math.max(1, Math.round(min));
+  const h = Math.floor(t / 60), m = t % 60;
+  if (!h) return `${m}분`;
+  return m ? `${h}시간 ${m}분` : `${h}시간`;
+}
+export const rangeText = (start, end) => `${hm(start)} – ${hm(end)} · ${durText((end - start) / 60e3)}`;
+
+export function clock(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60;
+  return h ? `${h}:${pad(m)}:${pad(ss)}` : `${m}:${pad(ss)}`;
+}
+
+// 태어난 날 = 1일 (한국 날짜 기준, 시각 무시)
+export const dPlus = (birthMs, nowMs) => dayNum(nowMs) - dayNum(birthMs) + 1;
+
+export function milestone(birthMs, nowMs) {
+  const n = dPlus(birthMs, nowMs);
+  if (n < 100) return `백일까지 ${100 - n}일`;
+  if (n === 100) return '오늘 백일';
+  const b = kstParts(birthMs);
+  let m = b.m, d = b.d;
+  if (m === 2 && d === 29) d = 28; // 2월 29일생 돌은 2월 28일
+  const first = Date.UTC(b.y + 1, m - 1, d) / DAY; // 돌 날짜의 일 번호
+  const left = first - dayNum(nowMs);
+  if (left > 0) return `돌까지 ${left}일`;
+  if (left === 0) return '오늘 돌';
+  return `${n}일째`;
+}
+
+export function dateTitle(ms) { const p = kstParts(ms); return `${p.m}월 ${p.d}일 ${WEEK[p.dow]}`; }
+
+export function splitByDay(start, end) {
+  const out = [];
+  let s = start;
+  while (s < end) {
+    const day = dayStart(s), next = day + DAY;
+    out.push({ day, start: s, end: Math.min(end, next) });
+    s = next;
+  }
+  if (!out.length) out.push({ day: dayStart(start), start, end });
+  return out;
+}
