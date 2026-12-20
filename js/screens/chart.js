@@ -28,9 +28,12 @@ export function drawChart(svg, series, spec, W) {
   let lo = Math.min(...all), hi = Math.max(...all);
   if (!all.length) { lo = 0; hi = 1; }
   if (hi - lo < spec.minSpan) { const mid = (hi + lo) / 2; lo = mid - spec.minSpan / 2; hi = mid + spec.minSpan / 2; } // 잔물결이 크게 보이지 않게 최소 폭
-  const pad = (hi - lo) * 0.08;
-  lo -= pad; hi += pad;
-  const X = (i, n) => (n > 1 ? L + i * (W - PR - L - 4) / (n - 1) : L + (W - PR - L - 4) / 2);
+  if (lo < 0) { hi -= lo; lo = 0; } // 0 아래로 내려가지 않게 위로 밈
+  const pad = (hi - lo) * 0.08 || spec.unit;
+  lo = Math.max(0, lo - pad); hi += pad;
+  // 한 날짜 축: spec.startDay(가장 일찍 태어난 아기의 시작) ~ spec.endDay. 늦게 태어난 아기의 선은 중간에서 시작.
+  const d0 = spec.startDay, d1 = spec.endDay, wid = W - PR - L - 4;
+  const X = (day) => (d1 > d0 ? L + (day - d0) / (d1 - d0) * wid : L + wid);
   const Y = (v) => H - (v - lo) / (hi - lo) * (H - 12);
   let s = '';
   for (const v of niceTicks(lo, hi, spec.unit)) s += `<line x1="${L}" x2="${W - PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text ${FONT} x="0" y="${Y(v) + 4}" font-size="12" font-weight="500" fill="var(--sub)">${esc(spec.tick(v))}</text>`;
@@ -38,8 +41,8 @@ export function drawChart(svg, series, spec, W) {
   series.forEach((ln) => {
     const n = ln.pts.length;
     if (!n) return;
-    const pts = ln.pts.map((p, i) => `${X(i, n).toFixed(1)},${Y(p.value).toFixed(1)}`).join(' ');
-    const ex = X(n - 1, n), ey = Y(ln.pts[n - 1].value);
+    const pts = ln.pts.map((p) => `${X(p.day).toFixed(1)},${Y(p.value).toFixed(1)}`).join(' ');
+    const ex = X(ln.pts[n - 1].day), ey = Y(ln.pts[n - 1].value);
     s += `<g style="${ln.vars}"><polyline class="dr ln" data-baby="${esc(ln.id)}" pathLength="1" style="--d:.3s" fill="none" stroke="var(--c)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/><circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4.5" fill="var(--c)" stroke="var(--card)" stroke-width="2"/></g>`;
     ends.push({ y: ey, name: ln.name });
   });
@@ -47,10 +50,9 @@ export function drawChart(svg, series, spec, W) {
   ends.sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 16) ends[i].y = ends[i - 1].y + 16;
   if (spec.names) for (const e of ends) s += `<text ${FONT} x="${W - PR + 8}" y="${e.y + 4}" font-size="12.5" font-weight="700" fill="var(--ink)">${esc([...e.name].slice(0, 4).join(''))}</text>`;
-  const first = series.find((x) => x.pts.length)?.pts;
-  if (first) {
-    s += `<text ${FONT} x="${L}" y="${H + 16}" font-size="12" font-weight="500" fill="var(--sub)">${dot(spec.startDay ?? first[0].day)}</text>`;
-    s += `<text ${FONT} x="${W - PR}" y="${H + 16}" font-size="12" font-weight="500" fill="var(--sub)" text-anchor="end">${dot(spec.endDay ?? first[first.length - 1].day)}</text>`;
+  if (series.some((x) => x.pts.length)) {
+    s += `<text ${FONT} x="${L}" y="${H + 16}" font-size="12" font-weight="500" fill="var(--sub)">${dot(d0)}</text>`;
+    s += `<text ${FONT} x="${W - PR}" y="${H + 16}" font-size="12" font-weight="500" fill="var(--sub)" text-anchor="end">${dot(d1)}</text>`;
   }
   svg.setAttribute('viewBox', `0 0 ${W} ${H + 22}`);
   svg.innerHTML = s;
