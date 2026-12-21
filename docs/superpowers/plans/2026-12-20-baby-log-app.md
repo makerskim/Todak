@@ -387,6 +387,17 @@ test('dateTitle', ()=>assert.equal(T.dateTitle(K('2026-12-20T03:12')),'12월 20�
 - [ ] **Step 2: 실패 항목 고치기 → Step 3: 전부 PASS** (`npm test && npm run test:e2e`)
 - [ ] **Step 4: 커밋** `"전체 점검"`
 
+### Task 15c: 체온 줄 (설계 6)
+
+**Files:**
+- Modify: `app/js/screens/home/card.js`(체온 줄), `app/js/screens/home/sheets.js`(체온 눈금 창, 분유 눈금 재사용), `app/js/screens/home/more.js`(더보기에서 체온 빼기), `app/css/*.css`
+- Test: `tests/e2e/home.test.mjs`
+
+- 저장 모양은 그대로: 항목 '체온', value = 섭씨 숫자(소수 한 자리). 시리·통계 변경 없음.
+- [ ] **Step 1: 시험** — 각 아기 카드에서 체온 줄이 특이사항 줄 바로 위; 기록 없으면 "기록 없음"; 줄 누르면 눈금 창, 처음 값 36.5(지난번 있으면 그 값), 눈금 0.1씩 34.0~42.0, 위아래 끝 넘지 않음; 37.8 저장 → 알림 "하준 체온 37.8도 저장" [취소] → 줄 "오늘 HH:MM · 37.8도" 그리고 시트 1줄(value 37.8); [취소] → 줄 이전으로; [저장] 빠르게 두 번 → 1줄; 38.0 이상은 경고 색; 보기 권한은 눌러도 창 안 열림; 더보기에 체온 없음; 폭 320에서 넘침 없음, 밝은/어두운.
+- [ ] **Step 2: FAIL → Step 3: 구현 → Step 4: PASS(`npm test && npm run test:e2e`, `npm run sw:version`)**
+- [ ] **Step 5: 커밋** `"체온 줄"`
+
 ### Task 15b: 태블릿 배치 (설계 8.1)
 
 **Files:**
