@@ -1,5 +1,5 @@
-// 더보기(카드 머리의 … 버튼): 유축수유·유축(ml 눈금), 약, 키몸무게, 메모. 지난 기록 추가는 setMoreExtras로 붙음(Task 12).
-// 저장 모양: 약 memo(이름) / 키몸무게 value(몸무게 kg) + memo "키 52cm" / 유축수유·유축 ml / 메모 memo.
+// 더보기(카드 머리의 … 버튼): 유축수유·유축(ml 눈금), 약, 키, 메모. 지난 기록 추가는 setMoreExtras로 붙음(Task 12).
+// 저장 모양: 약 memo(이름) / 키 value(cm) / 유축수유·유축 ml / 메모 memo.
 import * as sync from '../../sync.js';
 import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
@@ -12,7 +12,7 @@ let extras = null;
 /** Task 12: setMoreExtras((baby) => [{label:'지난 기록 추가', run(){...}}]) — 더보기 창 끝에 줄을 더함 */
 export function setMoreExtras(fn) { extras = typeof fn === 'function' ? fn : null; }
 
-const ITEMS = ['유축수유', '유축', '약', '키몸무게', '메모'];
+const ITEMS = ['유축수유', '유축', '약', '키', '메모'];
 
 export function openMore(baby) {
   const now = Date.now();
@@ -56,12 +56,11 @@ const OPEN = {
   '약': (b) => formSheet(b, '약', [{ label: '약 이름', placeholder: '예: 해열제' }],
     ([n]) => !!n.trim(),
     ([n], now) => { const memo = n.trim(); saved(b, sync.addRecord({ babyId: b.id, item: '약', start: now, memo }), `${b.name} 약 저장`, `${hm(now)} · ${memo}`); }),
-  '키몸무게': (b) => formSheet(b, '키몸무게', [{ label: '몸무게', placeholder: 'kg', mode: 'decimal' }, { label: '키', placeholder: 'cm', mode: 'decimal' }],
-    ([w, t]) => { const W = num(w), T = num(t); return (W !== null || T !== null) && (W === null || inRange(W, 0.5, 30)) && (T === null || inRange(T, 20, 150)); },
-    ([w, t], now) => {
-      const W = num(w), T = num(t);
-      const rec = sync.addRecord({ babyId: b.id, item: '키몸무게', start: now, value: W, memo: T === null ? '' : `키 ${T}cm` });
-      saved(b, rec, `${b.name} 키몸무게 저장`, [hm(now), W !== null ? `${W}kg` : null, T !== null ? `${T}cm` : null].filter(Boolean).join(' · '));
+  '키': (b) => formSheet(b, '키', [{ label: '키', placeholder: 'cm', mode: 'decimal' }],
+    ([t]) => inRange(num(t), 20, 150),
+    ([t], now) => {
+      const T = Number(num(t).toFixed(1));
+      saved(b, sync.addRecord({ babyId: b.id, item: '키', start: now, value: T }), `${b.name} 키 ${T}cm 저장`, hm(now));
     }),
   '메모': (b) => formSheet(b, '메모', [{ label: '메모', area: true }],
     ([m]) => !!m.trim(),

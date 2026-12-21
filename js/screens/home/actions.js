@@ -1,18 +1,26 @@
-// 홈에서 누르는 동작: 시작·종료·한 번 기록, 알림의 [수정][취소], 아직 진행 중?.
+// 홈에서 누르는 동작: 시작·종료·한 번 기록, 값·글 창 열기, 알림의 [수정][취소].
 // [취소]는 누르기 전 상태로: 만든 것은 deleteRecord, 끝낸 것은 updateRecord(id, {end:null}), 고친 것은 이전 값으로.
 import * as sync from '../../sync.js';
 import { toast } from '../../ui/toast.js';
 import { hm, rangeText } from '../../time.js';
 import { wheelSheet, mlSheet, pooSheet } from './sheets.js';
 import { otherBaby, recById, liveOf, lastMl, hasMl, avg7, pooText } from './common.js';
+import { openTemp } from './temp.js';
+import { openWeight } from './weight.js';
+import { openWrite } from './memo.js';
+import { openRecordEdit } from '../record-edit.js';
 
 let rerender = () => {};
 export function setRerender(fn) { rerender = fn; }
 
 const undo = (fn) => ({ label: '취소', fn });
 
-/** 버튼 5개 중 하나를 누름 */
-export function tapItem(baby, item) {
+const OPEN = { 체온: openTemp, 체중: openWeight, 특이사항: openWrite };
+
+/** 버튼 하나를 누름. btn: buttons.js의 정의 */
+export function tapItem(baby, btn) {
+  const item = btn.id;
+  if (btn.kind === 'value' || btn.kind === 'memo') return OPEN[item]?.(baby);
   const now = Date.now();
   if (item === '소변') {
     const rec = sync.addRecord({ babyId: baby.id, item, start: now });
@@ -39,7 +47,7 @@ export function tapItem(baby, item) {
   });
 }
 
-/** [종료] / 다시 누름 / [지금 종료] */
+/** [종료] / 다시 누름 */
 export const stop = (baby, rec) => finish(baby, rec, Date.now());
 
 /** 종료 시각을 정해 끝냄. 분유는 양 창을 거쳐서. */
@@ -95,19 +103,12 @@ function hideLive(id) {
   const card = row.closest('.baby');
   const item = row.dataset.item;
   row.remove();
-  card.querySelectorAll('.acts5 .a').forEach((a) => { if (a.dataset.item === item) a.classList.remove('on'); });
+  card.querySelectorAll('.acts8 .a8').forEach((a) => { if (a.dataset.item === item) a.classList.remove('on'); });
   if (!card.querySelector('.now[data-id]')) card.classList.remove('live');
 }
 
-/** 진행 중 칸 [수정]: 시작 시간 */
-export function editStart(baby, rec) {
-  const prev = rec.start;
-  wheelSheet(baby, { item: rec.item, which: '시작', t: rec.start, other: Date.now(), otherLabel: '지금', onSave: (ms) => {
-    if (ms === prev) return;
-    sync.updateRecord(rec.id, { start: ms });
-    toast(`${baby.name} ${rec.item} ${hm(ms)} 시작`, { actions: [undo(() => { sync.updateRecord(rec.id, { start: prev }); toast(`${baby.name} 수정 취소`); })] });
-  } });
-}
+/** 최근 기록 칸 [수정]: 기록 수정 창(시간·양·내용) */
+export const editRecord = (rec) => openRecordEdit(rec);
 
 /** 알림 [수정]: 끝난 기록의 종료 시간 */
 export function editEnd(baby, id) {
@@ -117,9 +118,4 @@ export function editEnd(baby, id) {
     sync.updateRecord(id, { end: ms });
     toast(`${baby.name} ${rec.item} 수정`, { sub: rangeText(rec.start, ms) });
   } });
-}
-
-/** 아직 진행 중? → [종료 시간 선택] */
-export function pickEnd(baby, rec) {
-  wheelSheet(baby, { item: rec.item, which: '종료', t: Date.now(), other: rec.start, otherLabel: '시작', onSave: (ms) => finish(baby, rec, ms) });
 }

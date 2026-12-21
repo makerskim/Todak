@@ -8,7 +8,7 @@ import { TIMED } from '../rules.js';
 import { babyVars, pooText } from './home/common.js';
 
 const MIN = 60e3, DAY = 24 * 3600e3;
-const ICON = { 분유: 'bottle', 모유: 'breast', 수면: 'moon', 소변: 'drop', 대변: 'poo', 유축수유: 'bottle', 유축: 'breast', 체온: 'temp' };
+const ICON = { 분유: 'bottle', 모유: 'breast', 수면: 'moon', 소변: 'drop', 대변: 'poo', 유축수유: 'bottle', 유축: 'breast', 체온: 'temp', 체중: 'scale', 키: 'scale', 키몸무게: 'scale', 특이사항: 'note' };
 
 /** 그 날(day 0시~24시)에 걸치는 기록, 시작이 늦은 것부터 */
 export function dayRecords(records, ids, day, now) {
@@ -31,7 +31,8 @@ export function rowText(r, now) {
   if (typeof r.ml === 'number') return { small: r.memo || '', v: String(r.ml), u: 'ml' };
   if (r.item === '대변') return { small: r.memo || '', v: pooText(r.poo), u: '' };
   if (r.item === '체온' && typeof r.value === 'number') return { small: r.memo || '', v: String(r.value), u: '도' };
-  if (r.item === '키몸무게' && typeof r.value === 'number') return { small: r.memo || '', v: String(r.value), u: 'kg' };
+  if ((r.item === '체중' || r.item === '키몸무게') && typeof r.value === 'number') return { small: r.memo || '', v: String(r.value), u: 'kg' };
+  if (r.item === '키' && typeof r.value === 'number') return { small: r.memo || '', v: String(r.value), u: 'cm' };
   return { small: r.memo || '', v: '', u: '' };
 }
 

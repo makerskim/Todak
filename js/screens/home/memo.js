@@ -1,30 +1,13 @@
-// 특이사항: 아기 카드 아래 줄, 글 쓰는 창, 병원용 모아보기(날짜별·최근 순, [공유]). 시안의 특이사항 부분 그대로.
+// 특이사항: 홈 버튼에서 여는 글 쓰는 창, 병원용 모아보기(날짜별·최근 순, [공유]). 시안의 특이사항 부분 그대로.
 import * as sync from '../../sync.js';
 import { h } from '../../ui/dom.js';
-import { icon } from '../../ui/icons.js';
 import { toast } from '../../ui/toast.js';
-import { hm, md, relDay } from '../../time.js';
+import { hm, md } from '../../time.js';
 import { head, sheet, button, mine } from './common.js';
 
 const ITEM = '특이사항';
 const notes = (babyId) => mine(babyId).filter((r) => r.item === ITEM).sort((a, b) => b.start - a.start);
 const short = (t) => (t.length > 12 ? t.slice(0, 12) + '…' : t);
-
-/** 카드 아래 줄. 보기 권한이면 누를 수 없는 줄. */
-export function memoRow(baby, now, editable) {
-  const x = notes(baby.id)[0];
-  const parts = [h('span', { class: 'mi', html: icon('note') }), h('b', {}, '특이사항'),
-    h('span', { class: 'ml2 num' }, x ? `${relDay(x.start, now)} ${hm(x.start)} · ${x.memo}` : '없음')];
-  if (!editable) return h('div', { class: 'memo ro', 'data-memo': '' }, parts);
-  return h('button', { type: 'button', class: 'memo tap', 'data-memo': '', onclick: () => openWrite(baby) }, parts, h('span', { class: 'mc', html: icon('chev') }));
-}
-
-/** 태블릿 버튼(특이사항): 가장 최근 글의 시각과 첫 부분 한 줄 */
-export function memoButton(baby, now, editable) {
-  const x = notes(baby.id)[0];
-  const kids = [h('span', { class: 'ti', html: icon('note') }), h('b', {}, '특이사항'), h('span', { class: 'tv num' }, ...(x ? [`${relDay(x.start, now)} ${hm(x.start)}`, h('span', { class: 'tx' }, ` · ${x.memo}`)] : ['기록 없음']))];
-  return editable ? h('button', { type: 'button', class: 'tb2 tap', 'data-tbtn': 'memo', onclick: () => openWrite(baby) }, kids) : h('div', { class: 'tb2 ro', 'data-tbtn': 'memo' }, kids);
-}
 
 export function openWrite(baby) {
   const now = Date.now();

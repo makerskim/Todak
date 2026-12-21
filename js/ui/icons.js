@@ -6,6 +6,7 @@ temp:'<path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0Z"/><path d="M12 9v7"/>
 moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>',
 drop:'<path d="M12 21.5a6.5 6.5 0 0 0 6.5-6.5c0-4.2-6.5-12-6.5-12S5.5 10.8 5.5 15a6.5 6.5 0 0 0 6.5 6.5Z"/>',
 poo:'<path d="M5.5 20h13a2.7 2.7 0 0 0 .6-5.3A3.2 3.2 0 0 0 16 10.5h-.6A3 3 0 0 0 12.5 6 2.4 2.4 0 0 1 10 3.5c-.5 1.6-1 2.6-2.6 3.4A3.2 3.2 0 0 0 7.5 13 2.7 2.7 0 0 0 5.5 20Z"/>',
+scale:'<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8 10.5a5.5 5.5 0 0 1 8 0"/><path d="m12 12.5 1.6-2.2"/>',
 plus:'<path d="M12 5v14M5 12h14"/>',
 more:'<circle cx="6" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="18" cy="12" r="1.4" fill="currentColor"/>',
 sync:'<path d="M20 11a8 8 0 0 0-14.3-4.6L4 8.5"/><path d="M4 3.5v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.6l1.7-2.1"/><path d="M20 20.5v-5h-5"/>',
