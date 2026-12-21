@@ -128,13 +128,11 @@
   .tseg.both{display:none}
 }
 
-/* 통계: 카드 2~3칸 */
-.sbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+/* 통계: 카드 6장 = 2칸 × 3줄, 넓으면 3칸 × 2줄 */
+.sbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
 .sbody>.card{margin-bottom:0}
-.sbody>.tcard,.sbody>.card:only-child{grid-column:1/-1}
-.sbody>.card[data-card]:nth-child(3):last-child{grid-column:1/-1}
+.sbody>.card:only-child{grid-column:1/-1}
 }
 @media (min-width:1100px){
 .sbody{grid-template-columns:repeat(3,minmax(0,1fr))}
-.sbody>.card[data-card]:nth-child(3):last-child{grid-column:auto}
 }

@@ -172,10 +172,6 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .rv .v small{font-size:13px;color:var(--sub);font-weight:600;margin-left:2px;letter-spacing:0}
 .rv .v em{font-style:normal;font-size:13px;color:var(--up);font-weight:700;margin-left:8px}
 .sub2{font-size:13px;font-weight:600;color:var(--sub);margin:0 0 4px}
-.mini{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:15px;gap:8px}
-.mini span{color:var(--sub);font-weight:500;white-space:nowrap}
-.mini b{font-weight:700;white-space:nowrap;text-align:right}
-.mini b em{display:block;font-style:normal;color:var(--sub);font-weight:500;font-size:12px;margin-top:2px}
 
 /* 목록형 설정 */
 .gl{font-size:13px;font-weight:600;color:var(--sub);margin:16px 8px 8px;display:flex;justify-content:space-between;align-items:center}
@@ -357,7 +353,6 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 /* 통계(시안 ⑨): 위 맨 줄의 작은 고르기 칸, 기간·아기 칩, 카드 안 보조 줄, 목록 표 */
 .seg.sm{width:132px;margin:0;flex:none}
 .seg.sm>*{font-size:13px}
-.filt.per{margin-bottom:8px}
 .filt[hidden]{display:none}
 .filt i{width:8px;height:8px;border-radius:50%;flex:none}
 .rv .v{display:flex;flex-wrap:wrap;align-items:baseline;white-space:normal}
@@ -369,28 +364,6 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .rings .tr,.rings .trk{transition:none}
 .card .none{padding:28px 0 24px;text-align:center;font-size:15px;font-weight:600;color:var(--sub)}
 .card svg.chart{display:block;width:100%;height:auto;overflow:hidden}
-.mini .pb{display:block;text-align:right}
-.mini .pb+.pb{margin-top:8px}
-.mini .pb i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:1px}
-.mini .pb .nm{font-size:12px;font-weight:600;color:var(--cink);margin-right:6px}
-.mini.multi{align-items:flex-start}
-.mini.multi>span{padding-top:2px}
-.mini b{min-width:0}
-.tcard{padding:12px 8px 8px}
-.sub2.lg{display:flex;flex-wrap:wrap;gap:4px 12px;padding:0 8px;margin-bottom:8px}
-.sub2.lg span{display:inline-flex;align-items:center;gap:4px;font-size:12px}
-.sub2.lg svg{width:14px;height:14px}
-.stbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
-.stbl th,.stbl td{padding:0 2px;height:40px;text-align:center;font-weight:600;white-space:nowrap;overflow:hidden;border-bottom:1px solid var(--line)}
-.stbl thead th{height:32px;color:var(--sub);font-size:12px;font-weight:600}
-.stbl thead tr:first-child th{height:36px}
-.stbl .dc{width:44px;text-align:left;padding-left:6px;color:var(--sub);font-weight:500;font-size:12px}
-.stbl thead .dc{vertical-align:bottom;padding-bottom:6px}
-.stbl .bg{color:var(--cink);font-size:13px;font-weight:700;border-left:1px solid var(--line)}
-.stbl .bg i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:4px;vertical-align:1px}
-.stbl .g{border-left:1px solid var(--line)}
-.stbl .sc svg{width:16px;height:16px;display:inline-block;vertical-align:middle}
-.stbl tbody tr:last-child th,.stbl tbody tr:last-child td{border-bottom:0}
 
 /* 설정 · 아기 추가 · 시리(Task 14): 시안 ② ⑩ 규칙은 위에 있고, 버튼으로 옮긴 데 맞춘 것과 시안에 없던 작은 것 */
 .gl button{color:var(--b1-ink);font-weight:700;font-size:13px;min-height:40px;min-width:48px;justify-content:flex-end;margin:-8px 0;display:flex;align-items:center}
@@ -536,3 +509,60 @@ a.cta{text-decoration:none}
 .dlg p{font-size:13px;color:var(--sub);font-weight:500;margin-top:6px}
 .dlg .row2{margin-top:20px}
 .sheet.dlg .row2 .cta,.sheet.dlg .row2 .cta+.cta{margin:0}
+
+/* 통계(9판): 기간 여섯 칸, 머리 줄, 값 카드, 목록 표, 기간 선택 창 */
+.card .ch .ci{width:28px;height:28px;border-radius:9px;background:var(--well);display:grid;place-items:center;flex:none;margin-right:4px}
+.card .ch .ci svg{width:17px;height:17px}
+.six.seg{--n:6;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-flow:row;margin-bottom:12px}
+.six.seg>*{gap:3px;display:flex;align-items:center;justify-content:center;padding:0;min-width:0}
+.six.seg>.sel{color:var(--card)}
+.six.seg>* svg{width:14px;height:14px;flex:none}
+.pline{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;color:var(--sub);margin:0 4px 12px;gap:8px}
+.pline b{color:var(--ink);font-weight:700}
+.ringrow.sm{grid-template-columns:104px minmax(0,1fr);margin:12px 0 12px}
+.ringrow.sm svg{width:104px;height:104px}
+.rv .v.md{font-size:20px}
+.cap{font-size:12px;font-weight:600;color:var(--sub);margin:0 0 4px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:12px;margin:12px 0 12px}
+.two .n{font-size:13px;font-weight:600;color:var(--cink);white-space:nowrap}
+.two .v{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
+.two .v small{font-size:13px;color:var(--sub);font-weight:600;margin-left:2px;letter-spacing:0}
+.two .s{font-size:12px;color:var(--sub);font-weight:500;margin-top:2px}
+.two .s em{font-style:normal;color:var(--up);font-weight:700}
+.two .s em.dn{color:var(--sub)}
+.two .nov{font-size:15px;font-weight:600;color:var(--sub);padding:6px 0}
+.tbl{margin:8px 0 4px}
+.tbl .r{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--cols,2),minmax(0,96px));align-items:center;min-height:44px;border-top:1px solid var(--line);font-size:15px}
+.tbl .r.h{border-top:0;min-height:28px}
+.tbl .r span{color:var(--sub);font-weight:500;white-space:nowrap}
+.tbl .r b{text-align:right;font-weight:700;overflow-wrap:anywhere}
+.tbl .r.h b{font-size:13px;color:var(--cink)}
+.tbl .r b.dash{color:var(--sub);font-weight:500}
+.tbl .r b.upc{color:var(--up)}
+.tbl .r b.hot{color:var(--del-ink)}
+.tbl .r b em{display:block;font-style:normal;font-size:12px;color:var(--up);font-weight:600;margin-top:1px}
+.tbl .r b em.dn{color:var(--sub)}
+.card.lst{padding-bottom:8px}
+.sbody.toggle-fade{animation:rise .4s cubic-bezier(.32,.72,0,1) both}
+.rangesheet .rng{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:20px 0 12px}
+.rangesheet .rng button{min-width:0;border:0;font:inherit;color:var(--ink);text-align:left;border-radius:14px;background:var(--well);padding:10px 14px;min-height:56px}
+.rangesheet .rng button.sel{box-shadow:inset 0 0 0 2px var(--ink);background:var(--card)}
+.rangesheet .rng small{display:block;font-size:12px;font-weight:600;color:var(--sub)}
+.rangesheet .rng b{font-size:17px;font-weight:700;white-space:nowrap}
+.mhead{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;margin:4px 0 4px}
+.mhead b{text-align:center;font-size:17px;font-weight:700}
+.mhead .ibtn{background:var(--well);box-shadow:none;width:40px;height:40px;border:0;border-radius:50%;display:grid;place-items:center;color:var(--ink)}
+.mhead .ibtn svg{width:20px;height:20px}
+.mhead .ibtn:disabled{opacity:.35}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);row-gap:4px}
+.cal .wd{height:32px;display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--sub)}
+.cal .d{height:42px;display:grid;place-items:center;font-size:15px;font-weight:600;position:relative;border:0;background:none;color:var(--ink);padding:0}
+.cal .d span{position:relative;width:40px;height:40px;display:grid;place-items:center;border-radius:50%}
+.cal .d.in::before{content:"";position:absolute;left:0;right:0;top:1px;bottom:1px;background:var(--well)}
+.cal .d.s::before{left:50%}.cal .d.e::before{right:50%}
+.cal .d.s span,.cal .d.e span{background:var(--ink);color:var(--card)}
+.cal .d.fu{color:var(--faint)}
+.cal .d.tdy span{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.rsum{text-align:center;font-size:13px;font-weight:600;color:var(--sub);margin:12px 0 16px}
+.rsum.bad{color:var(--del-ink)}
+@media (max-width:340px){.rangesheet .rng button{padding:10px 10px}.rangesheet .rng b{font-size:16px}.tbl .r{grid-template-columns:minmax(0,1fr) repeat(var(--cols,2),minmax(0,84px));font-size:14px}.six.seg>*{font-size:13px}}
