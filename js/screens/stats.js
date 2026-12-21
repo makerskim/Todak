@@ -8,7 +8,7 @@ import { icon } from '../ui/icons.js';
 import { seg } from '../ui/seg.js';
 import { durText, md, dayStart } from '../time.js';
 import { visibleBabies, babyVars } from './home/common.js';
-import { PERIODS, rangeLabel, compareLabel, vs, buildStats } from './stats-data.js';
+import { PERIODS, rangeLabel, compareLabel, vs, buildStats, isWeekly } from './stats-data.js';
 import { drawRings, countUp, stopCount } from './rings.js';
 import { drawChart } from './chart.js';
 import { openRange } from './stats-range.js';
@@ -142,7 +142,7 @@ function graphCard(c, model) {
   const svg = svgEl('rings', `${c.title} 고리`); svg.setAttribute('viewBox', '0 0 128 128');
   drawRings(svg, items);
   el.append(h('div', { class: 'ringrow sm' }, svg, rv));
-  chartOf(c, model, shown, el, model.range.to - model.range.from > 183 * DAY ? '추세 · 주 평균' : '추세 · 7일 평균');
+  chartOf(c, model, shown, el, isWeekly(model.range) ? '추세 · 주 평균' : '추세 · 7일 평균');
   return el;
 }
 
@@ -243,7 +243,8 @@ function render(force = false) {
   parts.pline.replaceChildren(h('b', { class: 'pr' }, rangeLabel({ from: model.labelFrom, to: model.range.to })), h('span', { class: 'pc' }, compareLabel(period, model.range)));
   body.replaceChildren(...CARDS.map((c) => (mode === 0 ? graphCard(c, model) : listCard(c, model))));
   for (const c of charts) drawChart(c.svg, c.series, c.spec, c.svg.getBoundingClientRect().width);
-  countUp(body, animate);
+  body.dataset.ready = '0'; // 값 세어 올리기가 끝나면 1(시험이 기다리는 신호)
+  countUp(body, animate, () => { body.dataset.ready = '1'; });
   if (animate) playScreen();
 }
 
