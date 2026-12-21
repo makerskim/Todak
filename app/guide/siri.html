@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>시리 안내 · 토닥</title>
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111215" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<link rel="stylesheet" href="../fonts/pretendard/pretendard.css">
+<link rel="stylesheet" href="../css/tokens.css">
+<style>
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);font-size:15px;line-height:1.6;font-weight:500;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.01em;padding:max(20px,env(safe-area-inset-top)) 16px max(48px,env(safe-area-inset-bottom));overflow-x:hidden}
+main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:center;gap:12px;padding:8px 4px 4px}
+header .ic{flex:none;width:48px;height:48px;border-radius:16px;background:var(--b1-tint);color:var(--b1);display:grid;place-items:center}
+header h1{font-size:24px;line-height:1.25;font-weight:700}
+header p{font-size:13px;color:var(--sub);font-weight:500}
+.tip{background:var(--b2-tint);color:var(--ink);border-radius:16px;padding:12px 16px;font-size:13px;line-height:1.55;display:flex;gap:8px}
+.tip svg{flex:none;margin-top:2px;color:var(--b2-ink)}
+.tip b{font-weight:700}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px}
+nav.toc a{min-height:40px;display:inline-flex;align-items:center;padding:0 16px;border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none;font-size:13px;font-weight:600;box-shadow:var(--lift);border:1px solid var(--line)}
+section{background:var(--card);border-radius:24px;padding:20px 16px;box-shadow:var(--lift);border:1px solid var(--line)}
+section h2{font-size:17px;line-height:1.35;font-weight:700;display:flex;align-items:center;gap:8px;margin-bottom:4px}
+section h2 .tag{flex:none;min-width:28px;height:28px;border-radius:10px;background:var(--b1-tint);color:var(--b1-ink);font-size:13px;display:grid;place-items:center;padding:0 6px}
+section h2 .tag.o{background:var(--b2-tint);color:var(--b2-ink)}
+section>p{font-size:13px;color:var(--sub);margin:0 0 8px}
+ol{list-style:none;padding:0;counter-reset:s;display:flex;flex-direction:column;gap:4px;margin-top:12px}
+ol li{counter-increment:s;position:relative;padding:4px 0 4px 36px;min-height:28px}
+ol li::before{content:counter(s);position:absolute;left:0;top:5px;width:24px;height:24px;border-radius:50%;background:var(--well);color:var(--sub);font-size:12px;font-weight:700;display:grid;place-items:center}
+ol li b{font-weight:700}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;background:var(--well);border-radius:8px;padding:1px 6px;word-break:break-all}
+pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;line-height:1.5;background:var(--well);border-radius:12px;padding:12px;margin:8px 0;white-space:pre-wrap;word-break:break-all}
+ul{display:flex;flex-direction:column;gap:8px;padding-left:20px;margin-top:12px}
+.note{margin-top:12px;border-radius:12px;background:var(--well);padding:12px;font-size:13px;line-height:1.55;color:var(--ink)}
+.note.warn{background:var(--b2-tint)}
+.tbl{display:flex;flex-direction:column;margin-top:12px;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.tbl div{display:grid;grid-template-columns:minmax(88px,34%) 1fr;gap:8px;padding:12px;font-size:13px;line-height:1.5}
+.tbl div+div{border-top:1px solid var(--line)}
+.tbl b{font-weight:700}
+.tbl span{color:var(--sub)}
+.back{display:grid;place-items:center;min-height:56px;border-radius:16px;background:var(--ink);color:var(--card);font-size:17px;font-weight:700;text-decoration:none}
+a:focus-visible{outline:2px solid var(--b1);outline-offset:2px}
+@media (max-width:359px){body{padding-left:12px;padding-right:12px}section{padding:16px 12px}.tbl div{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+    <div><h1>시리로 기록하기</h1><p>"시리야, 하준 대변" 한마디로 저장</p></div>
+  </header>
+
+  <div class="tip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3zM9.5 21h5"/></svg><span><b>아이폰 전용</b>입니다. 단축어(아이폰 기본 앱)를 하나 만들고 복사해서 늘립니다. 열쇠는 비밀번호와 같으니 남에게 보내지 않습니다.</span></div>
+
+  <nav class="toc" aria-label="차례">
+    <a href="#a">열쇠</a><a href="#b">단축어 만들기</a><a href="#c">시험</a><a href="#d">10개로 늘리기</a><a href="#e">새 버튼</a><a href="#f">가족에게</a><a href="#g">알아 두기</a>
+  </nav>
+
+  <section id="a">
+    <h2><span class="tag">A</span>열쇠 만들기</h2>
+    <ol>
+      <li>홈 화면의 "토닥" 아이콘을 눌러 엽니다.</li>
+      <li>아래쪽의 "설정"을 누릅니다.</li>
+      <li>"기록" 묶음의 "시리"를 누릅니다.</li>
+      <li>"열쇠 만들기" 버튼을 누릅니다.</li>
+      <li>"열쇠" 줄 오른쪽의 "복사"를 누릅니다.</li>
+      <li>"메모" 앱을 열어 붙여넣고 저장해 둡니다. 열쇠는 이 화면을 닫으면 다시 볼 수 없습니다.</li>
+      <li>다시 토닥으로 돌아와 "시트 주소" 줄의 "복사"를 누릅니다.</li>
+      <li>같은 메모에 붙여넣어 둡니다.</li>
+    </ol>
+    <div class="note">열쇠를 잃어버렸으면 "새 열쇠 만들기"를 누르고 "만들기"를 누릅니다. 예전 열쇠를 넣은 단축어는 모두 멈춥니다.</div>
+  </section>
+
+  <section id="b">
+    <h2><span class="tag">B</span>단축어 하나 만들기</h2>
+    <p>예: "하준 대변"</p>
+    <ol>
+      <li>홈 화면에서 "단축어" 앱을 누릅니다.</li>
+      <li>오른쪽 위의 "+" 버튼을 누릅니다.</li>
+      <li>"동작 추가"를 누릅니다.</li>
+      <li>검색 칸에 <code>URL 내용 가져오기</code> 를 입력합니다.</li>
+      <li>나온 "URL 내용 가져오기"를 누릅니다.</li>
+      <li>파란색 "URL" 글자를 누릅니다.</li>
+      <li>메모에 적어 둔 "시트 주소"를 붙여넣습니다.</li>
+      <li>"URL 내용 가져오기" 줄 오른쪽의 작은 화살표(›)를 눌러 펼칩니다.</li>
+      <li>"방법"을 누르고 "POST"를 고릅니다.</li>
+      <li>"요청 본문"을 누르고 "JSON"을 고릅니다.</li>
+      <li>"새로운 필드 추가"를 누르고 "텍스트"를 고릅니다.</li>
+      <li>키(왼쪽 칸)에 <code>siri</code> 를 입력합니다.</li>
+      <li>값(오른쪽 칸)에 메모의 "열쇠"를 붙여넣습니다.</li>
+      <li>다시 "새로운 필드 추가"를 누르고 "텍스트"를 고릅니다.</li>
+      <li>키(왼쪽 칸)에 <code>say</code> 를 입력합니다.</li>
+      <li>값(오른쪽 칸)에 <code>하준 대변</code> 을 입력합니다.</li>
+    </ol>
+    <div class="note">이렇게 하면 보내는 내용이 아래 모양이 됩니다. (가짜 열쇠 예시입니다.)<pre>{"siri":"여기에-내-시리-열쇠","say":"하준 대변"}</pre></div>
+    <ol style="counter-reset:s 16">
+      <li>"동작 추가"에서 <code>만약</code> 을 검색해 "만약"을 누릅니다.</li>
+      <li>"입력"(파란 글자)을 누르고 "URL의 내용"을 고릅니다.</li>
+      <li>조건(회색 글자)을 누르고 "값이 있음"을 고릅니다.</li>
+      <li>"만약" 아래의 빈 곳에서 <code>텍스트 말하기</code> 를 검색해 누릅니다.</li>
+      <li>파란색 "텍스트" 글자를 누르고 "URL의 내용"을 고릅니다. 서버가 돌려주는 "하준 대변 저장"을 시리가 읽어 줍니다.</li>
+      <li>"아니면" 아래의 빈 곳에서 <code>텍스트 말하기</code> 를 검색해 누릅니다.</li>
+      <li>글칸에 <code>저장 실패</code> 를 입력합니다. 인터넷이 없을 때 이 말을 합니다.</li>
+      <li>위쪽의 단축어 이름("새로운 단축어")을 누릅니다.</li>
+      <li>"이름 변경"을 누르고 <code>하준 대변</code> 을 입력합니다. 이 이름이 시리에게 하는 말입니다.</li>
+      <li>"완료"를 누릅니다.</li>
+    </ol>
+  </section>
+
+  <section id="c">
+    <h2><span class="tag o">C</span>말해서 시험하기</h2>
+    <ol>
+      <li>"시리야, 하준 대변"이라고 말합니다.</li>
+      <li>시리가 "하준 대변 저장"이라고 대답하면 성공입니다.</li>
+      <li>토닥의 "오늘" 목록에 기록이 생겼는지 봅니다.</li>
+      <li>처음 한 번 허용 창이 나오면 "항상 허용"을 누릅니다.</li>
+    </ol>
+    <div class="note warn">"이름이나 항목 확인 필요"라고 하면 <code>say</code> 값이 앱에 등록한 아기 이름과 다른 것입니다. 한 글자씩 비교합니다. 띄어쓰기는 달라도 됩니다.</div>
+  </section>
+
+  <section id="d">
+    <h2><span class="tag">D</span>복사해서 10개 만들기</h2>
+    <p>아기 두 명 × 항목 다섯 개. 하나를 복사해 이름과 글자만 바꿉니다.</p>
+    <ol>
+      <li>"단축어" 앱의 목록에서 "하준 대변" 오른쪽 위의 "…"를 누릅니다.</li>
+      <li>"복제"를 누릅니다.</li>
+      <li>새로 생긴 "하준 대변 2"의 "…"를 누릅니다.</li>
+      <li>위쪽 이름을 누르고 <code>하준 소변</code> 으로 바꿉니다.</li>
+      <li>안의 <code>say</code> 값을 <code>하준 소변</code> 으로 바꿉니다.</li>
+      <li>"완료"를 누릅니다.</li>
+      <li>아래 표의 나머지도 같은 방법으로 만들고, 서아도 같은 다섯 개를 만듭니다. 이름과 <code>say</code> 값은 항상 똑같이 적습니다.</li>
+    </ol>
+    <div class="tbl" role="table">
+      <div role="row"><b>하준 분유</b><span>하준 분유 120ml 저장 (지난번과 같은 양으로 바로 저장)</span></div>
+      <div role="row"><b>하준 모유</b><span>하준 모유 시작 / 하준 모유 종료, 15분</span></div>
+      <div role="row"><b>하준 수면</b><span>하준 수면 시작 / 하준 수면 종료, 1시간 20분</span></div>
+      <div role="row"><b>하준 소변</b><span>하준 소변 저장</span></div>
+      <div role="row"><b>하준 대변</b><span>하준 대변 저장</span></div>
+    </div>
+    <ul>
+      <li>분유는 그 아기의 분유 기록이 있어야 합니다. 없으면 "앱에서 양 입력 필요"라고 하니, 앱에서 한 번 기록한 뒤 씁니다.</li>
+      <li>모유와 수면은 말할 때마다 시작과 종료가 번갈아 됩니다. 모유를 시작하면 수면이 끝나고, 수면을 시작하면 모유가 끝납니다.</li>
+      <li>시리로 종료한 시각은 말한 시점입니다. 틀렸다면 앱의 "오늘" 목록에서 고칩니다.</li>
+      <li>체온, 체중, 특이사항은 시리로 안 됩니다. 앱에서 기록합니다.</li>
+    </ul>
+  </section>
+
+  <section id="e">
+    <h2><span class="tag o">E</span>새로 만든 버튼도 시리로</h2>
+    <p>설정 → "버튼"에서 만든 버튼 중 "시간"과 "한 번" 종류만 됩니다. "숫자"와 "글"은 안 됩니다. 단축어에는 버튼 이름 그대로 적습니다.</p>
+    <div class="tbl" role="table">
+      <div role="row"><b>시간 버튼<br>(터미타임)</b><span><code>하준 터미타임 시작</code> 과 <code>하준 터미타임 종료</code> 두 개를 만듭니다.</span></div>
+      <div role="row"><b>한 번 버튼<br>(목욕)</b><span><code>하준 목욕</code> 하나를 만듭니다.</span></div>
+    </div>
+    <ul>
+      <li>이미 진행 중인데 "시작"이라고 하면 "이미 진행 중", 진행 중이 아닌데 "종료"라고 하면 "진행 중 아님"이라고 대답하고 기록하지 않습니다.</li>
+      <li>숨긴 버튼은 시리로도 안 됩니다.</li>
+    </ul>
+  </section>
+
+  <section id="f">
+    <h2><span class="tag">F</span>가족에게 단축어 보내기</h2>
+    <p>각자 자기 열쇠를 써야 누가 기록했는지 남습니다.</p>
+    <ol>
+      <li>받는 사람의 아이폰에서 토닥 "설정" → "시리" → "열쇠 만들기"를 눌러 그 사람의 열쇠를 만들게 합니다.</li>
+      <li>내 아이폰의 "단축어" 앱에서 보낼 단축어의 "…"를 누릅니다.</li>
+      <li>아래쪽 공유 버튼(네모 위에 화살표)을 누릅니다.</li>
+      <li>카카오톡이나 메시지로 보냅니다.</li>
+      <li>받은 사람은 링크를 열고 "단축어 추가"를 누릅니다.</li>
+      <li>받은 단축어의 "…"를 누르고 <code>siri</code> 값을 그 사람의 열쇠로 바꿉니다.</li>
+      <li>"완료"를 누릅니다.</li>
+    </ol>
+    <div class="note">열 개를 모두 바꾸기 번거로우니, 하나만 바꾼 뒤 D처럼 복제해서 이름만 바꾸면 쉽습니다.</div>
+  </section>
+
+  <section id="g">
+    <h2><span class="tag o">G</span>알아 두기</h2>
+    <ul>
+      <li>시리로 기록한 것이 다른 가족 앱에 보이기까지 <b>최대 2분쯤</b> 걸릴 수 있습니다. 기록은 사라지지 않습니다.</li>
+      <li>인터넷이 안 되면 "저장 실패"라고 합니다. 기록되지 않았으니 인터넷이 돌아온 뒤 다시 말하거나 앱에서 기록합니다.</li>
+      <li>"열쇠 확인 필요"는 열쇠가 바뀌었거나 가족에서 내보내진 것입니다. A에서 새 열쇠를 만들어 <code>siri</code> 값을 바꿉니다.</li>
+      <li>"권한 확인 필요"는 "보기" 권한이라는 뜻입니다. 관리자에게 "기록" 권한을 요청합니다.</li>
+    </ul>
+  </section>
+
+  <a class="back" href="../index.html">토닥으로 돌아가기</a>
+</main>
+</body>
+</html>
