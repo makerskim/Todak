@@ -14,6 +14,8 @@ export { setMoreExtras } from './home/more.js';
 
 let root = null, unsub = null, timer = null, queued = false, dirty = false, lastMin = 0, bump = null, rzTimer = null, viewKey = '';
 const isTablet = () => matchMedia(`(min-width:${TABLET_MIN}px)`).matches;
+// 휴대폰은 모드가 바뀔 때만 다시 그림(주소창·키보드로 높이가 변해도 그대로). 태블릿만 크기를 키로 씀
+const curKey = () => (isTablet() ? `t:${innerWidth}x${innerHeight}` : 'p');
 
 const on = {
   tap: (baby, btn) => { bump = { id: baby.id, item: btn.id }; tapItem(baby, btn); schedule(); },
@@ -32,7 +34,7 @@ function render() {
   const editable = canEdit();
   const ctx = { now, editable, on, onLoad: schedule };
   const babies = visibleBabies();
-  viewKey = `${isTablet()}:${innerWidth}x${innerHeight}`;
+  viewKey = curKey();
   if (isTablet()) root.replaceChildren(tabletHome(babies, { ...ctx, title: dateTitle(now) }, innerWidth, innerHeight));
   else root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'date' }, dateTitle(now)),
     h('div', { class: 'babies' }, babies.map((b) => babyCard(b, ctx)))));
@@ -58,7 +60,7 @@ function tick() {
 // 창 크기·돌림이 바뀌면 배치를 다시 맞춤(잠깐 모았다가 한 번)
 function onResize() {
   clearTimeout(rzTimer);
-  rzTimer = setTimeout(() => { if (root && viewKey !== `${isTablet()}:${innerWidth}x${innerHeight}`) schedule(); }, 60);
+  rzTimer = setTimeout(() => { if (root && viewKey !== curKey()) schedule(); }, 60);
 }
 
 registerScreen('home', {

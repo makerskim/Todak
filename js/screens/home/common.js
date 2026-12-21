@@ -102,7 +102,7 @@ export function doneText(r, now) {
   const num = r.value !== null && r.value !== undefined && r.value !== '' && Number.isFinite(v);
   const a = now - r.start < MIN ? '방금' : ago(now - r.start);
   if (typeof r.ml === 'number') return { since, main: `${r.ml}ml`, small: a };
-  if (r.item === '체온' && num) return { since, main: `${v.toFixed(1)}도`, small: a, hot: v >= 38 };
+  if (r.item === '체온' && num) return { since, main: `${v.toFixed(1)}도`, small: a, hot: Number(v.toFixed(1)) >= 38 };
   if (r.item === '체중' && num) return { since, main: `${v.toFixed(2)}kg`, small: a };
   if (r.item === '키몸무게' && num) return { since, main: `${v}kg`, small: a };
   if (r.item === '키' && num) return { since, main: `${v}cm`, small: a };

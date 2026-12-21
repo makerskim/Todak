@@ -36,7 +36,7 @@ export function tileInfo(btn, mine, now) {
   if (btn.id === '대변') return { v: r.poo ? pooText(r.poo) : '', w: whenText(r.start, now) };
   if (btn.kind === 'value') {
     const v = num(r.value);
-    if (btn.id === '체온' && v !== null) return { v: `${v.toFixed(1)}도`, w: stamp(r.start, now, true), hot: v >= 38 };
+    if (btn.id === '체온' && v !== null) return { v: `${v.toFixed(1)}도`, w: stamp(r.start, now, true), hot: Number(v.toFixed(1)) >= 38 };
     if (btn.id === '체중' && v !== null) return { v: `${v.toFixed(2)}kg`, w: stamp(r.start, now, false) };
     return { v: v !== null ? String(v) : '', w: stamp(r.start, now) };
   }
