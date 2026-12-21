@@ -25,6 +25,7 @@ export function setAddedHook(fn) { addedHook = typeof fn === 'function' ? fn : n
 const stub = { id: '', name: '', color: '#6B707A' };
 export const babyById = (id) => store.state.babies.find((b) => b.id === id) || stub;
 const num = (t) => { const s = String(t ?? '').trim().replace(',', '.'); if (s === '') return null; const n = Number(s); return Number.isFinite(n) ? n : NaN; };
+const valOf = (item, t) => { const n = num(t); return item === '체중' && n !== null && Number.isFinite(n) ? Number(n.toFixed(2)) : n; };
 const inRange = (x, lo, hi) => x !== null && Number.isFinite(x) && x >= lo && x <= hi;
 const pooParts = (poo) => { const p = String(poo || '').split('/'); return { color: p.find((x) => COLORS.some((c) => c[0] === x)) || '', kind: p.find((x) => KINDS.includes(x)) || '' }; };
 
@@ -64,7 +65,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     if (!d.babyId || d.start > t) return false;
     if (timed() && d.end !== null && !(validRange(d.start, d.end) && d.end <= t)) return false;
     if (d.item === '체온' && !inRange(num(d.vtext), 30, 45)) return false;
-    if (d.item === '체중' && !inRange(num(d.vtext), 0.5, 30)) return false;
+    if (d.item === '체중' && !inRange(num(d.vtext), 1, 20)) return false;
     if (d.item === '키' && !inRange(num(d.vtext), 20, 150)) return false;
     if (d.item === '키몸무게') {
       const v = num(d.vtext);
@@ -174,7 +175,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     if (timed() && d.end !== rec.end) p.end = d.end;
     if (ML.includes(d.item) && d.ml !== null && d.ml !== rec.ml) p.ml = d.ml;
     if (d.item === '대변' && d.poo !== (rec.poo || '')) p.poo = d.poo || null;
-    if (VALUED.includes(d.item) && num(d.vtext) !== (rec.value ?? null)) p.value = num(d.vtext);
+    if (VALUED.includes(d.item) && valOf(d.item, d.vtext) !== (rec.value ?? null)) p.value = valOf(d.item, d.vtext);
     if (d.memo !== (rec.memo || '')) p.memo = d.memo;
     return p;
   }
@@ -202,7 +203,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     if (timed()) r.end = d.end;
     if (ML.includes(d.item)) r.ml = mlNow();
     if (d.item === '대변' && d.poo) r.poo = d.poo;
-    const v = num(d.vtext);
+    const v = valOf(d.item, d.vtext);
     if (VALUED.includes(d.item) && v !== null) r.value = v;
     if (d.memo) r.memo = d.memo;
     const full = sync.addRecord(r);

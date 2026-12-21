@@ -798,3 +798,27 @@ test('체중 창·최근 기록 칸·8버튼: 폭 320 넘침 없음, 밝게·어
     await page.context().close();
   }
 });
+
+test('최근 기록 칸: 긴 특이사항은 두 줄까지만(버튼 줄 위치 거의 그대로, 320 넘침 없음), 체중은 늘 소수 둘째 자리', async () => {
+  const long = '밤에 기침을 세 번 했고 열은 37.5도였다. 분유를 먹고 조금 게웠으며 한 시간 뒤에 다시 잠들었다. 아침에 병원에 가서 진료를 받기로 했다. 코막힘도 조금 있다.';
+  await addRecs(srv, fam.k, [
+    { babyId: babies[0].id, item: '특이사항', start: T0 - 10 * MIN, memo: long },
+    { babyId: babies[1].id, item: '체중', start: T0 - 10 * MIN, value: 5.2 },
+  ]);
+  const { page, errors } = await phone({ width: 320 });
+  await done(page, '하준').waitFor();
+  await settle(page);
+  const top = (n) => card(page, n).locator('.acts8').evaluate((e) => e.getBoundingClientRect().top - e.closest('.baby').getBoundingClientRect().top);
+  const longTop = await top('하준'), refTop = await top('서아');
+  assert.ok(longTop - refTop <= 40, `버튼 줄이 ${longTop - refTop}px 내려감`);
+  assert.equal(await done(page, '서아').locator('.val').textContent(), '5.20kg10분 전');
+  await noHScroll(page);
+  assert.deepEqual(errors, []);
+});
+
+test('최근 기록 칸: 어제 끝난 시간 기록은 "어제"가 붙음', async () => {
+  await addRecs(srv, fam.k, [{ babyId: babies[0].id, item: '분유', start: K('2026-12-19T20:25'), end: K('2026-12-19T20:50'), ml: 120 }]);
+  const { page, errors } = await phone();
+  assert.equal(await done(page, '하준').locator('.lab').textContent(), '분유어제 20:25 – 20:50');
+  assert.deepEqual(errors, []);
+});

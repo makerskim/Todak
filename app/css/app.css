@@ -508,3 +508,4 @@ a.cta{text-decoration:none}
 .seg.unit::before{background:var(--card)!important;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .seg.unit>.sel{color:var(--ink)}
 .wt .kv b em{font-style:normal;color:var(--up)}
+.now.done .val.txt{font-size:15px;font-weight:600;line-height:1.4;letter-spacing:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}

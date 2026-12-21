@@ -42,6 +42,6 @@ function doneRow(baby, { now, editable, on }) {
   return h('div', { class: 'now done', 'data-id': r.id, 'data-item': r.item },
     h('div', { class: 'l' },
       h('div', { class: 'lab' }, r.item, h('span', { class: 'since num' }, t.since)),
-      h('div', { class: 'val num' + (t.hot ? ' hot' : '') }, t.main, t.small ? h('small', {}, t.small) : null)),
+      h('div', { class: 'val num' + (t.hot ? ' hot' : '') + (t.text ? ' txt' : '') }, t.main, t.small ? h('small', {}, t.small) : null)),
     h('div', { class: 'bt' }, button('pill ghost tap', '수정', () => on.edit(baby, r), { disabled: !editable })));
 }
