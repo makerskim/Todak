@@ -6,8 +6,7 @@ import { icon } from '../../ui/icons.js';
 import { hm, clock, dPlus, milestone, durText, relDay, md, ago, dayStart } from '../../time.js';
 import { daySummary } from '../../stats.js';
 import { babyVars, ava, liveOf, doneText, pooText, button, MIN } from './common.js';
-import { homeButtons } from './buttons.js';
-import { TIMED } from '../../rules.js';
+import { homeButtons, itemOf, isTimedItem } from './buttons.js';
 import { plan, sizes, tsize } from './layout.js';
 
 const num = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
@@ -18,7 +17,7 @@ const stamp = (ms, now, withTime = true) => { const d = relDay(ms, now); return 
 
 /** 타일 하나의 안쪽 글: {on, v: 굵은 글, w: 작은 글, hot, txt} (기록이 없으면 w만 "기록 없음") */
 export function tileInfo(btn, mine, now) {
-  const rs = mine.filter((r) => r.item === btn.id);
+  const rs = mine.filter((r) => r.item === itemOf(btn));
   const none = { v: '', w: '기록 없음' };
   if (btn.kind === 'time') {
     const run = rs.filter((r) => r.end === null).sort((a, b) => b.start - a.start)[0];
@@ -29,7 +28,7 @@ export function tileInfo(btn, mine, now) {
   }
   const r = rs.sort((a, b) => b.start - a.start)[0];
   if (!r) return none;
-  if (btn.id === '소변') {
+  if (btn.id === '소변' || (!btn.base && btn.kind === 'once')) {
     const n = rs.filter((x) => relDay(x.start, now) === '오늘').length;
     return { v: `오늘 ${n}회`, w: whenText(r.start, now) };
   }
@@ -38,7 +37,7 @@ export function tileInfo(btn, mine, now) {
     const v = num(r.value);
     if (btn.id === '체온' && v !== null) return { v: `${v.toFixed(1)}도`, w: stamp(r.start, now, true), hot: Number(v.toFixed(1)) >= 38 };
     if (btn.id === '체중' && v !== null) return { v: `${v.toFixed(2)}kg`, w: stamp(r.start, now, false) };
-    return { v: v !== null ? String(v) : '', w: stamp(r.start, now) };
+    return { v: v !== null ? `${v}${btn.unit || ''}` : '', w: stamp(r.start, now) };
   }
   if (btn.kind === 'memo') return { v: r.memo || '', w: stamp(r.start, now), txt: true };
   return { v: '', w: whenText(r.start, now) };
@@ -50,10 +49,10 @@ function tile(baby, btn, mine, ctx, S) {
   let { v, w } = t;
   if (S.sz === 'XS') { // 한 줄만: 체온·체중은 값, 진행 중은 "진행 중", 나머지는 언제
     if (t.on) w = '';
-    else if (btn.id === '체온' || btn.id === '체중') w = '';
+    else if (btn.kind === 'value') w = '';
     else v = '';
   }
-  return h('button', { type: 'button', class: 'tl8 tap' + (t.on ? ' on' : ''), 'data-item': btn.id, disabled: !editable, onclick: () => on.tap(baby, btn) },
+  return h('button', { type: 'button', class: 'tl8 tap' + (t.on ? ' on' : ''), 'data-item': itemOf(btn), disabled: !editable, onclick: () => on.tap(baby, btn) },
     h('span', { class: 'ab', html: icon(btn.icon) }), h('b', {}, btn.name),
     h('span', { class: 'v' + (t.txt && v ? ' txt' : '') + (t.hot ? ' hot' : '') }, v), h('span', { class: 'w' }, w));
 }
@@ -113,7 +112,7 @@ function liveBlock(baby, live, last, ctx, S, L) {
     live.length ? live.map((r) => liveItem(baby, r, hero, ctx, S, L)) : doneItem(baby, last, hero, ctx, S, L));
 }
 
-const latestDone = (mine) => mine.filter((r) => !(r.end === null && TIMED.includes(r.item)))
+const latestDone = (mine) => mine.filter((r) => !(r.end === null && isTimedItem(r.item)))
   .sort((a, b) => (b.end ?? b.start) - (a.end ?? a.start))[0] || null;
 
 function card(baby, recs, ctx, S, L) {
@@ -144,7 +143,8 @@ function card(baby, recs, ctx, S, L) {
 export function tabletHome(babies, ctx, W, H) {
   const recs = store.list();
   const k = Math.max(1, ...babies.map((b) => liveOf(b.id).length));
-  const L = plan(babies.length, W, H, { k, tab: document.getElementById('tabbar')?.offsetHeight || 64 });
+  const tr = Math.max(1, Math.ceil(homeButtons().length / 4)); // 타일 줄 수(한 줄 4개)
+  const L = plan(babies.length, W, H, { k, tr, tab: document.getElementById('tabbar')?.offsetHeight || 64 });
   const S = sizes(L);
   S.sz = tsize(L.t);
   const sz = (px) => `${px}px`;

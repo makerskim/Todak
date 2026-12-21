@@ -566,3 +566,52 @@ a.cta{text-decoration:none}
 .rsum{text-align:center;font-size:13px;font-weight:600;color:var(--sub);margin:12px 0 16px}
 .rsum.bad{color:var(--del-ink)}
 @media (max-width:340px){.rangesheet .rng button{padding:10px 10px}.rangesheet .rng b{font-size:16px}.tbl .r{grid-template-columns:minmax(0,1fr) repeat(var(--cols,2),minmax(0,84px));font-size:14px}.six.seg>*{font-size:13px}}
+
+/* 버튼 설정(9판 phone-buttons · phone-add-button) */
+.note2{font-size:13px;color:var(--sub);font-weight:500;margin:0 8px 8px;line-height:1.5}
+.blist .row{min-height:52px;gap:10px;touch-action:pan-y}
+.blist .hd{width:40px;height:44px;display:grid;place-items:center;color:var(--faint);flex:none;margin:0 -8px 0 -14px;cursor:grab;touch-action:none}
+.blist .hd svg{width:20px;height:20px}
+.blist .ri{border-radius:12px}
+.blist .ri svg{width:19px;height:19px}
+.blist .nmw{display:flex;flex-direction:column;gap:1px;min-width:0}
+.blist .nmw b{font-weight:700;display:flex;align-items:center}
+.blist .nmw small{font-size:12px;color:var(--sub);font-weight:500}
+.blist .off .ri,.blist .off .nmw b{opacity:.45}
+.blist .row.lift{position:relative;z-index:2;background:var(--card);margin:0 -16px;padding:0 16px;width:calc(100% + 32px)!important;border-radius:16px;box-shadow:0 10px 24px -8px rgba(25,27,32,.28);border-bottom-color:transparent;cursor:grabbing}
+.sw2{margin-left:auto;margin-right:-2px;width:52px;height:44px;position:relative;flex:none;cursor:pointer;border:0;padding:0;background:none;outline-offset:-2px;border-radius:999px}
+.sw2::before{content:"";position:absolute;left:2px;top:7px;width:48px;height:30px;border-radius:999px;background:var(--faint);transition:background .25s}
+.sw2::after{content:"";position:absolute;left:5px;top:10px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .25s cubic-bezier(.32,.72,0,1)}
+.sw2.on::before{background:var(--ink)}
+@media (prefers-color-scheme:dark){.sw2.on::after{background:var(--card)}}
+.sw2.on::after{transform:translateX(18px)}
+.sw2:disabled{cursor:default;opacity:.6}
+.newtag{font-size:12px;font-weight:700;color:var(--card);background:var(--ink);padding:2px 7px;border-radius:999px;margin-left:6px}
+.addb{width:100%;margin-top:12px;min-height:52px;border-radius:16px;background:var(--card);box-shadow:var(--lift);display:flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:16px;font-weight:700;color:var(--ink);border:0;cursor:pointer}
+.addb svg{width:20px;height:20px}
+.addb:disabled{opacity:.45;cursor:default}
+/* 버튼 추가 창 */
+.addbtn .shh{gap:16px}
+.addbtn .prev{width:56px;height:56px;border-radius:16px;background:var(--well);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;flex:none;overflow:hidden}
+.addbtn .prev .pvi{display:grid;place-items:center}
+.addbtn .prev svg{width:22px;height:22px}
+.addbtn .prev .pvn{max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.addbtn .prev .pvn.ph{color:var(--sub)}
+.addbtn .fin{position:relative;display:block}
+.addbtn .fin .inp{margin:0;min-height:48px;border:0;border-radius:14px;background:var(--well);font-weight:600;padding-right:52px}
+.addbtn .fin small{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--sub);font-weight:500;pointer-events:none}
+.addbtn .fin small.bad{color:var(--del-ink);font-weight:700}
+.addbtn .msgline{margin:6px 4px 0;min-height:0}
+.addbtn .msgline:empty{display:none}
+.icg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.icg button{height:44px;border-radius:12px;background:var(--well);display:grid;place-items:center;color:var(--ink);cursor:pointer;border:0;padding:0;min-width:0}
+.icg button svg{width:22px;height:22px}
+.icg button.sel{background:var(--ink);color:var(--card)}
+.sheet .seg.kind3{margin:0;background:var(--well);box-shadow:none}
+.seg.kind3::before{background:var(--card)!important;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg.kind3>.sel{color:var(--ink)}
+.sheet .seg.kind3>button{min-height:40px}
+.khint{font-size:12px;color:var(--sub);font-weight:500;margin-top:8px}
+.unitrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:340px){.icg{gap:4px}.addbtn .shh{gap:12px}}
+.a8 .an{max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0 2px}

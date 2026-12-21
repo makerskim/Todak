@@ -6,15 +6,21 @@ import { h } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { toast } from '../ui/toast.js';
 import { hm, md, durText, rangeText, dayStart } from '../time.js';
-import { validRange, TIMED } from '../rules.js';
+import { validRange } from '../rules.js';
+import { isTimedItem, customButtons, unitOf } from './home/buttons.js';
 import { wheelSheet, mlSheet, COLORS, KINDS } from './home/sheets.js';
 import { ICON } from './timeline.js';
 import { head, sheet, button, babyVars, visibleBabies, lastMl } from './home/common.js';
 
 const MIN = 60e3, H = 3600e3, DAY = 24 * H;
-export const ITEMS = ['분유', '모유', '수면', '소변', '대변', '유축수유', '유축', '체온', '체중', '키', '약', '메모', '특이사항'];
-const VALUED = ['체온', '체중', '키', '키몸무게']; // 값 칸이 있는 항목(키몸무게는 예전 기록 수정용)
-const UNIT = { 체온: '도', 체중: 'kg', 키: 'cm', 키몸무게: 'kg' };
+const BASE_ITEMS = ['분유', '모유', '수면', '소변', '대변', '유축수유', '유축', '체온', '체중', '키', '약', '메모', '특이사항'];
+/** 고를 수 있는 항목: 기본 + 켜진 새 버튼(설정 순서) */
+export const ITEMS = () => [...BASE_ITEMS, ...customButtons().filter((b) => b.on).map((b) => b.name)];
+const VALUED0 = ['체온', '체중', '키', '키몸무게']; // 값 칸이 있는 항목(키몸무게는 예전 기록 수정용)
+const isCustomValue = (item) => customButtons().some((b) => b.kind === 'value' && b.name === item);
+const valued = (item) => VALUED0.includes(item) || isCustomValue(item);
+const UNIT0 = { 체온: '도', 체중: 'kg', 키: 'cm', 키몸무게: 'kg' };
+const unitText = (item) => UNIT0[item] ?? unitOf(item);
 const ML = ['분유', '유축수유', '유축'];
 const NEED_MEMO = ['약', '메모', '특이사항'];
 const MEMO_LABEL = { 약: '약 이름' };
@@ -35,7 +41,7 @@ export function confirmDelete(rec, parent) {
   const baby = babyById(rec.babyId);
   const when = rec.end != null ? rangeText(rec.start, rec.end) : hm(rec.start);
   const s = sheet(baby, h('div', { class: 'dlgin' },
-    h('div', { class: 'di', html: icon(ICON[rec.item] || 'note') }),
+    h('div', { class: 'di', html: icon(ICON[rec.item] || customButtons().find((b) => b.name === rec.item)?.icon || 'note') }),
     h('h4', {}, `${baby.name} ${rec.item} ${hm(rec.start)} 삭제?`),
     h('p', { class: 'num' }, when),
     h('div', { class: 'row2' },
@@ -61,7 +67,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     if (day && day !== dayStart(t0)) start = day + (start - dayStart(start)); // 다른 날을 보다가 눌렀으면 그 날의 같은 시각
     d = { babyId: babyId || babies[0]?.id, item: '분유', start, end: start + 15 * MIN, ml: null, poo: '', vtext: '', memo: '' };
   }
-  const timed = () => TIMED.includes(d.item);
+  const timed = () => isTimedItem(d.item);
   const baby = () => babyById(d.babyId);
   const mlNow = () => d.ml ?? (add ? lastMl(d.babyId, d.item) : null);
 
@@ -73,6 +79,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     if (d.item === '체온' && !inRange(num(d.vtext), 30, 45)) return false;
     if (d.item === '체중' && !inRange(num(d.vtext), 1, 20)) return false;
     if (d.item === '키' && !inRange(num(d.vtext), 20, 150)) return false;
+    if (isCustomValue(d.item) && !inRange(num(d.vtext), 0, 1e6)) return false;
     if (d.item === '키몸무게') {
       const v = num(d.vtext);
       if (Number.isNaN(v) || (v !== null && !inRange(v, 0.5, 30)) || (v === null && !d.memo.trim())) return false;
@@ -121,12 +128,12 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     type: 'button', class: 'tap' + (b.id === d.babyId ? ' sel' : ''), 'aria-pressed': String(b.id === d.babyId), style: babyVars(b),
     onclick: () => { d.babyId = b.id; d.ml = null; paint(); },
   }, h('i', { style: 'background:var(--c)' }), b.name)));
-  const chipsItem = () => h('div', { class: 'chips item' }, ITEMS.map((it) => h('button', {
+  const chipsItem = () => h('div', { class: 'chips item' }, ITEMS().map((it) => h('button', {
     type: 'button', class: 'tap' + (it === d.item ? ' sel' : ''), 'aria-pressed': String(it === d.item),
     onclick: () => {
       if (it === d.item) return;
       d.item = it; d.ml = null; d.poo = ''; d.vtext = '';
-      d.end = TIMED.includes(it) ? Math.min(d.start + 15 * MIN, Math.max(Date.now(), d.start)) : null;
+      d.end = isTimedItem(it) ? Math.min(d.start + 15 * MIN, Math.max(Date.now(), d.start)) : null;
       paint();
     },
   }, it)));
@@ -139,7 +146,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     return [h('div', { class: 'sl' }, '색'), group(COLORS, 'color'), h('div', { class: 'sl' }, '묽기'), group(KINDS.map((k) => [k]), 'kind')];
   };
   const valueRow = () => {
-    const [label, unit, ph] = { 체온: ['체온', '도', '36.5'], 체중: ['체중', 'kg', '4.2'], 키: ['키', 'cm', '52'], 키몸무게: ['몸무게', 'kg', '4.2'] }[d.item];
+    const [label, unit, ph] = { 체온: ['체온', '도', '36.5'], 체중: ['체중', 'kg', '4.2'], 키: ['키', 'cm', '52'], 키몸무게: ['몸무게', 'kg', '4.2'] }[d.item] || ['값', unitOf(d.item), ''];
     const inp = h('input', { class: 'vin num', type: 'text', inputmode: 'decimal', 'aria-label': label, placeholder: ph, autocomplete: 'off', value: d.vtext });
     inp.addEventListener('input', () => { d.vtext = inp.value; refreshCta(); });
     return h('label', { class: 'f' }, label, h('b', {}, inp, h('span', { class: 'u' }, unit)));
@@ -165,7 +172,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
       fields.push(row('걸린 시간', d.end === null ? '진행 중' : (validRange(d.start, d.end) ? durText((d.end - d.start) / MIN) : '시간 확인'), null));
     }
     if (ML.includes(d.item)) fields.push(row('양', mlNow() === null ? '없음' : `${mlNow()}ml`, pickMl, { dim: mlNow() === null }));
-    if (VALUED.includes(d.item)) fields.push(valueRow());
+    if (valued(d.item)) fields.push(valueRow());
     fields.push(row(MEMO_LABEL[d.item] || '메모', d.memo ? d.memo : '없음', pickMemo, { dim: !d.memo }));
     fields.push(row('기록', add ? (store.state.me?.name || '') : (rec.by || ''), null));
     body.replaceChildren(...[
@@ -181,7 +188,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     if (timed() && d.end !== rec.end) p.end = d.end;
     if (ML.includes(d.item) && d.ml !== null && d.ml !== rec.ml) p.ml = d.ml;
     if (d.item === '대변' && d.poo !== (rec.poo || '')) p.poo = d.poo || null;
-    if (VALUED.includes(d.item) && valOf(d.item, d.vtext) !== (rec.value ?? null)) p.value = valOf(d.item, d.vtext);
+    if (valued(d.item) && valOf(d.item, d.vtext) !== (rec.value ?? null)) p.value = valOf(d.item, d.vtext);
     if (d.memo !== (rec.memo || '')) p.memo = d.memo;
     return p;
   }
@@ -197,7 +204,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     sync.updateRecord(rec.id, patch);
     const at = patch.start ?? rec.start, en = 'end' in patch ? patch.end : rec.end;
     toast(`${b.name} ${rec.item} 수정`, {
-      sub: TIMED.includes(rec.item) && en !== null ? rangeText(at, en) : hm(at),
+      sub: isTimedItem(rec.item) && en !== null ? rangeText(at, en) : hm(at),
       actions: [{ label: '취소', fn: () => { sync.updateRecord(rec.id, before); toast(`${b.name} ${rec.item} 수정 취소`); } }],
     });
   }
@@ -210,10 +217,10 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     if (ML.includes(d.item)) r.ml = mlNow();
     if (d.item === '대변' && d.poo) r.poo = d.poo;
     const v = valOf(d.item, d.vtext);
-    if (VALUED.includes(d.item) && v !== null) r.value = v;
+    if (valued(d.item) && v !== null) r.value = v;
     if (d.memo) r.memo = d.memo;
     const full = sync.addRecord(r);
-    const title = `${b.name} ${d.item}` + (typeof r.ml === 'number' ? ` ${r.ml}ml` : '') + (VALUED.includes(d.item) && 'value' in r ? ` ${r.value}${UNIT[d.item]}` : '') + ' 저장';
+    const title = `${b.name} ${d.item}` + (typeof r.ml === 'number' ? ` ${r.ml}ml` : '') + (valued(d.item) && 'value' in r ? ` ${r.value}${unitText(d.item)}` : '') + ' 저장';
     const when = timed() && r.end !== null ? rangeText(r.start, r.end) : hm(r.start);
     toast(title, { sub: dayStart(r.start) === dayStart(t) ? when : `${md(r.start)} ${when}`, actions: [{ label: '취소', fn: () => { sync.deleteRecord(full.id); toast(`${b.name} ${d.item} 취소`); } }] });
     addedHook?.(full);

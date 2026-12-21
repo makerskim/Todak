@@ -203,10 +203,16 @@ function settingsSave(member, body) {
   if ((s.nightStart !== undefined && !hhmm.test(s.nightStart)) || (s.nightEnd !== undefined && !hhmm.test(s.nightEnd))) {
     return { ok: false, err: 'bad_request' };
   }
+  let buttons = null;
+  if (s.buttons !== undefined) {
+    buttons = buttonsValid_(s.buttons);
+    if (!buttons) return { ok: false, err: 'bad_request' };
+  }
   return withLock_(function () {
     Object.keys(SETTING_KEYS).forEach(function (k) {
       if (s[k] !== undefined) upsert('설정', { 이름: SETTING_KEYS[k], 값: String(s[k]) }, '이름');
     });
+    if (buttons) upsert('설정', { 이름: '버튼', 값: JSON.stringify(buttons) }, '이름');
     return { ok: true, settings: settingsFromRows(readAll('설정')) };
   });
 }

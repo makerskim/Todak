@@ -101,7 +101,7 @@ export function logout({ keepEndpoint = true } = {}) {
   outbox.reset();
   setKey(null);
   const s = ls();
-  if (s) { s.removeItem('bl.state'); s.removeItem('bl.outbox'); s.removeItem(PENDING); if (!keepEndpoint) s.removeItem(ENDPOINT); }
+  if (s) { s.removeItem('bl.state'); s.removeItem('bl.outbox'); s.removeItem('bl.buttonsq'); s.removeItem(PENDING); if (!keepEndpoint) s.removeItem(ENDPOINT); }
   store.reset();
   if (!keepEndpoint) {
     setEndpoint('');

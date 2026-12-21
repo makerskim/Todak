@@ -18,8 +18,25 @@ chev:'<path d="m9.5 6 6 6-6 6"/>',note:'<rect x="5" y="3.5" width="14" height="1
 home:'<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1Z"/>',
 today:'<rect x="4" y="4" width="16" height="16.5" rx="3"/><path d="M4 9h16M8.5 2.5v3M15.5 2.5v3"/>',
 stats:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',
-gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'
+gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+handle:'<path d="M6 9h12M6 15h12"/>',
+// 새 버튼 아이콘 12개(9판 시안, 설계 14.6) — CUSTOM_ICONS 순서
+blocks:'<rect x="3.5" y="12.5" width="8" height="8" rx="2"/><rect x="12.5" y="12.5" width="8" height="8" rx="2"/><rect x="8" y="3.5" width="8" height="8" rx="2"/>',
+bath:'<path d="M3.5 12h17v2a5.5 5.5 0 0 1-5.5 5.5H9A5.5 5.5 0 0 1 3.5 14Z"/><path d="M6.5 12V6.2a2.2 2.2 0 0 1 4.2-.9"/><path d="M7.5 19.5 6.5 21.5M16.5 19.5l1 2"/>',
+stroller:'<path d="M12 3.5a8 8 0 0 1 8 8h-8Z"/><path d="M3 6h2.5l1.8 5.5H20a6 6 0 0 1-6 6h-3a5 5 0 0 1-4.3-2.4"/><circle cx="8.5" cy="20" r="1.5"/><circle cx="16.5" cy="20" r="1.5"/>',
+pill:'<rect x="2.8" y="8.5" width="18.4" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="m9.5 9.5 5 5"/>',
+bowl:'<path d="M3.5 11.5h17a8.5 8 0 0 1-17 0Z"/><path d="M9 19.5h6"/><path d="M14.5 3.5 12 11.5"/>',
+diaper:'<path d="M3.5 6.5h17V11a8.5 8.5 0 0 1-17 0Z"/><path d="M3.8 10.5a4.5 4.5 0 0 1 4.7 4.5M20.2 10.5a4.5 4.5 0 0 0-4.7 4.5"/>',
+book:'<path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z"/><path d="M12 6.5V20"/>',
+music:'<path d="M9 17.5V5.5l11-2v12"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="15.5" r="2.5"/>',
+star:'<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/>',
+heart:'<path d="M12 20s-8-4.7-8-10.3A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 8 2.4C20 15.3 12 20 12 20Z"/>',
+hand:'<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M11 10.5v-6a1.5 1.5 0 0 1 3 0v6"/><path d="M14 10.5v-4a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.3a6 6 0 0 1-4.8-2.4l-2.4-3.2a1.5 1.5 0 0 1 2.3-1.9L8 16"/>',
+bottle2:'<path d="M10.5 2.5h3l.6 3h-4.2Z"/><rect x="7.5" y="5.5" width="9" height="16" rx="3"/><path d="M7.5 10h9M10.5 13.5h3M10.5 16.5h3"/>'
 };
+
+/** 설정에서 새 버튼에 고를 수 있는 아이콘(시안 순서) */
+export const CUSTOM_ICONS = ['blocks', 'bath', 'stroller', 'pill', 'bowl', 'diaper', 'book', 'music', 'star', 'heart', 'hand', 'bottle2'];
 
 const stroke = (n, w) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 

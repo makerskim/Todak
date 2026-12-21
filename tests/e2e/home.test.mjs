@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chromium } from './pw.mjs';
 import { startServer } from './server.mjs';
-import { setupFamily, joinAs, seedBabies, addRecs, serverRecs, openPhone, noHScroll } from './helpers.mjs';
+import { api, setupFamily, joinAs, seedBabies, addRecs, serverRecs, openPhone, noHScroll } from './helpers.mjs';
 import { settle } from './audit-lib.mjs';
 
 const SHOTS = '/tmp/claude-0/s/454356523940/scratchpad/';
@@ -831,4 +831,67 @@ test('휴대폰: 높이만 바뀌어도(주소창·키보드) 홈을 다시 그�
   await page.setViewportSize({ width: 375, height: 820 });
   await page.waitForTimeout(300);
   assert.equal(await page.locator('.baby[data-mark="kept"]').count(), 1, '카드가 그대로');
+});
+
+// 설정에서 버튼을 더하면(설계 14.6): 한 줄 4개, 남으면 다음 줄. 태블릿은 타일 줄이 늘어도 정사각, 64px 이상(안 되면 위아래 스크롤).
+const BASE8 = [['분유', 'bottle', 'time'], ['모유', 'breast', 'time'], ['수면', 'moon', 'time'], ['소변', 'drop', 'once'], ['대변', 'poo', 'once'], ['체온', 'temp', 'value'], ['체중', 'scale', 'value'], ['특이사항', 'note', 'memo']]
+  .map(([n, icon, kind]) => ({ id: n, name: n, icon, kind, on: true, base: true }));
+const EXTRA = [['터미타임', 'blocks', 'time'], ['목욕', 'bath', 'once'], ['이유식', 'bowl', 'value'], ['산책', 'stroller', 'time']]
+  .map(([n, icon, kind], i) => ({ id: 'c' + i, name: n, icon, kind, on: true, ...(kind === 'value' ? { unit: 'g', step: 10 } : {}) }));
+async function saveButtons(list) {
+  const r = await api(srv, 'settings.save', { k: fam.k, settings: { buttons: list } });
+  assert.equal(r.ok, true, JSON.stringify(r));
+}
+
+test('버튼 9개 이상: 휴대폰은 4개씩 줄(9개 = 4·4·1, 12개 = 4·4·4), 버튼은 같은 크기, 320 넘침 없음', async () => {
+  await saveButtons([...BASE8, EXTRA[0]]);
+  await addRecs(srv, fam.k, [{ babyId: babies[0].id, item: '터미타임', start: T0 - 10 * MIN }]);
+  const { page, errors } = await phone();
+  const c = card(page, '하준');
+  const rowsOf = () => c.locator('.acts8 .a8').evaluateAll((bs) => {
+    const m = new Map();
+    for (const b of bs) { const r = b.getBoundingClientRect(); const k = Math.round(r.top); m.set(k, (m.get(k) || 0) + 1); }
+    return { rows: [...m.values()], sizes: [...new Set(bs.map((b) => { const r = b.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; }))] };
+  });
+  let r = await rowsOf();
+  assert.deepEqual(r.rows, [4, 4, 1]);
+  assert.equal(r.sizes.length, 1, `버튼 크기 같음 ${r.sizes}`);
+  // 진행 중인 새 시간 버튼: 진행 중 칸 + 버튼 색
+  assert.match(await live(page, '하준', '터미타임').locator('.lab').innerText(), /^터미타임\s*03:02 시작$/);
+  assert.equal(await c.locator('.a8[data-item="터미타임"]').evaluate((e) => e.classList.contains('on')), true);
+  await page.screenshot({ path: `${SHOTS}21/home-custom.png` });
+  await saveButtons([...BASE8, ...EXTRA]);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForFunction(() => document.querySelectorAll('.baby .acts8')[0].children.length === 12);
+  r = await rowsOf();
+  assert.deepEqual(r.rows, [4, 4, 4]);
+  await page.setViewportSize({ width: 320, height: 760 });
+  await noHScroll(page);
+  assert.deepEqual(errors, []);
+});
+
+test('버튼 9개 이상: 태블릿 타일 3줄(정사각, 64px 이상, 칸끼리 줄 맞음), 한 화면에 못 넣으면 위아래 스크롤만', async () => {
+  await saveButtons([...BASE8, ...EXTRA.slice(0, 2)]);
+  for (const [w, h] of [[1180, 820], [820, 1180], [768, 1024]]) {
+    const { page, ctx, errors } = await phone({ width: w, height: h });
+    await page.waitForSelector('.tcard .tl8');
+    await settle(page);
+    const s = await page.evaluate(() => ({
+      cards: [...document.querySelectorAll('.tcard')].map((e) => [...e.querySelectorAll('.tl8')].map((x) => { const q = x.getBoundingClientRect(); return { w: q.width, h: q.height, t: Math.round(q.top - e.getBoundingClientRect().top), l: Math.round(q.left - e.getBoundingClientRect().left) }; })),
+      sw: document.documentElement.scrollWidth, iw: innerWidth, sh: document.documentElement.scrollHeight, ih: innerHeight,
+      scrolls: document.querySelector('.tpg').classList.contains('scrolls'),
+    }));
+    const tag = `${w}x${h}`;
+    assert.ok(s.sw <= s.iw, `${tag}: 좌우 스크롤 없음`);
+    for (const tiles of s.cards) {
+      assert.equal(tiles.length, 10);
+      assert.equal(new Set(tiles.map((t) => t.t)).size, 3, `${tag}: 타일 3줄`);
+      for (const t of tiles) assert.ok(Math.abs(t.w - t.h) <= 2 && t.w >= 64, `${tag}: 정사각 64 이상 ${t.w}x${t.h}`);
+      tiles.forEach((t, i) => assert.ok(Math.abs(t.t - s.cards[0][i].t) <= 1 && Math.abs(t.l - s.cards[0][i].l) <= 1, `${tag}: 칸끼리 줄 맞음`));
+    }
+    if (!s.scrolls) assert.ok(s.sh <= s.ih, `${tag}: 한 화면 ${s.sh} > ${s.ih}`);
+    if (w === 1180) await page.screenshot({ path: `${SHOTS}21/tablet-custom-1180x820.png` });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
 });

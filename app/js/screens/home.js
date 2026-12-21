@@ -9,6 +9,7 @@ import { tapItem, stop, editRecord, setRerender } from './home/actions.js';
 import { openMore } from './home/more.js';
 import { tabletHome } from './home/tablet.js';
 import { TABLET_MIN } from './home/layout.js';
+import { itemOf } from './home/buttons.js';
 
 export { setMoreExtras } from './home/more.js';
 
@@ -18,7 +19,7 @@ const isTablet = () => matchMedia(`(min-width:${TABLET_MIN}px)`).matches;
 const curKey = () => (isTablet() ? `t:${innerWidth}x${innerHeight}` : 'p');
 
 const on = {
-  tap: (baby, btn) => { bump = { id: baby.id, item: btn.id }; tapItem(baby, btn); schedule(); },
+  tap: (baby, btn) => { bump = { id: baby.id, item: itemOf(btn) }; tapItem(baby, btn); schedule(); },
   more: (baby) => openMore(baby),
   stop: (baby, r) => stop(baby, r),
   edit: (baby, r) => editRecord(r),
@@ -39,7 +40,7 @@ function render() {
   else root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'date' }, dateTitle(now)),
     h('div', { class: 'babies' }, babies.map((b) => babyCard(b, ctx)))));
   if (bump) {
-    const ab = root.querySelector(`[data-baby="${CSS.escape(bump.id)}"] :is(.a8,.tl8)[data-item="${bump.item}"]`);
+    const ab = root.querySelector(`[data-baby="${CSS.escape(bump.id)}"] :is(.a8,.tl8)[data-item="${CSS.escape(bump.item)}"]`);
     bump = null;
     if (ab) { ab.classList.remove('bump'); void ab.offsetWidth; ab.classList.add('bump'); }
   }

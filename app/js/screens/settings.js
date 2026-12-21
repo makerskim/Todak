@@ -10,6 +10,8 @@ import { toast } from '../ui/toast.js';
 import { dPlus } from '../time.js';
 import { ava, babyVars, sheetOpen, setOnSheetClosed } from './home/common.js';
 import { inviteSheet, memberSheet, nameSheet, nightSheet, confirmSheet, applyMember, errText } from './settings/sheets.js';
+import { homeButtons } from './home/buttons.js';
+import './settings/buttons.js';
 
 let root = null, unsub = null, dirty = false, codeTimer = null;
 let code = null; // {value, until} 연결 코드(5분)
@@ -95,6 +97,7 @@ function render() {
       isAdmin()
         ? h('button', { type: 'button', class: 'row', 'data-row': 'night', onclick: () => nightSheet(night()) }, ...nightKids)
         : h('div', { class: 'row ro', 'data-row': 'night' }, ...nightKids),
+      h('button', { type: 'button', class: 'row', 'data-row': 'buttons', onclick: () => showView('buttons') }, h('span', { class: 'ri', html: icon('blocks') }), '버튼', h('span', { class: 'v num' }, `${homeButtons().length}개`, h('span', { html: chev() }))),
       canWrite() ? h('button', { type: 'button', class: 'row', 'data-row': 'siri', onclick: () => showView('siri') }, h('span', { class: 'ri', html: icon('mic') }), '시리', h('span', { class: 'v' }, '설정', h('span', { html: chev() }))) : null),
     group('내 정보'),
     h('div', { class: 'list', 'data-group': '내 정보' },

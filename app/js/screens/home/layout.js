@@ -3,16 +3,27 @@
 //   strip: [프로필 | 진행 칸] / 타일                            — 넓고 낮은 칸
 //   side : 왼쪽 [프로필 · 진행 칸]  오른쪽 [오늘 합계 · 타일]    — 아주 넓고 낮은 칸
 //   side1: 왼쪽 [큰 프로필 · 오늘 합계]  오른쪽 [진행 칸 · 타일]  — 아기 1명 가로 화면
-// 타일은 늘 정사각형 4×2. 칸 안의 내용 폭 = 타일 폭이라 모든 줄의 양 끝이 맞음.
+// 타일은 늘 정사각형, 한 줄 4개(버튼 9개 이상이면 3줄 이상). 칸 안의 내용 폭 = 타일 폭이라 모든 줄의 양 끝이 맞음.
+// 타일 줄이 셋 이상이라 한 화면에 넣으면 타일이 TILE_MIN보다 작아지면: 칸마다 늘어난 줄만큼 높이를 더하고 위아래 스크롤(5명 이상과 같은 방식).
 
 export const TABLET_MIN = 768;
 const LIVE_MIN = 56; // 진행 칸 한 줄의 가장 낮은 높이(누르는 곳 40 + 여백)
+export const TILE_MIN = 64;
 
 /**
- * n: 아기 수, W·H: 창 크기, o.k: 한 아기가 한꺼번에 진행 중인 항목의 최대 수(≥1), o.tab: 아래 탭 막대 높이
- * 5명 이상은 칸 높이를 고정하고(minCh) 문서가 위아래로만 늘어남.
+ * n: 아기 수, W·H: 창 크기, o.k: 한 아기가 한꺼번에 진행 중인 항목의 최대 수(≥1), o.tab: 아래 탭 막대 높이,
+ * o.tr: 타일 줄 수(버튼 수 / 4 올림, 기본 2). 5명 이상은 칸 높이를 고정하고 문서가 위아래로만 늘어남.
  */
 export function plan(n, W, H, o = {}) {
+  const tr = Math.max(1, o.tr || 2);
+  if (tr > 2 && o.extra === undefined) {
+    // 두 줄일 때의 타일 크기를 기준으로, 늘어난 줄만큼 칸을 키울지 정함
+    const L2 = plan(n, W, H, { ...o, tr: 2 });
+    const L = plan(n, W, H, { ...o, extra: 0 });
+    if (L.t >= TILE_MIN) return L;
+    return plan(n, W, H, { ...o, extra: (tr - 2) * (L2.t + L2.g) });
+  }
+  const extra = o.extra || 0;
   const k = Math.max(1, o.k || 1), tab = o.tab || 64;
   const land = W > H;
   const op = 24, top = 56, ob = 16;
@@ -26,19 +37,22 @@ export function plan(n, W, H, o = {}) {
   else if (n === 2) [cols, rows, shape] = [1, 2, 'strip'];
   else [cols, rows, shape] = [1, n, 'side'];
   if (rows >= 3) cg = 12;
-  const scroll = n > 4;
+  const scroll = n > 4 || extra > 0;
   const AW = W - op * 2;
-  const AH = scroll ? rows * (land ? 360 : 260) + (rows - 1) * cg : H - top - tab - ob;
+  const AH = n > 4 ? rows * ((land ? 360 : 260) + extra) + (rows - 1) * cg
+    : extra > 0 ? rows * (Math.max(0, (H - top - tab - ob - (rows - 1) * cg) / rows) + extra) + (rows - 1) * cg : H - top - tab - ob;
   const cw = (AW - cg * (cols - 1)) / cols, ch = (AH - cg * (rows - 1)) / rows;
   const cp = ch < 240 ? 14 : (cw < 600 || ch < 400) ? 16 : 20;
   const iw = cw - cp * 2, ih = ch - cp * 2;
   const ig = cp < 20 ? 12 : 16;
   let g = 12, t, sw = 0, cwid, liveH, sumH = 64, prof = 56, showSum = false, sumPos = '', leftMode = '';
-  const fit = (w, h) => Math.floor(Math.min((w - 3 * g) / 4, (h - g) / 2));
+  const fit = (w, h) => Math.floor(Math.min((w - 3 * g) / 4, (h - (tr - 1) * g) / tr));
+  const tilesH = () => tr * t + (tr - 1) * g;
+  const liveMin = k * LIVE_MIN + (k - 1) * 8; // 타일이 세 줄 이상일 때 진행 칸에 남길 높이
   if (shape === 'stack') {
     prof = n === 1 ? 72 : 56;
-    t = fit(iw, 9999);
-    const rest = ih - prof - (2 * t + g) - ig * 2;
+    t = fit(iw, tr > 2 ? ih - prof - ig * 2 - liveMin - (n === 1 ? 112 + ig : 0) : 9999);
+    const rest = ih - prof - tilesH() - ig * 2;
     if (n === 1) { sumH = 112; showSum = true; }
     else if (rest - sumH - ig >= 200) showSum = true;
     liveH = rest - (showSum ? sumH + ig : 0);
@@ -58,9 +72,9 @@ export function plan(n, W, H, o = {}) {
     if (leftMode === 'wide') { showSum = true; sumPos = 'left'; } else sumPos = showSum ? 'right' : '';
     liveH = leftMode === 'wide' ? ih : ih - prof - ig;
   } else { // side1
-    sw = 300; t = fit(iw - sw - ig, 9999); liveH = ih - (2 * t + g) - ig; prof = liveH; cwid = iw; showSum = true;
+    sw = 300; t = fit(iw - sw - ig, tr > 2 ? ih - ig - liveMin : 9999); liveH = ih - tilesH() - ig; prof = liveH; cwid = iw; showSum = true;
   }
-  return { n, k, land, op, top, tab, cg, ob, cols, rows, shape, cw, ch, cp, iw, ih, ig, g, t, sw, cwid, liveH, sumH, prof, showSum, sumPos, leftMode, scroll, AH };
+  return { n, k, tr, land, op, top, tab, cg, ob, cols, rows, shape, cw, ch, cp, iw, ih, ig, g, t, sw, cwid, liveH, sumH, prof, showSum, sumPos, leftMode, scroll, AH };
 }
 
 /** 타일 크기별 글자: XL ≥170 · L ≥140 · M ≥110 · S ≥86 (두 줄) · XS (한 줄) */

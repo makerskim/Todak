@@ -565,3 +565,320 @@ test('시리: 앱을 다시 열어도 열쇠가 있으면 처음 누를 때부�
   const say = async (siri) => (await fetch(srv.execUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ siri, say: '하준 소변' }) })).text();
   assert.notEqual(await say(key), await say('x'.repeat(32)));
 });
+
+// ───────── 버튼 설정(설계 14.6) ─────────
+const BASE8 = [['분유', 'bottle', 'time'], ['모유', 'breast', 'time'], ['수면', 'moon', 'time'], ['소변', 'drop', 'once'], ['대변', 'poo', 'once'], ['체온', 'temp', 'value'], ['체중', 'scale', 'value'], ['특이사항', 'note', 'memo']]
+  .map(([n, icon, kind]) => ({ id: n, name: n, icon, kind, on: true, base: true }));
+const gotoHome = async (page) => { await page.locator('.tabbar button', { hasText: '홈' }).click(); await page.waitForSelector('[data-view="home"] :is(.baby,.tcard)'); };
+const gotoButtons = async (page) => { await gotoSettings(page); await page.locator('[data-row=buttons]').click(); await page.waitForSelector('[data-view=buttons] .blist .row'); };
+const homeOrder = (page) => page.locator('.baby').first().locator('.acts8 .a8').allInnerTexts();
+const rowIds = (page) => page.locator('[data-view=buttons] .blist .row').evaluateAll((rs) => rs.map((r) => r.dataset.btn));
+async function until(fn, ms = 8000) {
+  const t = Date.now();
+  let last;
+  while (Date.now() - t < ms) { last = await fn(); if (last) return last; await new Promise((r) => setTimeout(r, 150)); }
+  assert.fail('기다려도 안 됨: ' + JSON.stringify(last));
+}
+const serverButtons = async (k) => (await pull(k)).settings.buttons;
+/** 손잡이를 끌어 from 줄을 to 줄 자리로(마우스 = pointer) */
+async function dragRow(page, from, to) {
+  const hd = await page.locator(`[data-btn="${from}"] .hd`).boundingBox();
+  const tg = await page.locator(`[data-btn="${to}"]`).boundingBox();
+  const x = hd.x + hd.width / 2, y = hd.y + hd.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  const ty = tg.y + (tg.y < hd.y ? tg.height * 0.25 : tg.height * 0.75);
+  await page.mouse.move(x, ty, { steps: 12 });
+  await page.mouse.up();
+}
+/** [+ 버튼 추가] 창에서 채우고 추가 */
+async function addButton(page, { name, kind = '시간', icon, unit, step }) {
+  await page.locator('.addb').click();
+  const sh = sheet(page);
+  await sh.waitFor();
+  await sh.getByLabel('이름', { exact: true }).fill(name);
+  if (icon) await sh.getByRole('button', { name: icon, exact: true }).click();
+  if (kind !== '시간') await btn(sh, kind).click();
+  if (unit !== undefined) await sh.getByLabel('단위', { exact: true }).fill(unit);
+  if (step !== undefined) await sh.getByLabel('눈금 간격', { exact: true }).fill(String(step));
+  await btn(sh, '추가').click();
+  await sh.waitFor({ state: 'detached' });
+}
+
+test('버튼: 기본 8개(종류 글), 끌어서 순서 바꾸면 홈 순서가 바뀌고 다른 기기도 받아오기 후 같음, 끄면 홈·태블릿에서 숨김', async () => {
+  const { fam } = await boot();
+  const dad = await joinAs(srv, fam.k, '기록', { id: 1002, nickname: '아빠' });
+  const { page, errors } = await phone(fam.k);
+  const other = await phone(dad.k);
+  assert.deepEqual(await homeOrder(other.page), ['분유', '모유', '수면', '소변', '대변', '체온', '체중', '특이사항']);
+  await gotoSettings(page);
+  assert.equal(await page.locator('[data-row=buttons] .v').innerText(), '8개');
+  await gotoButtons(page);
+  assert.equal(await page.locator('[data-view=buttons] .top h3').innerText(), '버튼');
+  assert.equal(await page.locator('.note2').innerText(), '끌어서 순서 바꾸기 · 끄면 홈에서 숨김');
+  assert.deepEqual(await page.locator('.blist .row').evaluateAll((rs) => rs.map((r) => [r.querySelector('b').textContent, r.querySelector('small').textContent])),
+    [['분유', '시간 · 양'], ['모유', '시간'], ['수면', '시간'], ['소변', '한 번'], ['대변', '한 번'], ['체온', '숫자 · 도'], ['체중', '숫자 · kg'], ['특이사항', '글']]);
+  assert.equal(await page.locator('.blist .hd').count(), 8);
+  // 수면을 맨 위로
+  await dragRow(page, '수면', '분유');
+  assert.deepEqual((await rowIds(page)).slice(0, 3), ['수면', '분유', '모유']);
+  await until(async () => (await serverButtons(fam.k))?.[0]?.id === '수면');
+  await gotoHome(page);
+  assert.deepEqual((await homeOrder(page)).slice(0, 3), ['수면', '분유', '모유']);
+  // 다른 기기: 받아오기 뒤 같은 순서
+  await nudge(other.page);
+  await other.page.waitForFunction(() => document.querySelector('.baby .acts8 .a8')?.textContent === '수면');
+  // 모유 끄기 → 홈에서 숨김
+  await gotoButtons(page);
+  await page.locator('[data-btn="모유"] .sw2').click();
+  assert.equal(await page.locator('[data-btn="모유"] .sw2').getAttribute('aria-checked'), 'false');
+  assert.equal(await page.locator('[data-btn="모유"]').evaluate((e) => e.classList.contains('off')), true);
+  await until(async () => (await serverButtons(fam.k))?.find((b) => b.id === '모유')?.on === false);
+  await gotoHome(page);
+  assert.deepEqual(await homeOrder(page), ['수면', '분유', '소변', '대변', '체온', '체중', '특이사항']);
+  const tab = await phone(fam.k, { width: 1180, height: 820 });
+  assert.deepEqual(await tab.page.locator('.tcard').first().locator('.tl8').evaluateAll((ts) => ts.map((t) => t.dataset.item)), ['수면', '분유', '소변', '대변', '체온', '체중', '특이사항']);
+  // 다시 열어도(사본) 그대로
+  await page.reload();
+  await page.waitForSelector('[data-view="home"] .baby');
+  assert.equal((await homeOrder(page))[0], '수면');
+  assert.deepEqual(errors, []);
+});
+
+test('버튼 추가: 터미타임(시간) → 홈 맨 뒤 → 시작(오늘 목록 진행 중) → 종료 → 최근 기록 칸 "터미타임 HH:MM – HH:MM · 20분", 시트 항목 터미타임', async () => {
+  const { fam, babies } = await boot();
+  const { page, errors } = await phone(fam.k, { clock: Date.now() });
+  await gotoButtons(page);
+  await addButton(page, { name: '터미타임' });
+  await toast(page).filter({ hasText: '터미타임 버튼 추가' }).waitFor();
+  const row = page.locator('[data-btn]', { hasText: '터미타임' });
+  assert.equal(await row.locator('.newtag').innerText(), '추가');
+  assert.equal(await row.locator('small').innerText(), '시간');
+  assert.equal(await row.locator('.ri svg').count(), 1);
+  const saved = await until(async () => (await serverButtons(fam.k))?.find((b) => b.name === '터미타임'));
+  assert.deepEqual([saved.kind, saved.icon, saved.on, saved.base], ['time', 'blocks', true, undefined]);
+  await gotoHome(page);
+  assert.equal((await homeOrder(page)).at(-1), '터미타임');
+  const card = page.locator('.baby').first();
+  await card.locator('.a8[data-item="터미타임"]').click();
+  const liveRow = card.locator('.now[data-item="터미타임"]');
+  await liveRow.waitFor();
+  assert.match(await liveRow.locator('.lab').innerText(), /^터미타임\s*\d\d:\d\d 시작$/);
+  assert.equal(await card.locator('.a8[data-item="터미타임"]').evaluate((e) => e.classList.contains('on')), true);
+  await page.locator('.tabbar button', { hasText: '오늘' }).click();
+  await page.locator('[data-view=today]').getByRole('button', { name: '목록', exact: true }).click();
+  const it = page.locator('.tl .it', { hasText: '터미타임' });
+  await it.waitFor();
+  assert.equal(await it.locator('.ct').innerText(), '진행 중');
+  assert.equal(await it.locator('.ct.live').count(), 1);
+  await gotoHome(page);
+  await page.clock.fastForward('20:00');
+  await btn(card.locator('.now[data-item="터미타임"]'), '종료').click();
+  const doneRow = card.locator('.now.done[data-item="터미타임"]');
+  await doneRow.waitFor();
+  assert.match(await doneRow.locator('.lab').innerText(), /^터미타임\s*\d\d:\d\d – \d\d:\d\d$/);
+  assert.equal(await doneRow.locator('.val').innerText(), '20분');
+  const rec = await until(async () => (await pull(fam.k)).records.find((r) => r.item === '터미타임' && r.end !== null && !r.deleted));
+  assert.equal(rec.babyId, babies[0].id);
+  assert.equal(Math.round((rec.end - rec.start) / 60e3), 20);
+  await page.locator('.tabbar button', { hasText: '오늘' }).click();
+  await page.locator('.tl .it', { hasText: '20분' }).waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('버튼 추가: 숫자(이유식 · g · 10씩) → 눈금 창 → 저장 "100g", 한 번(목욕) → 바로 기록 [취소]', async () => {
+  const { fam } = await boot();
+  const { page, errors } = await phone(fam.k);
+  await gotoButtons(page);
+  await page.locator('.addb').click();
+  let sh = sheet(page);
+  await sh.waitFor();
+  await btn(sh, '숫자').click();
+  assert.equal(await sh.locator('.khint').innerText(), '누르면 눈금 창에서 숫자 입력');
+  assert.equal(await sh.getByLabel('눈금 간격', { exact: true }).inputValue(), '10');
+  await sh.getByLabel('이름', { exact: true }).fill('이유식');
+  await sh.getByRole('button', { name: '그릇', exact: true }).click();
+  assert.equal(await btn(sh, '추가').getAttribute('aria-disabled'), 'true', '단위가 없으면 꺼짐');
+  await sh.getByLabel('단위', { exact: true }).fill('g');
+  assert.equal(await btn(sh, '추가').getAttribute('aria-disabled'), 'false');
+  await btn(sh, '추가').click();
+  await sh.waitFor({ state: 'detached' });
+  assert.equal(await page.locator('[data-btn]', { hasText: '이유식' }).locator('small').innerText(), '숫자 · g');
+  await addButton(page, { name: '목욕', kind: '한 번', icon: '목욕' });
+  const list = await until(async () => { const b = await serverButtons(fam.k); return b && b.length === 10 && b; });
+  assert.deepEqual(list.slice(8).map((b) => [b.name, b.kind, b.icon, b.unit, b.step]), [['이유식', 'value', 'bowl', 'g', 10], ['목욕', 'once', 'bath', undefined, undefined]]);
+  await gotoHome(page);
+  const card = page.locator('.baby').first();
+  await card.locator('.a8[data-item="이유식"]').click();
+  sh = sheet(page);
+  await sh.waitFor();
+  assert.equal(await sh.locator('h4').innerText(), '하준 이유식');
+  assert.equal(await sh.locator('.ml').innerText(), '100g');
+  assert.ok(await sh.locator('.ruler .tk').count() > 100);
+  await btn(sh, '저장').click();
+  await toast(page).filter({ hasText: '하준 이유식 100g 저장' }).waitFor();
+  await card.locator('.now.done[data-item="이유식"] .val', { hasText: '100g' }).waitFor();
+  const v = await until(async () => (await pull(fam.k)).records.find((r) => r.item === '이유식'));
+  assert.equal(Number(v.value), 100);
+  await card.locator('.a8[data-item="목욕"]').click();
+  await toast(page).filter({ hasText: '하준 목욕 저장' }).waitFor();
+  assert.equal(await sheet(page).count(), 0, '한 번 버튼은 창 없이 바로');
+  await until(async () => (await pull(fam.k)).records.some((r) => r.item === '목욕' && !r.deleted));
+  await btn(toast(page), '취소').click();
+  await until(async () => (await pull(fam.k)).records.find((r) => r.item === '목욕')?.deleted === true);
+  assert.deepEqual(errors, []);
+});
+
+test('버튼 추가 창: 이름 7자면 [추가] 꺼짐(7/6), 같은 이름·기본 이름 막음, 띄어쓰기 안 됨', async () => {
+  const { fam } = await boot();
+  await api(srv, 'settings.save', { k: fam.k, settings: { buttons: [...BASE8, { id: 'c1', name: '터미타임', icon: 'blocks', kind: 'time', on: false }] } });
+  const { page } = await phone(fam.k);
+  await gotoButtons(page);
+  await page.locator('.addb').click();
+  const sh = sheet(page);
+  await sh.waitFor();
+  const name = sh.getByLabel('이름', { exact: true });
+  const add = btn(sh, '추가');
+  assert.equal(await add.getAttribute('aria-disabled'), 'true', '비면 꺼짐');
+  await name.fill('터미타임놀이시');
+  assert.equal(await sh.locator('.fin small').first().innerText(), '7/6');
+  assert.equal(await add.getAttribute('aria-disabled'), 'true');
+  assert.equal(await sh.locator('.msgline').innerText(), '이름 6자까지');
+  await name.fill('터미타임놀이');
+  assert.equal(await add.getAttribute('aria-disabled'), 'false', '6자는 됨');
+  for (const n of ['터미타임', '수면', '유축']) {
+    await name.fill(n);
+    assert.equal(await add.getAttribute('aria-disabled'), 'true', n);
+    assert.equal(await sh.locator('.msgline').innerText(), '같은 이름 있음');
+  }
+  await name.fill('터미 타임');
+  assert.equal(await add.getAttribute('aria-disabled'), 'true');
+  await add.dispatchEvent('click');
+  assert.equal(await sh.count(), 1, '꺼진 [추가]는 닫지 않음');
+});
+
+test('버튼: 기록·보기 권한은 읽기만(손잡이·[버튼 추가] 없음, 켜기 꺼짐)', async () => {
+  const { fam } = await boot();
+  const dad = await joinAs(srv, fam.k, '기록', { id: 1002, nickname: '아빠' });
+  const gma = await joinAs(srv, fam.k, '보기', { id: 1003, nickname: '할머니' });
+  for (const k of [dad.k, gma.k]) {
+    const { page } = await phone(k);
+    await gotoButtons(page);
+    assert.equal(await page.locator('.blist .row').count(), 8);
+    assert.equal(await page.locator('.blist .hd').count(), 0);
+    assert.equal(await page.locator('.addb').count(), 0);
+    assert.equal(await page.locator('.blist .sw2:disabled').count(), 8);
+    assert.equal(await page.locator('.note2').innerText(), '관리자만 바꿈');
+  }
+});
+
+test('통계 그 외: 새 버튼마다 카드(횟수·하루 횟수·총 시간), 기록이 없는 버튼은 카드 없음', async () => {
+  const { fam, babies } = await boot();
+  await api(srv, 'settings.save', { k: fam.k, settings: { buttons: [...BASE8,
+    { id: 'c1', name: '터미타임', icon: 'blocks', kind: 'time', on: true },
+    { id: 'c2', name: '목욕', icon: 'bath', kind: 'once', on: true }] } });
+  const t = Date.now() - 2 * DAY;
+  await addRecs(srv, fam.k, [
+    { babyId: babies[0].id, item: '터미타임', start: t, end: t + 15 * 60e3 },
+    { babyId: babies[0].id, item: '터미타임', start: t + 3600e3, end: t + 3600e3 + 20 * 60e3 },
+    { babyId: babies[1].id, item: '터미타임', start: t, end: t + 10 * 60e3 },
+  ]);
+  const { page, errors } = await phone(fam.k);
+  await page.locator('.tabbar button', { hasText: '통계' }).click();
+  const c = page.locator('[data-card="c:터미타임"]');
+  await c.waitFor();
+  assert.equal(await c.locator('.ch').innerText(), '그 외 · 터미타임');
+  const cells = (row) => c.locator('.tbl .r', { hasText: row }).first().locator('b').allInnerTexts();
+  assert.deepEqual(await cells('하루 횟수'), ['0.1회', '<0.1회'], '1개월(30일)에 2번·1번');
+  assert.deepEqual(await c.locator('.tbl .r', { hasText: /^횟수/ }).first().locator('b').allInnerTexts(), ['2회', '1회']);
+  assert.deepEqual(await cells('총 시간'), ['35분', '10분']);
+  assert.equal(await page.locator('[data-card="c:목욕"]').count(), 0);
+  // 목록 모드에도 같은 카드
+  await page.locator('[data-view=stats] .top').getByRole('button', { name: '목록' }).click();
+  await page.locator('[data-card="c:터미타임"] .tbl').waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('시리: 새 시간 버튼 "하준 터미타임 시작" → 기록, 홈에 진행 중', async () => {
+  const { fam } = await boot();
+  await api(srv, 'settings.save', { k: fam.k, settings: { buttons: [...BASE8, { id: 'c1', name: '터미타임', icon: 'blocks', kind: 'time', on: true }] } });
+  const siri = (await api(srv, 'siri.key', { k: fam.k })).siriKey;
+  const say = async (text) => (await fetch(srv.execUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ siri, say: text }) })).text();
+  const { page } = await phone(fam.k);
+  assert.equal(await say('하준 터미타임 시작'), '하준 터미타임 시작');
+  assert.equal(await say('하준 수영 시작'), '이름이나 항목 확인 필요');
+  await nudge(page);
+  await page.locator('.baby').first().locator('.now[data-item="터미타임"]').waitFor();
+  const recs = (await pull(fam.k)).records.filter((r) => r.item === '터미타임');
+  assert.equal(recs.length, 1);
+  assert.equal(recs[0].end, null);
+});
+
+test('버튼 화면·추가 창: 폭 320 넘침 없음, 누르는 곳 40px·글자 12px 이상, 밝게·어둡게 그림', async () => {
+  const { fam } = await boot();
+  await api(srv, 'settings.save', { k: fam.k, settings: { buttons: [...BASE8.map((b) => (b.id === '모유' ? { ...b, on: false } : b)), { id: 'c1', name: '터미타임놀이', icon: 'blocks', kind: 'time', on: true }] } });
+  const check = async (page, label, sel) => {
+    await noHScroll(page);
+    const bad = await page.evaluate((s) => {
+      const out = [];
+      for (const root of document.querySelectorAll(s)) {
+        for (const e of root.querySelectorAll('button, a, input, [role=button], [role=switch]')) {
+          const r = e.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          if (r.height < 39.5 || r.width < 39.5) out.push(`누름 ${e.tagName} ${e.textContent.trim().slice(0, 10)} ${Math.round(r.width)}x${Math.round(r.height)}`);
+        }
+        for (const e of root.querySelectorAll('*')) {
+          if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+          const fs = parseFloat(getComputedStyle(e).fontSize);
+          if (fs < 12) out.push(`글자 ${e.textContent.trim().slice(0, 10)} ${fs}`);
+          if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === 'visible' && e.clientWidth) out.push(`넘침 ${e.textContent.trim().slice(0, 10)}`);
+        }
+      }
+      return out;
+    }, sel);
+    assert.deepEqual(bad, [], label);
+  };
+  for (const scheme of ['light', 'dark']) {
+    const { page } = await phone(fam.k, { width: 320, scheme });
+    await gotoButtons(page);
+    await check(page, `버튼 320 ${scheme}`, '#screen');
+    await page.locator('.addb').click();
+    await sheet(page).waitFor();
+    await btn(sheet(page), '숫자').click();
+    await sheet(page).getByLabel('이름', { exact: true }).fill('터미타임놀이시');
+    await check(page, `추가 창 320 ${scheme}`, '.sheet');
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `${SHOTS}21/settings-buttons-add-320-${scheme}.png` });
+    await page.keyboard.press('Escape');
+    await sheet(page).waitFor({ state: 'detached' });
+    await gotoHome(page);
+    await check(page, `홈 9개 320 ${scheme}`, '#screen');
+    assert.equal(await page.locator('.baby').first().locator('.a8[data-item="터미타임놀이"]').getAttribute('aria-label'), '터미타임놀이');
+  }
+});
+
+test('버튼: 저장이 안 되면(연결 끊김) 화면은 바로, 받아온 옛 값에 덮이지 않고, 다시 되면 서버에 저장', async () => {
+  const { fam } = await boot();
+  const { page, errors } = await phone(fam.k);
+  // settings.save만 끊김(받아오기는 됨 → 서버의 옛 값이 계속 옴)
+  const block = (route) => { let b = {}; try { b = JSON.parse(route.request().postData() || '{}'); } catch {} return b.a === 'settings.save' ? route.abort('internetdisconnected') : route.continue(); };
+  await page.route(srv.execUrl, block);
+  await gotoButtons(page);
+  await page.locator('[data-btn="대변"] .sw2').click();
+  assert.equal(await page.locator('[data-btn="대변"] .sw2').getAttribute('aria-checked'), 'false');
+  await gotoHome(page);
+  assert.equal((await homeOrder(page)).includes('대변'), false);
+  const pulled = page.waitForResponse((r) => r.url() === srv.execUrl && (r.request().postData() || '').includes('"pull"'));
+  await nudge(page);
+  await (await pulled).finished();
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  assert.equal((await homeOrder(page)).includes('대변'), false, '받아온 옛 값에 덮이지 않음');
+  assert.equal(await serverButtons(fam.k), null, '아직 서버에는 없음');
+  assert.ok(await page.evaluate(() => localStorage.getItem('bl.buttonsq')));
+  await page.unroute(srv.execUrl, block);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await until(async () => (await serverButtons(fam.k))?.find((b) => b.id === '대변')?.on === false);
+  await page.waitForFunction(() => localStorage.getItem('bl.buttonsq') === null);
+  assert.equal((await homeOrder(page)).includes('대변'), false);
+  assert.deepEqual(errors, []);
+});

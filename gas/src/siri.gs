@@ -7,17 +7,34 @@ function stripSpace_(s) {
   return String(s === undefined || s === null ? '' : s).replace(/\s/g, '');
 }
 
+// 설정에서 더한 버튼 중 시리로 되는 것: 켜진 시간·한 번 버튼. {이름: 종류}
+function siriCustom_(buttons) {
+  const m = {};
+  (buttons || []).forEach(function (b) {
+    if (!b.base && b.on && (b.kind === 'time' || b.kind === 'once')) m[stripSpace_(b.name)] = b.kind;
+  });
+  return m;
+}
+
 // 말에서 아기와 항목을 찾는다. 모르면 null. 이름이 서로 앞부분이면 긴 이름이 이긴다.
-function parseSay(say, babies) {
+// 새 시간 버튼은 뒤에 "시작"·"종료"를 붙여도 됨(verb). buttons: 설정의 버튼 목록(없으면 기본만).
+function parseSay(say, babies, buttons) {
   const text = stripSpace_(say);
+  const custom = siriCustom_(buttons);
   let best = null;
   (babies || []).forEach(function (b) {
     if (b.hidden) return;
     const name = stripSpace_(b.name);
     if (!name || text.indexOf(name) !== 0) return;
-    const item = text.slice(name.length);
-    if (SIRI_ITEMS.indexOf(item) < 0) return;
-    if (!best || name.length > stripSpace_(best.baby.name).length) best = { baby: b, item: item };
+    const rest = text.slice(name.length);
+    let item = null, verb = null;
+    if (SIRI_ITEMS.indexOf(rest) >= 0 || custom[rest]) item = rest;
+    else {
+      const v = rest.slice(-2), it = rest.slice(0, -2);
+      if ((v === '시작' || v === '종료') && custom[it] === 'time') { item = it; verb = v; }
+    }
+    if (!item) return;
+    if (!best || name.length > stripSpace_(best.baby.name).length) best = { baby: b, item: item, verb: verb, kind: custom[item] || null };
   });
   return best;
 }
@@ -39,11 +56,16 @@ function lastFormulaMl_(babyId) {
 
 // 잠금 안에서 부른다. member는 시리 열쇠로 찾은 가족.
 function siriReply(member, say, now) {
-  const hit = parseSay(say, readAll('아기').map(babyFromRow));
+  const hit = parseSay(say, readAll('아기').map(babyFromRow), savedButtons_());
   if (!hit) return '이름이나 항목 확인 필요';
   const by = member.name + '(시리)';
   const name = hit.baby.name, item = hit.item, babyId = hit.baby.id;
-  if (SIRI_ONCE.indexOf(item) >= 0) {
+  if (hit.verb) { // 새 시간 버튼 "시작"·"종료": 이미 그 상태면 기록하지 않고 대답만
+    const open = allRecs_().some(function (r) { return isOpen_(r, babyId, item); });
+    if (hit.verb === '시작' && open) return name + ' ' + item + ' 이미 진행 중';
+    if (hit.verb === '종료' && !open) return name + ' ' + item + ' 진행 중 아님';
+  }
+  if (SIRI_ONCE.indexOf(item) >= 0 || hit.kind === 'once') {
     saveRec_({
       id: 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), babyId: babyId, item: item, start: now, end: now,
       ml: null, poo: null, value: null, memo: '', by: by, created: now, updated: now, deleted: false,

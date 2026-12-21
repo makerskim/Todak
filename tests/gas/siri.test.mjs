@@ -149,3 +149,39 @@ test('durText_: 시간/분 문구', () => {
   const { gas } = setup();
   assert.deepEqual([40, 60, 96, 0.2].map((m) => gas.durText_(m)), ['40분', '1시간', '1시간 36분', '1분']);
 });
+
+// 설정에서 더한 버튼(설계 14.6): 시간 버튼은 "하준 터미타임 시작/종료"(또는 이름만 = 번갈아), 한 번 버튼은 바로 기록. 숫자·숨김·모르는 말은 거절.
+const BASE8 = [['분유', 'bottle', 'time'], ['모유', 'breast', 'time'], ['수면', 'moon', 'time'], ['소변', 'drop', 'once'], ['대변', 'poo', 'once'], ['체온', 'temp', 'value'], ['체중', 'scale', 'value'], ['특이사항', 'note', 'memo']]
+  .map(([n, icon, kind]) => ({ id: n, name: n, icon, kind, on: true, base: true }));
+function withCustom() {
+  const s = setup();
+  const r = post(s.gas, { a: 'settings.save', k: s.admin.key, settings: { buttons: [...BASE8,
+    { id: 'c1', name: '터미타임', icon: 'blocks', kind: 'time', on: true },
+    { id: 'c2', name: '목욕', icon: 'bath', kind: 'once', on: true },
+    { id: 'c3', name: '이유식', icon: 'bowl', kind: 'value', unit: 'g', step: 10, on: true },
+    { id: 'c4', name: '책', icon: 'book', kind: 'once', on: false }] } }).json;
+  assert.equal(r.ok, true, JSON.stringify(r));
+  return s;
+}
+
+test('시리 새 버튼: 하준 터미타임 시작 → 종료(걸린 시간), 띄어쓰기 없어도 됨, 기록 항목은 버튼 이름', () => {
+  const { g, say, recs } = withCustom();
+  assert.equal(say('하준 터미타임 시작').text, '하준 터미타임 시작');
+  assert.equal(say('하준 터미타임 시작').text, '하준 터미타임 이미 진행 중', '두 번 시작해도 하나');
+  g.setNow(T0 + 20 * MIN);
+  assert.equal(say('하준터미타임종료').text, '하준 터미타임 종료, 20분');
+  assert.equal(say('하준 터미타임 종료').text, '하준 터미타임 진행 중 아님');
+  const r = recs();
+  assert.equal(r.length, 1);
+  assert.deepEqual([r[0]['항목'], r[0]['시작'], r[0]['종료'], r[0]['기록한사람']], ['터미타임', T0, T0 + 20 * MIN, '엄마(시리)']);
+  g.setNow(T0 + 30 * MIN);
+  assert.equal(say('서아 터미타임').text, '서아 터미타임 시작', '이름만 말하면 번갈아');
+});
+
+test('시리 새 버튼: 한 번 버튼은 바로 기록, 숫자·숨긴 버튼·모르는 말은 거절', () => {
+  const { say, recs } = withCustom();
+  assert.equal(say('하준 목욕').text, '하준 목욕 저장');
+  assert.equal(recs()[0]['항목'], '목욕');
+  for (const t of ['하준 이유식', '하준 책', '하준 수영', '하준 목욕 시작', '하준 소변 시작']) assert.equal(say(t).text, '이름이나 항목 확인 필요', t);
+  assert.equal(recs().length, 1);
+});

@@ -45,3 +45,21 @@ test('진행 칸이 둘이면 항목 하나의 높이로 크기를 줄임(가장
     assert.ok(S.perH >= 48, `${W}x${H} ${n}명: 항목 하나 높이 ${S.perH}`);
   }
 });
+
+test('버튼 9개 이상(타일 3줄): 1~4명은 타일이 64px 이상이면 한 화면, 아니면 칸을 키워 위아래 스크롤(타일은 두 줄일 때 크기)', () => {
+  for (const [W, H] of [[1180, 820], [820, 1180], [768, 1024]]) for (const n of [1, 2, 3, 4]) for (const k of [1, 2]) {
+    const L = plan(n, W, H, { k, tr: 3 }), L2 = plan(n, W, H, { k });
+    const tag = `${W}x${H} ${n}명 k${k}`;
+    assert.equal(L.tr, 3);
+    assert.ok(L.t >= 64, `${tag}: 타일 ${L.t}`);
+    assert.ok(3 * L.t + 2 * L.g <= L.ih + 0.5, `${tag}: 타일 세 줄이 칸 안`);
+    if (!L.scroll) assert.ok(L.t <= L2.t, `${tag}: 한 화면이면 같거나 작은 타일`);
+    else assert.ok(Math.abs(L.t - L2.t) <= 6, `${tag}: 스크롤이면 두 줄 때 크기(여백 차이만) ${L.t} / ${L2.t}`);
+    if (L.shape === 'stack' || L.shape === 'side1') assert.ok(L.liveH >= 56 * k, `${tag}: 진행 칸 높이 ${L.liveH}`);
+  }
+  // 세로 1명은 넉넉해서 스크롤 없음, 가로 3명(낮은 칸)은 스크롤
+  assert.equal(plan(1, 820, 1180, { tr: 3 }).scroll, false);
+  assert.equal(plan(3, 1180, 820, { tr: 3 }).scroll, true);
+  // 두 줄은 이전과 같음
+  assert.deepEqual(plan(2, 1180, 820, { tr: 2 }), plan(2, 1180, 820));
+});

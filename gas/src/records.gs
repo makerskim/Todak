@@ -65,8 +65,80 @@ function settingsFromRows(rows) {
   return {
     recordName: m['기록이름'] === undefined ? '' : m['기록이름'],
     nightStart: m['밤잠시작'], nightEnd: m['밤잠끝'], tz: m['시간대'], version: m['버전'],
+    buttons: buttonsParse_(m['버튼']),
     sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
   };
+}
+
+// 홈 버튼(설계 14.6): 설정 탭 "버튼" = JSON [{id,name,icon,kind,unit?,step?,on,base?}]. 저장 안 했으면 null(앱이 기본 8개).
+// 기본 8개는 이름·종류를 바꾸거나 뺄 수 없고 끄기만. 새 버튼 이름은 1~6자, 겹치거나 앱의 다른 항목 이름이면 안 됨. 이름은 만든 뒤 그대로.
+const BASE_BUTTONS = [
+  ['분유', 'bottle', 'time'], ['모유', 'breast', 'time'], ['수면', 'moon', 'time'], ['소변', 'drop', 'once'],
+  ['대변', 'poo', 'once'], ['체온', 'temp', 'value'], ['체중', 'scale', 'value'], ['특이사항', 'note', 'memo'],
+];
+const BUTTON_KINDS = ['time', 'once', 'value', 'memo'];
+const RESERVED_ITEMS = ['유축수유', '유축', '약', '키', '메모', '키몸무게'];
+const MAX_BUTTONS = 24;
+
+function buttonsParse_(v) {
+  if (v === undefined || v === null || v === '') return null;
+  try {
+    const a = JSON.parse(String(v));
+    return Array.isArray(a) ? a : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// 검사하고 정리한 목록, 틀리면 null
+function buttonsValid_(list) {
+  if (!Array.isArray(list) || list.length > MAX_BUTTONS) return null;
+  const baseIds = BASE_BUTTONS.map(function (b) { return b[0]; });
+  const ids = {}, names = {};
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i];
+    if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !x.id || x.id.length > 40 || ids[x.id]) return null;
+    if (typeof x.on !== 'boolean') return null;
+    ids[x.id] = true;
+    const bi = baseIds.indexOf(x.id);
+    if (bi >= 0) {
+      const d = BASE_BUTTONS[bi];
+      names[d[0]] = true;
+      out.push({ id: d[0], name: d[0], icon: d[1], kind: d[2], on: x.on, base: true });
+      continue;
+    }
+    const name = typeof x.name === 'string' ? x.name.trim() : '';
+    const len = Array.from(name).length;
+    if (len < 1 || len > 6 || /\s/.test(name) || names[name] || baseIds.indexOf(name) >= 0 || RESERVED_ITEMS.indexOf(name) >= 0) return null;
+    names[name] = true;
+    if (BUTTON_KINDS.indexOf(x.kind) < 0) return null;
+    if (typeof x.icon !== 'string' || !/^[a-z0-9]{1,20}$/.test(x.icon)) return null;
+    const b = { id: x.id, name: name, icon: x.icon, kind: x.kind };
+    if (x.kind === 'value') {
+      const unit = typeof x.unit === 'string' ? x.unit.trim() : '';
+      const step = x.step;
+      if (Array.from(unit).length < 1 || Array.from(unit).length > 6) return null;
+      if (typeof step !== 'number' || !isFinite(step) || step <= 0 || step > 1000 || Math.round(step * 100) !== step * 100) return null;
+      b.unit = unit; b.step = step;
+    }
+    b.on = x.on;
+    out.push(b);
+  }
+  if (baseIds.some(function (id) { return !ids[id]; })) return null;
+  return out;
+}
+
+// 지금 저장된 버튼 목록(없으면 null)
+function savedButtons_() {
+  const row = readAll('설정').filter(function (r) { return r['이름'] === '버튼'; })[0];
+  return row ? buttonsParse_(row['값']) : null;
+}
+
+// 시작/종료가 되는 항목: 기본 셋 + 새 시간 버튼(꺼진 것도 — 진행 중인 것을 끝낼 수 있게)
+function isTimedItem_(item) {
+  if (TIMED.indexOf(item) >= 0) return true;
+  return (savedButtons_() || []).some(function (b) { return !b.base && b.kind === 'time' && b.name === item; });
 }
 
 function allRecs_() {
@@ -89,7 +161,7 @@ function isOpen_(rec, babyId, item) {
 
 function opToggle_(member, op, now) {
   const babyId = op.babyId, item = op.item, at = op.at;
-  if (TIMED.indexOf(item) < 0) return { ok: false, err: 'bad_item' };
+  if (!isTimedItem_(item)) return { ok: false, err: 'bad_item' };
   if (!babyId || typeof at !== 'number' || !op.newId) return { ok: false, err: 'bad_op' };
   const dup = findRec_(op.newId);
   if (dup) return { ok: true, rec: dup, ended: [] };
