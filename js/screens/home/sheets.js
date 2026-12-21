@@ -100,6 +100,24 @@ export function mlSheet(baby, { title, sub, value, kv = [], time, onSave, onClos
   };
 }
 
+/** 체온 창: 큰 숫자 + 세로 눈금(0.1°, 34.0~42.0). 눈금은 10배 한 정수로 다룸(소수 오차 없음). onSave(°C 숫자) */
+export const TEMP = { min: 340, max: 420, def: 365 };
+export function tempSheet(baby, { value, sub, onSave, onClose }) {
+  const tenths = Math.max(TEMP.min, Math.min(TEMP.max, Math.round(value * 10)));
+  const show = (v) => (v / 10).toFixed(1);
+  const mv = h('span', { class: 'mv' }, show(tenths));
+  const big = h('div', { class: 'ml num tv2' }, mv, h('small', {}, '°C'));
+  const rulerEl = h('div', {});
+  const content = h('div', {}, head(baby, `${baby.name} 체온`, sub),
+    h('div', { class: 'feed temp' }, h('div', {}, big), rulerEl),
+    button('cta tap', '저장', () => { if (s.close(true)) onSave(Number((r.get() / 10).toFixed(1))); }));
+  const s = sheet(baby, content, { onClose });
+  const warn = (v) => big.classList.toggle('hot', v >= 380);
+  const r = mlRuler(rulerEl, { value: tenths, min: TEMP.min, max: TEMP.max, step: 1, label: 10, fmt: (v) => String(v / 10), onChange: (v) => { mv.textContent = show(v); warn(v); } });
+  warn(tenths);
+  return s;
+}
+
 export const COLORS = [['노랑', '#E2B13C'], ['초록', '#6E9B3A'], ['갈색', '#8A5A2B'], ['검정', '#2B2B2B'], ['빨강', '#C8423B']];
 export const KINDS = ['묽음', '보통', '단단'];
 

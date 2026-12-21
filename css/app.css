@@ -496,3 +496,8 @@ button.row:last-child,a.row:last-child{border-bottom:0}
 a.cta{text-decoration:none}
 .ph .Ds span{display:block}.ph .Ds span:empty{display:none}
 .cta.ink{background:var(--ink);color:var(--card)}
+
+/* 체온 줄·창 */
+.memo + .memo{margin-top:8px}
+.memo .ml2.hot,.ml.hot{color:var(--del-ink);font-weight:700}
+.feed.temp{grid-template-columns:minmax(0,1fr) 72px}

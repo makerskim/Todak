@@ -15,7 +15,7 @@ export function memoRow(baby, now, editable) {
   const x = notes(baby.id)[0];
   const parts = [h('span', { class: 'mi', html: icon('note') }), h('b', {}, '특이사항'),
     h('span', { class: 'ml2 num' }, x ? `${relDay(x.start, now)} ${hm(x.start)} · ${x.memo}` : '없음')];
-  if (!editable) return h('div', { class: 'memo ro' }, parts);
+  if (!editable) return h('div', { class: 'memo ro', 'data-memo': '' }, parts);
   return h('button', { type: 'button', class: 'memo tap', 'data-memo': '', onclick: () => openWrite(baby) }, parts, h('span', { class: 'mc', html: icon('chev') }));
 }
 
