@@ -143,7 +143,7 @@ async function todayViews(page, A, editable = true, label = '') {
   await page.locator('[data-view="today"] .seg button', { hasText: '목록' }).click();
   await page.waitForSelector('.tl .it');
   // 밀어서 [수정][삭제]
-  const row = page.locator('.tl .it', { has: page.locator('.nt', { hasText: '하준' }) }).filter({ has: page.locator('.w b', { hasText: '분유' }) }).first();
+  const row = page.locator('.tl .it', { has: page.locator('.nm', { hasText: '하준' }) }).filter({ has: page.locator('.in', { hasText: '분유' }) }).first();
   const b = await row.locator('.fg').boundingBox();
   const y = b.y + b.height / 2;
   await page.mouse.move(b.x + b.width - 30, y); await page.mouse.down();
@@ -151,7 +151,7 @@ async function todayViews(page, A, editable = true, label = '') {
   await row.locator('.bk .d').waitFor({ state: 'visible' });
   await A.check(page, L('오늘 밀어서 버튼'));
   await row.locator('.bk .d').click();
-  await waitSheet(page, '이 기록 삭제?');
+  await page.locator('.sheet.dlg:not(.closing) h4', { hasText: /삭제\?$/ }).waitFor();
   await A.check(page, L('오늘 삭제 확인'));
   await btn(top(page), '취소').click();
   await page.waitForFunction(() => document.querySelectorAll('.scrim').length === 0);

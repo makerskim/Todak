@@ -3,6 +3,7 @@
 /* 아래 탭 막대 / 알림 / 창: 가운데 */
 .tabbar{grid-template-columns:repeat(4,minmax(0,160px));justify-content:center}
 .sheet{left:0;right:0;margin-inline:auto;width:min(560px,calc(100% - 16px))}
+.sheet.dlg{width:min(360px,calc(100% - 64px))}
 .toast{left:0;right:0;margin-inline:auto;width:min(560px,calc(100% - 24px))}
 
 /* 설정·아기·시리·로그인·처음 만들기: 가운데, 최대 640px */
@@ -124,8 +125,7 @@
   .tbody.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
   .tbody.two>.tcol{min-width:0}
   .tbody.two .filt{margin-top:0}
-  .topbar.both>div:first-child{display:none}
-  .topbar.both{justify-content:flex-end}
+  .tseg.both{display:none}
 }
 
 /* 통계: 카드 2~3칸 */

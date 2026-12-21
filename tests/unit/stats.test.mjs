@@ -37,7 +37,7 @@ test('daySummary 합산, 삭제 무시, 다른 아기 무시', () => {
     rec('소변', K('2026-12-20T09:00')), rec('대변', K('2026-12-20T09:30')),
     rec('수면', K('2026-12-20T13:00'), K('2026-12-20T14:30')),
   ];
-  assert.deepEqual(S.daySummary(r, 'b1', d), { feedMl: 180, sleepMin: 90, diapers: 2 });
+  assert.deepEqual(S.daySummary(r, 'b1', d), { feedMl: 180, sleepMin: 90, pee: 1, poo: 1, diapers: 2 });
   assert.deepEqual(S.dialArcs(r, 'b1', d).feeds, [8, 10, 12]);
 });
 

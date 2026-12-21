@@ -51,9 +51,11 @@ const sheets = (page) => page.locator('.sheet:not(.closing)');
 const top = (page) => sheets(page).last();
 const toast = (page) => page.locator('.toast:not(.hide)');
 const btn = (loc, name) => loc.getByRole('button', { name, exact: true });
+const filtBtns = (page) => page.locator('.filt button:not(.addp)');
+const cell = (row, c) => row.locator(`.${c}`).innerText();
 const title = (page) => page.locator('.dayrow b').innerText();
 const rows = (page) => page.locator('.tl .it');
-const rowAt = (page, t) => page.locator('.tl .it').filter({ has: page.locator('.t', { hasText: new RegExp(`^${t}$`) }) });
+const rowAt = (page, t) => page.locator('.tl .it').filter({ has: page.locator('.tt.s', { hasText: new RegExp(`^${t}$`) }) });
 const field = (sh, label) => sh.locator('.fields .f').filter({ hasText: label });
 const fieldVal = (sh, label) => field(sh, label).locator('b').innerText();
 async function until(fn, ms = 8000) {
@@ -100,10 +102,10 @@ test('그래프: 날짜 넘기기(오늘 너머 못 감), 시계 고리·점, �
   assert.equal(await page.locator(`#dial circle.pp[data-baby="${babies[0].id}"]`).count(), 2);
   assert.equal(await page.locator(`#dial circle.pp[data-baby="${babies[1].id}"]`).count(), 2); // 분유 + 모유
   assert.match(await page.locator('#dial').textContent(), /21:40/);
-  assert.deepEqual(await page.locator('.legend span').allInnerTexts(), ['하준', '서아', '수유']);
-  // 합계 표: 수유 ml, 수면 h:mm, 기저귀
+  assert.deepEqual(await page.locator('.legend span').allInnerTexts(), ['하준', '서아', '수면', '수유']);
+  // 합계 표: 수유 ml, 수면 시간, 소변 · 대변
   const sum = await page.locator('.sum .r').evaluateAll((es) => es.map((e) => [...e.children].map((c) => c.textContent)));
-  assert.deepEqual(sum, [['', '하준', '서아'], ['수유', '240ml', '110ml'], ['수면', '1:36', '3:36'], ['기저귀', '1', '1']]);
+  assert.deepEqual(sum, [['', '하준', '서아'], ['수유', '240ml', '110ml'], ['수면', '1시간 36분', '3시간 36분'], ['소변 · 대변', '1 · 0', '0 · 1']]);
   // 어제로: 서아의 22:00~24:00
   await btn(page, '이전 날').click();
   assert.equal(await title(page), '12월 19일 토요일');
@@ -111,47 +113,133 @@ test('그래프: 날짜 넘기기(오늘 너머 못 감), 시계 고리·점, �
   assert.deepEqual(await arcs(babies[1].id), [[22, 24]]);
   assert.equal(await page.locator('#dial path.dr').count(), 1);
   const sum2 = await page.locator('.sum .r').evaluateAll((es) => es.map((e) => [...e.children].map((c) => c.textContent)));
-  assert.deepEqual(sum2.slice(1), [['수유', '0ml', '0ml'], ['수면', '0:00', '2:00'], ['기저귀', '1', '0']]);
+  assert.deepEqual(sum2.slice(1), [['수유', '0ml', '0ml'], ['수면', '0분', '2시간'], ['소변 · 대변', '1 · 0', '0 · 0']]);
   await btn(page, '다음 날').click();
   assert.equal(await title(page), '12월 20일 일요일');
   assert.deepEqual(errors, []);
 });
 
-test('목록: 최근이 위, 줄 모양, 필터는 해당 아기만 + 다시 떠오름, 자정 넘는 기록은 양쪽 날에 진짜 시작–종료로', async () => {
+test('목록: 최근이 위, 이름·항목·시작·종료·내용 칸이 줄마다 같은 자리, 필터는 해당 아기만 + 다시 떠오름, 자정 넘는 기록은 양쪽 날에 진짜 시작–종료로', async () => {
   await seed();
   const { page, errors } = await phone();
   await goToday(page);
   await btn(page, '목록').click();
   assert.equal(await page.locator('.seg .sel').innerText(), '목록');
-  assert.deepEqual(await page.locator('.filt button').allInnerTexts(), ['전체', '하준', '서아']);
-  assert.deepEqual(await page.locator('.tl .it .t').allInnerTexts(), ['21:05', '20:36', '20:24', '20:15', '18:30', '18:18', '16:54', '16:48', '22:00']);
+  assert.deepEqual(await filtBtns(page).allInnerTexts(), ['전체', '하준', '서아']);
+  assert.deepEqual(await page.locator('.lh5 span').allInnerTexts(), ['이름', '항목', '시작', '종료', '내용']);
+  assert.deepEqual(await page.locator('.tl .it .tt.s').allInnerTexts(), ['21:05', '20:36', '20:24', '20:15', '18:30', '18:18', '16:54', '16:48', '22:00']);
   const r = rowAt(page, '20:36');
-  assert.equal(await r.locator('.nt').innerText(), '하준');
-  assert.equal(await r.locator('.w b').evaluate((e) => e.textContent), '하준분유');
-  assert.equal(await r.locator('.w small').innerText(), '20:36 – 20:50 · 14분');
-  assert.equal(await r.locator('.v').innerText(), '120ml');
-  assert.equal(await rowAt(page, '18:30').locator('.w small').innerText(), '18:30 – 20:06');
-  assert.equal(await rowAt(page, '18:30').locator('.v').innerText(), '1시간 36분');
-  assert.equal(await rowAt(page, '20:15').locator('.v').innerText(), '노랑 · 보통');
-  assert.equal(await rowAt(page, '21:05').locator('.v').innerText(), '');
-  assert.equal(await rowAt(page, '22:00').locator('.w small').innerText(), '22:00 – 02:00'); // 어제 22시 시작, 진짜 시각
-  assert.equal(await rowAt(page, '22:00').locator('.v').innerText(), '4시간');
+  assert.equal(await cell(r, 'nm'), '하준');
+  assert.equal(await cell(r, 'in'), '분유');
+  assert.equal(await cell(r, 'tt.e'), '20:50');
+  assert.equal(await cell(r, 'ct'), '120ml');
+  assert.equal(await cell(rowAt(page, '18:30'), 'tt.e'), '20:06');
+  assert.equal(await cell(rowAt(page, '18:30'), 'ct'), '1시간 36분');
+  assert.equal(await cell(rowAt(page, '16:54'), 'ct'), '15분'); // 모유
+  assert.equal(await cell(rowAt(page, '20:15'), 'ct'), '노랑 · 보통');
+  assert.equal(await cell(rowAt(page, '20:15'), 'tt.e'), '–'); // 한 번 기록은 종료 칸 –
+  assert.equal(await cell(rowAt(page, '21:05'), 'ct'), '–');
+  assert.equal(await cell(rowAt(page, '22:00'), 'tt.s'), '22:00'); // 어제 22시 시작, 진짜 시각
+  assert.equal(await cell(rowAt(page, '22:00'), 'tt.e'), '02:00');
+  assert.equal(await cell(rowAt(page, '22:00'), 'ct'), '4시간');
   assert.equal(await rowAt(page, '18:30').evaluate((e) => getComputedStyle(e.querySelector('.fg')).boxShadow !== 'none'), true);
+  // 같은 칸은 줄마다 같은 x (머리 줄과도)
+  const xs = await page.evaluate(() => {
+    const left = (el) => Math.round(el.getBoundingClientRect().left);
+    const cols = ['.nm', '.itm', '.tt.s', '.tt.e'];
+    const head = [...document.querySelectorAll('.lh5 span')].slice(0, 4).map(left);
+    const rowsX = [...document.querySelectorAll('.tl .it .fg')].map((fg) => cols.map((c) => left(fg.querySelector(c))));
+    return { head, rowsX };
+  });
+  assert.equal(xs.rowsX.length, 9);
+  for (const rx of xs.rowsX) assert.deepEqual(rx, xs.rowsX[0]);
+  assert.deepEqual(xs.rowsX[0], xs.head); // 열 이름과도 같은 자리
   // 필터: 서아만
-  await page.locator('.filt button', { hasText: '서아' }).click();
-  assert.deepEqual(await page.locator('.tl .it .nt').allInnerTexts(), Array(5).fill('서아'));
+  await filtBtns(page).filter({ hasText: '서아' }).click();
+  assert.deepEqual(await page.locator('.tl .it .nm').allInnerTexts(), Array(5).fill('서아'));
   assert.equal(await rows(page).count(), 5);
   assert.equal(await page.locator('.filt .sel').innerText(), '서아');
   assert.equal(await rows(page).first().evaluate((e) => getComputedStyle(e).animationName), 'rise'); // 다시 떠오름
-  await page.locator('.filt button', { hasText: '전체' }).click();
+  await filtBtns(page).filter({ hasText: '전체' }).click();
   assert.equal(await rows(page).count(), 9);
   // 어제: 자정 넘는 수면이 어제에도, 같은 진짜 시각
   await btn(page, '이전 날').click();
   assert.equal(await title(page), '12월 19일 토요일');
-  assert.deepEqual(await page.locator('.tl .it .t').allInnerTexts(), ['22:00', '12:00']);
-  assert.equal(await rowAt(page, '22:00').locator('.w small').innerText(), '22:00 – 02:00');
-  assert.equal(await rowAt(page, '22:00').locator('.v').innerText(), '4시간');
+  assert.deepEqual(await page.locator('.tl .it .tt.s').allInnerTexts(), ['22:00', '12:00']);
+  assert.equal(await cell(rowAt(page, '22:00'), 'tt.e'), '02:00');
+  assert.equal(await cell(rowAt(page, '22:00'), 'ct'), '4시간');
   await btn(page, '다음 날').click();
+  assert.deepEqual(errors, []);
+});
+
+test('목록 내용 칸: 진행 중, 38.0도 이상 경고색, 체온·체중·키·키몸무게·특이사항·모르는 항목', async () => {
+  const [a, b] = babies.map((x) => x.id);
+  await addRecs(srv, fam.k, [
+    { babyId: a, item: '수면', start: K('2026-12-20T21:20') },
+    { babyId: a, item: '체온', start: K('2026-12-20T21:10'), value: 37.2 },
+    { babyId: b, item: '체온', start: K('2026-12-20T21:00'), value: 37.95 },
+    { babyId: b, item: '체온', start: K('2026-12-20T20:50'), value: 38.4 },
+    { babyId: a, item: '체중', start: K('2026-12-20T20:40'), value: 5.24 },
+    { babyId: a, item: '키', start: K('2026-12-20T20:30'), value: 52 },
+    { babyId: a, item: '키몸무게', start: K('2026-12-20T20:20'), value: 4.2, memo: '키 52cm' },
+    { babyId: b, item: '특이사항', start: K('2026-12-20T20:10'), memo: '기침을 세 번 하고 콧물이 조금 났음 아주 길게 이어지는 글' },
+    { babyId: b, item: '터미타임', start: K('2026-12-20T20:00'), end: K('2026-12-20T20:07') },
+    { babyId: a, item: '목욕', start: K('2026-12-20T19:50') },
+    { babyId: a, item: '산책', start: K('2026-12-20T19:40'), value: 30 },
+    { babyId: b, item: '로션', start: K('2026-12-20T19:30'), memo: '배' },
+  ]);
+  const { page, errors } = await phone();
+  await goToday(page);
+  await btn(page, '목록').click();
+  const ct = (t) => cell(rowAt(page, t), 'ct');
+  assert.equal(await ct('21:20'), '진행 중');
+  assert.equal(await cell(rowAt(page, '21:20'), 'tt.e'), '–');
+  assert.equal(await ct('21:10'), '37.2도');
+  assert.equal(await ct('21:00'), '38.0도'); // 반올림해서 38.0 이상
+  assert.equal(await ct('20:50'), '38.4도');
+  const color = (t) => rowAt(page, t).locator('.ct').evaluate((e) => getComputedStyle(e).color);
+  assert.notEqual(await color('21:00'), await color('21:10'));
+  assert.equal(await color('21:00'), await color('20:50'));
+  assert.equal(await ct('20:40'), '5.24kg');
+  assert.equal(await ct('20:30'), '52cm');
+  assert.equal(await ct('20:20'), '4.2kg · 52cm');
+  assert.equal(await rowAt(page, '20:10').locator('.ct').evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === 'ellipsis'), true);
+  // 모르는 항목은 기본 그림 + 이름, 값·글·길이는 내용 칸
+  assert.equal(await cell(rowAt(page, '20:00'), 'in'), '터미타임');
+  assert.equal(await cell(rowAt(page, '20:00'), 'tt.e'), '20:07');
+  assert.equal(await ct('20:00'), '7분');
+  assert.equal(await ct('19:50'), '–');
+  assert.equal(await ct('19:40'), '30');
+  assert.equal(await ct('19:30'), '배');
+  assert.equal(await rowAt(page, '19:50').locator('.ic svg').count(), 1);
+  // 시계는 시간 기록(수면·수유)만: 목욕 등은 점이 없고 수면 막대는 하준 1개(진행 중)
+  await btn(page, '그래프').click();
+  assert.equal(await page.locator(`#dial circle.pp[data-baby="${babies[0].id}"]`).count(), 0);
+  assert.equal(await page.locator(`#dial path.dr[data-baby="${babies[0].id}"]`).count(), 1);
+  assert.equal(await page.locator('#dial circle.pp').count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('그래프|목록 고른 것을 기기에 기억(처음은 그래프)', async () => {
+  await seed();
+  const { page, errors } = await phone();
+  await goToday(page);
+  assert.equal(await page.locator('.seg .sel').innerText(), '그래프');
+  assert.equal(await page.locator('.tl').count(), 0);
+  await btn(page, '목록').click();
+  assert.equal(await page.locator('#dial').count(), 0); // 두 화면은 따로
+  await page.locator('#tabbar [data-tab="home"]').click();
+  await page.waitForSelector('[data-view="home"] .baby');
+  await goToday(page);
+  assert.equal(await page.locator('.seg .sel').innerText(), '목록');
+  assert.equal(await page.evaluate(() => localStorage.getItem('bl.todayView')), 'list');
+  await page.reload();
+  await page.waitForSelector('[data-view="home"] :is(.baby,.tcard)');
+  await goToday(page);
+  assert.equal(await page.locator('.seg .sel').innerText(), '목록');
+  await btn(page, '그래프').click();
+  assert.equal(await page.evaluate(() => localStorage.getItem('bl.todayView')), 'graph');
+  assert.equal(await page.locator('.tl').count(), 0);
   assert.deepEqual(errors, []);
 });
 
@@ -196,8 +284,8 @@ test('수정: 줄 누르면 창, 종료를 시작보다 앞으로 돌리면 저�
   const upd = ops.filter((o) => o.t === 'update');
   assert.equal(upd.length, 1);
   assert.deepEqual(upd[0].patch, { end: K('2026-12-20T20:30'), memo: '기침' });
-  assert.equal(await rowAt(page, '18:30').locator('.w small').innerText(), '18:30 – 20:30');
-  assert.equal(await rowAt(page, '18:30').locator('.v').innerText(), '2시간');
+  assert.equal(await cell(rowAt(page, '18:30'), 'tt.e'), '20:30');
+  assert.equal(await cell(rowAt(page, '18:30'), 'ct'), '2시간');
   assert.deepEqual(errors, []);
 });
 
@@ -237,7 +325,7 @@ test('삭제: 밀어서 [수정][삭제] → 한 번 더 묻기 → 알림 [취�
     await page.mouse.move(b.x + b.width - 100, y, { steps: 4 }); await page.mouse.move(b.x + 30, y, { steps: 4 }); await page.mouse.up();
     // 줄이 열린 자리(-144px)에 멈출 때까지: 그 전에는 버튼 위를 덮고 있어 눌러도 줄이 눌림
     await page.waitForFunction((time) => {
-      const row = [...document.querySelectorAll('.tl .it')].find((r) => r.querySelector('.t')?.textContent === time);
+      const row = [...document.querySelectorAll('.tl .it')].find((r) => r.querySelector('.tt.s')?.textContent === time);
       return !!row && row.classList.contains('swiped') && new DOMMatrix(getComputedStyle(row.querySelector('.fg')).transform).m41 === -144
         && document.getAnimations().every((a) => a.effect?.getComputedTiming().iterations === Infinity || a.playState !== 'running');
     }, t);
@@ -246,8 +334,9 @@ test('삭제: 밀어서 [수정][삭제] → 한 번 더 묻기 → 알림 [취�
   await rowAt(page, '21:05').locator('.bk .d').waitFor({ state: 'visible' });
   assert.deepEqual(await rowAt(page, '21:05').locator('.bk button').allInnerTexts(), ['수정', '삭제']);
   await rowAt(page, '21:05').locator('.bk .d').click();
-  assert.equal(await top(page).locator('.shh h4').innerText(), '이 기록 삭제?');
-  assert.deepEqual(await top(page).locator('.row2 button').allInnerTexts(), ['삭제', '취소']);
+  assert.equal(await top(page).locator('h4').innerText(), '하준 소변 21:05 삭제?'); // 가운데 뜨는 확인 창
+  assert.equal(await top(page).evaluate((e) => e.classList.contains('dlg')), true);
+  assert.deepEqual(await top(page).locator('.row2 button').allInnerTexts(), ['취소', '삭제']); // 취소 왼쪽, 삭제 오른쪽(빨강)
   await btn(top(page), '취소').click();
   await until(async () => (await page.locator('.scrim').count()) === 0);
   assert.equal(await rows(page).count(), 9);
@@ -270,7 +359,7 @@ test('삭제: 밀어서 [수정][삭제] → 한 번 더 묻기 → 알림 [취�
   assert.equal(await field(top(page), '종료').count(), 0);
   // 창의 [삭제]
   await btn(top(page), '삭제').click();
-  assert.equal(await top(page).locator('.shh h4').innerText(), '이 기록 삭제?');
+  assert.equal(await top(page).locator('h4').innerText(), '서아 대변 20:15 삭제?');
   await btn(top(page), '삭제').click();
   await toast(page).locator('.t').filter({ hasText: '서아 대변 삭제' }).waitFor();
   await until(async () => (await sheets(page).count()) === 0);
@@ -284,7 +373,8 @@ test('지난 기록: [+ 지난 기록] → 어제 15:00 분유 100ml → 어제 
   const { page, errors } = await phone();
   const ops = spyOps(page);
   await goToday(page);
-  await btn(page, '지난 기록').click();
+  await btn(page, '목록').click();
+  await btn(page, '지난 기록 추가').click();
   const sh = top(page);
   assert.equal(await sh.locator('.shh h4').innerText(), '지난 기록 추가');
   assert.deepEqual(await sh.locator('.chips.who button').allInnerTexts(), ['하준', '서아']);
@@ -339,7 +429,7 @@ test('지난 기록: [+ 지난 기록] → 어제 15:00 분유 100ml → 어제 
   assert.deepEqual([recs[0].end, Number(recs[0].ml), recs[0].babyId, recs[0].by], [K('2026-12-19T15:15'), 100, babies[0].id, '엄마']);
   assert.equal(ops.filter((o) => o.t === 'add').length, 1);
   await btn(page, '목록').click();
-  assert.equal(await rowAt(page, '15:00').locator('.v').innerText(), '100ml');
+  assert.equal(await cell(rowAt(page, '15:00'), 'ct'), '100ml');
   // 알림 [취소]
   await btn(toast(page), '취소').click();
   await until(async () => (await rowAt(page, '15:00').count()) === 0);
@@ -350,7 +440,8 @@ test('지난 기록: 아기·항목 바꾸면 칸이 바뀜(한 번 항목은 �
   await seed();
   const { page, errors } = await phone();
   await goToday(page);
-  await btn(page, '지난 기록').click();
+  await btn(page, '목록').click();
+  await btn(page, '지난 기록 추가').click();
   await btn(top(page), '서아').click();
   assert.equal(await top(page).evaluate((e) => e.getAttribute('style').includes('--b2')), true); // 창 색이 아기 색으로
   await btn(top(page), '소변').click();
@@ -390,8 +481,8 @@ test('보기 권한: 지난 기록·수정·삭제 없음', async () => {
   const viewer = await joinAs(srv, fam.k, '보기', { id: 2002, nickname: '이모' });
   const { page, errors } = await phone({ k: viewer.k });
   await goToday(page);
-  assert.equal(await btn(page, '지난 기록').count(), 0);
   await btn(page, '목록').click();
+  assert.equal(await btn(page, '지난 기록 추가').count(), 0);
   assert.equal(await rows(page).count(), 9);
   assert.equal(await page.locator('.tl .bk').count(), 0);
   await rowAt(page, '18:30').locator('.fg').click();
@@ -423,7 +514,7 @@ test('폭 320: 아기 셋이어도 옆으로 밀리지 않음(그래프·목록�
   assert.equal(await page.locator('.sum .r').first().locator('b').count(), 3);
   await btn(page, '목록').click();
   await noHScroll(page);
-  assert.equal(await page.locator('.filt button').count(), 4);
+  assert.equal(await page.locator('.filt button').count(), 5); // 전체 + 아기 셋 + [+]
   const widths = await page.locator('.tl .it .fg').evaluateAll((es) => es.map((e) => e.scrollWidth - e.clientWidth));
   assert.ok(widths.every((w) => w <= 0), JSON.stringify(widths));
   await rowAt(page, '18:30').locator('.fg').click();
@@ -447,7 +538,7 @@ test('모양: 375 그래프·목록, 밝은·어두운 화면 사진', async () 
     await page.screenshot({ path: `${SHOTS}today-edit-${scheme}.png` });
     await page.mouse.click(5, 5);
     await page.locator('.scrim').waitFor({ state: 'detached' });
-    await btn(page, '지난 기록').click();
+    await btn(page, '지난 기록 추가').click();
     await btn(top(page), '대변').click();
     await page.waitForTimeout(900);
     await page.screenshot({ path: `${SHOTS}today-add-${scheme}.png` });

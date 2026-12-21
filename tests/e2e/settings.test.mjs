@@ -208,6 +208,7 @@ test('권한 바꾸기: 관리자가 할머니를 보기로 → 할머니 홈 �
   await g.page.waitForFunction(() => JSON.parse(localStorage.getItem('bl.outbox') || '[]').length === 1);
   // 할머니는 오늘 탭에 있음(지난 기록 추가 버튼이 보임)
   await g.page.locator('.tabbar button', { hasText: '오늘' }).click();
+  await g.page.locator('[data-view="today"] .seg button', { hasText: '목록' }).click();
   await g.page.locator('.addp').waitFor();
   // 관리자: 할머니 줄 → 보기
   await gotoSettings(admin.page);

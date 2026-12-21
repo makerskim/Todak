@@ -146,6 +146,8 @@ export function daySummary(records, babyId, day, now) {
   return {
     feedMl: dayValue(records, babyId, day, 'ml'),
     sleepMin: Math.round(sleepMinIn(records, babyId, day, end, now)),
+    pee: rs.filter((r) => r.item === '소변').length,
+    poo: rs.filter((r) => r.item === '대변').length,
     diapers: rs.filter((r) => r.item === '소변' || r.item === '대변').length,
   };
 }
