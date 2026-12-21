@@ -859,7 +859,6 @@ test('버튼 9개 이상: 휴대폰은 4개씩 줄(9개 = 4·4·1, 12개 = 4·4�
   // 진행 중인 새 시간 버튼: 진행 중 칸 + 버튼 색
   assert.match(await live(page, '하준', '터미타임').locator('.lab').innerText(), /^터미타임\s*03:02 시작$/);
   assert.equal(await c.locator('.a8[data-item="터미타임"]').evaluate((e) => e.classList.contains('on')), true);
-  await page.screenshot({ path: `${SHOTS}21/home-custom.png` });
   await saveButtons([...BASE8, ...EXTRA]);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.waitForFunction(() => document.querySelectorAll('.baby .acts8')[0].children.length === 12);

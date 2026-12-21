@@ -12,11 +12,12 @@ import { toast } from '../../ui/toast.js';
 import { sheet, button, sheetOpen, setOnSheetClosed } from '../home/common.js';
 import { allButtons, NAME_MAX, MAX_BUTTONS, RESERVED } from '../home/buttons.js';
 import { errText } from './sheets.js';
+import * as outbox from '../../outbox.js';
 
 // ── 저장(사본 먼저, 못 보내면 다시) ──
 const KEY = 'bl.buttonsq'; // 못 보낸 버튼 목록(로그아웃하면 auth.js가 지움)
 const ls = () => (typeof localStorage !== 'undefined' ? localStorage : null);
-let timer = null, sending = false, tries = 0;
+let timer = null, sending = false, tries = 0, inflight = null;
 const readQ = () => { try { return JSON.parse(ls()?.getItem(KEY) || 'null'); } catch { return null; } };
 store.setSettingsFilter((s) => { const q = readQ(); return q ? { ...s, buttons: q } : s; });
 
@@ -38,12 +39,26 @@ export function saveButtons(list) {
   send();
 }
 
-async function send() {
-  const mine = readQ();
-  if (!mine) return;
-  if (sending) { timer = timer || setTimeout(() => { timer = null; send(); }, 300); return; }
+function send() {
+  if (!readQ()) return Promise.resolve();
+  if (sending) { timer = timer || setTimeout(() => { timer = null; send(); }, 300); return inflight; }
   clearTimeout(timer); timer = null;
   sending = true;
+  inflight = sendNow();
+  return inflight;
+}
+
+/** 못 보낸 버튼 목록을 지금 보냄(보내는 중이면 기다림). 남은 것이 없으면 true — 기록 보내기 전에 outbox가 부름 */
+export async function flushButtons() {
+  if (sending && inflight) await inflight;
+  if (readQ()) await send();
+  return !readQ();
+}
+outbox.setBeforeSend(flushButtons);
+outbox.setHeld(() => !!readQ());
+
+async function sendNow() {
+  const mine = readQ();
   const same = () => JSON.stringify(readQ()) === JSON.stringify(mine);
   try {
     const r = await call('settings.save', { settings: { buttons: mine } });
@@ -139,7 +154,7 @@ function dragSort(box) {
 const ICON_NAMES = { blocks: '블록', bath: '목욕', stroller: '유모차', pill: '약', bowl: '그릇', diaper: '기저귀', book: '책', music: '음악', star: '별', heart: '하트', hand: '손', bottle2: '젖병' };
 const KINDS = [['time', '시간', '누르면 시작, 다시 누르면 종료'], ['once', '한 번', '누르면 바로 기록'], ['value', '숫자', '누르면 눈금 창에서 숫자 입력']];
 const len = (s) => [...s].length;
-const stepOk = (t) => { const n = Number(String(t).trim()); return String(t).trim() !== '' && Number.isFinite(n) && n > 0 && n <= 1000 && Math.round(n * 100) === n * 100; };
+const stepOk = (t) => { const n = Number(String(t).trim()); return String(t).trim() !== '' && Number.isFinite(n) && n > 0 && n <= 1000 && Math.abs(Math.round(n * 100) - n * 100) < 1e-6; };
 
 /** [+ 버튼 추가] 창: 이름(1~6자) · 아이콘 12개 · 종류(시간·한 번·숫자) · 숫자면 단위·눈금 간격 → 맨 뒤에 추가 */
 export function addSheet() {

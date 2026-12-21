@@ -63,10 +63,11 @@ test('settings: 검사 — 기본 버튼 빼기, 이름 7자·빈 이름·같은
     [...BASE, { ...tummy, kind: 'value', unit: 'g', step: 0 }],
     [...BASE, { ...tummy, kind: 'value', unit: 'kgkgkgk', step: 1 }],
     [...BASE, { ...tummy, icon: '<svg>' }],
+    [...BASE, { ...tummy, icon: 'rocket' }],
   ];
   for (const b of bad) assert.equal(save(b).err, 'bad_request', JSON.stringify(b).slice(0, 120));
-  assert.equal(save([...BASE, { ...tummy, name: '터미타임놀이' }]).ok, true, '6자는 됨');
   assert.equal(save([...BASE, ...Array.from({ length: 16 }, (_, i) => ({ ...tummy, id: 'x' + i, name: '놀이' + i }))]).ok, true, '24개까지');
+  assert.equal(save([...BASE, { ...tummy, name: '터미타임놀이' }]).err, 'bad_request', '저장된 16개가 다시 붙어 25개');
 });
 
 test('settings: 관리자만 버튼 저장(기록 권한은 forbidden)', () => {
@@ -91,4 +92,32 @@ test('ops toggle: 새 시간 버튼(켜져 있든 꺼져 있든)은 시작/종�
   assert.equal(op('목욕', 5).err, 'bad_item');
   save([...BASE, { ...tummy, on: false }]);
   assert.equal(op('터미타임', 6).ok, true, '숨긴 버튼도 진행 중인 것을 끝낼 수 있게');
+});
+
+test('settings: 두 관리자 — 오래된 목록으로 저장해도 남이 더한 버튼은 지워지지 않고(켜짐 그대로 맨 뒤), 순서·켜기만 바뀜', () => {
+  const { save } = boot();
+  save([...BASE, tummy]); // 관리자 A가 터미타임 추가
+  save([...BASE, { id: 'c9', name: '목욕', icon: 'bath', kind: 'once', on: false }]); // B: 앞서 받은 목록(터미타임 모름) + 목욕
+  let r = save([BASE[2], ...BASE.filter((b) => b.id !== '수면')]); // 또 오래된 목록으로 순서만 바꿈
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.settings.buttons.map((b) => [b.id, b.on]),
+    [['수면', true], ['분유', true], ['모유', true], ['소변', true], ['대변', true], ['체온', true], ['체중', true], ['특이사항', true], ['c9', false], ['c1', true]]);
+  // 켜기·순서는 보낸 대로
+  r = save([...BASE, { id: 'c9', name: '목욕', icon: 'bath', kind: 'once', on: true }, { ...tummy, on: false }]);
+  assert.deepEqual(r.settings.buttons.slice(8).map((b) => [b.id, b.on]), [['c9', true], ['c1', false]]);
+});
+
+test('settings: 저장된 새 버튼의 이름·종류·아이콘·단위는 바꿀 수 없음(서버가 저장된 값으로)', () => {
+  const { save } = boot();
+  save([...BASE, { id: 'c2', name: '이유식', icon: 'bowl', kind: 'value', unit: 'g', step: 10, on: true }]);
+  const r = save([...BASE, { id: 'c2', name: '간식', icon: 'star', kind: 'time', on: true }]);
+  assert.equal(r.ok, true);
+  assert.deepEqual(plain(r.settings.buttons[8]), { id: 'c2', name: '이유식', icon: 'bowl', kind: 'value', unit: 'g', step: 10, on: true });
+  // 새 id로 같은 이름은 막힘
+  assert.equal(save([...BASE, { id: 'c3', name: '이유식', icon: 'bowl', kind: 'once', on: true }]).err, 'bad_request');
+});
+
+test('settings: 눈금 간격 소수(1.1, 0.55, 2.01)는 됨', () => {
+  const { save } = boot();
+  for (const [i, step] of [1.1, 0.55, 2.01, 0.07].entries()) assert.equal(save([...BASE, { id: 'v' + i, name: '값' + i, icon: 'star', kind: 'value', unit: 'cm', step, on: true }]).ok, true, String(step));
 });

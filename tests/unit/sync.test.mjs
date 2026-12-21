@@ -370,3 +370,50 @@ test('받아온 기록의 value는 숫자로(글자 칸이라 글자로 옴), �
   assert.ok([...STORE.state.records.values()].some((r) => r.value === 36.9));
   assert.ok(![...STORE.state.records.values()].some((r) => typeof r.value === 'string'));
 });
+
+test('먼저 보낼 것(새 버튼 목록)이 안 나가면 기록도 보내지 않고 조금 뒤 다시, 나가면 그다음 기록', async () => {
+  const order = [];
+  let ready = false;
+  OUTBOX.setBeforeSend(async () => { order.push('buttons'); return ready; });
+  try {
+    online = false;
+    const t = SYNC.toggle('b1', '터미타임');
+    online = true;
+    calls = [];
+    await OUTBOX.flush();
+    assert.equal(calls.filter((c) => c.body.a === 'ops').length, 0, '버튼이 못 나가면 기록도 기다림');
+    assert.equal(OUTBOX.size(), 1);
+    assert.equal(OUTBOX.retryPending(), true);
+    ready = true;
+    onOps = (op) => { order.push('ops'); return defaultOps(op); };
+    await OUTBOX.flush();
+    assert.deepEqual(order.slice(-2), ['buttons', 'ops'], '버튼 다음 기록');
+    assert.equal(order.filter((x) => x === 'ops').length, 1);
+    assert.equal(OUTBOX.size(), 0);
+    assert.ok(STORE.state.records.has(t.rec.id));
+  } finally { OUTBOX.setBeforeSend(null); }
+});
+
+test('bad_item 거절이라도 못 보낸 버튼 목록이 있으면 되돌리지 않고 다시 보냄', async () => {
+  let pending = true;
+  OUTBOX.setHeld(() => pending);
+  try {
+    onOps = (op) => (pending ? { opId: op.opId, ok: false, err: 'bad_item' } : defaultOps(op));
+    opsDown = true;
+    const t = SYNC.toggle('b1', '터미타임');
+    await new Promise((r) => setImmediate(r));
+    opsDown = false;
+    await OUTBOX.flush();
+    assert.equal(OUTBOX.size(), 1, '남김');
+    assert.ok(STORE.state.records.has(t.rec.id), '사본도 그대로');
+    pending = false;
+    await OUTBOX.flush();
+    assert.equal(OUTBOX.size(), 0);
+    assert.ok(STORE.state.records.has(t.rec.id));
+    // 버튼 목록이 없으면 bad_item은 예전처럼 되돌림
+    onOps = (op) => ({ opId: op.opId, ok: false, err: 'bad_item' });
+    const u = SYNC.toggle('b1', '놀이');
+    await OUTBOX.flush();
+    assert.ok(!STORE.state.records.has(u.rec.id));
+  } finally { OUTBOX.setHeld(null); }
+});

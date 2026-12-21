@@ -9,19 +9,21 @@ const ITEM = '특이사항';
 const notes = (babyId) => mine(babyId).filter((r) => r.item === ITEM).sort((a, b) => b.start - a.start);
 const short = (t) => (t.length > 12 ? t.slice(0, 12) + '…' : t);
 
-export function openWrite(baby) {
+/** 글 쓰는 창. item: 기록 항목(기본 특이사항, 새 글 버튼이면 그 이름 — 모아보기는 특이사항만) */
+export function openWrite(baby, item = ITEM) {
   const now = Date.now();
-  const ta = h('textarea', { class: 'memo-in', rows: '5', placeholder: '예: 밤에 기침 3번, 열 37.5도', 'aria-label': '특이사항' });
+  const isNote = item === ITEM;
+  const ta = h('textarea', { class: 'memo-in', rows: '5', placeholder: isNote ? '예: 밤에 기침 3번, 열 37.5도' : '', 'aria-label': item });
   const save = button('cta tap off', '저장', () => {
     const memo = ta.value.trim();
     if (!memo) return;
     if (!s.close(true)) return;
-    const rec = sync.addRecord({ babyId: baby.id, item: ITEM, start: now, memo });
-    toast(`${baby.name} 특이사항 저장`, { sub: `${hm(now)} · ${short(memo)}`, actions: [{ label: '취소', fn: () => { sync.deleteRecord(rec.id); toast(`${baby.name} 특이사항 취소`); } }] });
+    const rec = sync.addRecord({ babyId: baby.id, item, start: now, memo });
+    toast(`${baby.name} ${item} 저장`, { sub: `${hm(now)} · ${short(memo)}`, actions: [{ label: '취소', fn: () => { sync.deleteRecord(rec.id); toast(`${baby.name} ${item} 취소`); } }] });
   });
   ta.addEventListener('input', () => save.classList.toggle('off', !ta.value.trim()));
-  const s = sheet(baby, h('div', {}, head(baby, `${baby.name} 특이사항`, `${md(now)} ${hm(now)}`), ta,
-    h('div', { class: 'row2' }, button('cta soft tap', '모아보기', () => { if (s.close(true)) setTimeout(() => openAll(baby), 200); }), save)));
+  const s = sheet(baby, h('div', {}, head(baby, `${baby.name} ${item}`, `${md(now)} ${hm(now)}`), ta,
+    isNote ? h('div', { class: 'row2' }, button('cta soft tap', '모아보기', () => { if (s.close(true)) setTimeout(() => openAll(baby), 200); }), save) : save));
 }
 
 export function openAll(baby) {

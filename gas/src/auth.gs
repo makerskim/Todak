@@ -203,12 +203,13 @@ function settingsSave(member, body) {
   if ((s.nightStart !== undefined && !hhmm.test(s.nightStart)) || (s.nightEnd !== undefined && !hhmm.test(s.nightEnd))) {
     return { ok: false, err: 'bad_request' };
   }
-  let buttons = null;
-  if (s.buttons !== undefined) {
-    buttons = buttonsValid_(s.buttons);
-    if (!buttons) return { ok: false, err: 'bad_request' };
-  }
+  if (s.buttons !== undefined && !Array.isArray(s.buttons)) return { ok: false, err: 'bad_request' };
   return withLock_(function () {
+    let buttons = null;
+    if (s.buttons !== undefined) { // 저장된 것과 합친 뒤 검사(잠금 안에서 읽어야 두 관리자가 겹쳐도 안전)
+      buttons = buttonsValid_(buttonsMerge_(s.buttons, savedButtons_()));
+      if (!buttons) return { ok: false, err: 'bad_request' };
+    }
     Object.keys(SETTING_KEYS).forEach(function (k) {
       if (s[k] !== undefined) upsert('설정', { 이름: SETTING_KEYS[k], 값: String(s[k]) }, '이름');
     });

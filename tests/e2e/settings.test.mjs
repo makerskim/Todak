@@ -882,3 +882,75 @@ test('버튼: 저장이 안 되면(연결 끊김) 화면은 바로, 받아온 �
   assert.equal((await homeOrder(page)).includes('대변'), false);
   assert.deepEqual(errors, []);
 });
+
+test('버튼: 인터넷 없이 새 시간 버튼 추가 + 바로 시작 → 다시 연결(버튼 저장이 느려도) → 버튼 먼저, 기록도 남음', async () => {
+  const { fam, babies } = await boot();
+  const { page, ctx, errors } = await phone(fam.k);
+  const sent = [];
+  page.on('request', (r) => { if (r.method() !== 'POST') return; try { const a = JSON.parse(r.postData()).a; if (a === 'ops' || a === 'settings.save') sent.push(a); } catch {} });
+  await gotoButtons(page);
+  await ctx.setOffline(true);
+  await addButton(page, { name: '터미타임' });
+  await gotoHome(page);
+  const card = page.locator('.baby').first();
+  await card.locator('.a8[data-item="터미타임"]').click();
+  await card.locator('.now[data-item="터미타임"]').waitFor();
+  // 버튼 저장 답이 1초 늦음: 예전에는 기록이 먼저 닿아 bad_item → 지워짐
+  const slow = async (route) => { let b = {}; try { b = JSON.parse(route.request().postData() || '{}'); } catch {} if (b.a === 'settings.save') await new Promise((r) => setTimeout(r, 1000)); return route.continue(); };
+  await page.route(srv.execUrl, slow);
+  await ctx.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  const rec = await until(async () => (await pull(fam.k)).records.find((r) => r.item === '터미타임' && !r.deleted), 12000);
+  assert.equal(rec.babyId, babies[0].id);
+  assert.equal(rec.end, null);
+  assert.ok((await serverButtons(fam.k)).some((b) => b.name === '터미타임'));
+  assert.ok(sent.indexOf('settings.save') >= 0 && sent.indexOf('settings.save') < sent.indexOf('ops'), '버튼 먼저: ' + sent.join(','));
+  await page.waitForFunction(() => localStorage.getItem('bl.outbox') === '[]' && localStorage.getItem('bl.buttonsq') === null);
+  await card.locator('.now[data-item="터미타임"]').waitFor();
+  assert.equal(await card.locator('.now[data-item="터미타임"] .lab').innerText().then((t) => /시작$/.test(t)), true, '진행 중 그대로');
+  await page.unroute(srv.execUrl, slow);
+  assert.deepEqual(errors, []);
+});
+
+test('버튼: 시트의 버튼 줄에 모르는 아이콘이 있어도 홈·태블릿·오늘·설정이 그려지고 별 아이콘으로', async () => {
+  const { fam, babies } = await boot();
+  await api(srv, 'settings.save', { k: fam.k, settings: { buttons: [...BASE8, { id: 'c1', name: '터미타임', icon: 'blocks', kind: 'time', on: true }] } });
+  assert.equal((await api(srv, 'settings.save', { k: fam.k, settings: { buttons: [...BASE8, { id: 'c2', name: '놀이', icon: 'rocket', kind: 'once', on: true }] } })).err, 'bad_request', '서버는 모르는 아이콘을 막음');
+  // 시트를 손으로 고친 것처럼(또는 새 판의 아이콘)
+  const sh = srv.google.ss.getSheetByName('설정');
+  const key = [...sh.cells].find(([, v]) => v === '버튼')[0].split(',');
+  sh._set(+key[0], +key[1] + 1, JSON.stringify([...BASE8, { id: 'c1', name: '터미타임', icon: 'rocket', kind: 'time', on: true }]));
+  const t = Date.now() - 3600e3;
+  await addRecs(srv, fam.k, [{ babyId: babies[0].id, item: '터미타임', start: t, end: t + 15 * 60e3 }]);
+  const { page, errors } = await phone(fam.k);
+  const a = page.locator('.baby').first().locator('.a8[data-item="터미타임"]');
+  await a.waitFor();
+  assert.equal(await a.locator('svg').count(), 1);
+  await page.locator('.tabbar button', { hasText: '오늘' }).click();
+  await page.locator('[data-view=today]').getByRole('button', { name: '목록', exact: true }).click();
+  await page.locator('.tl .it', { hasText: '터미타임' }).waitFor();
+  await gotoButtons(page);
+  await page.locator('[data-btn="c1"] .ri svg').waitFor();
+  const tab = await phone(fam.k, { width: 1180, height: 820 });
+  await tab.page.locator('.tcard').first().locator('.tl8[data-item="터미타임"]').waitFor();
+  assert.deepEqual(tab.errors, []);
+  assert.deepEqual(errors, []);
+});
+
+test('버튼: 새 글 버튼(종류 글)은 누르면 글 창 → 저장하면 항목 = 버튼 이름, 글 = memo', async () => {
+  const { fam, babies } = await boot();
+  await api(srv, 'settings.save', { k: fam.k, settings: { buttons: [...BASE8, { id: 'c1', name: '일기', icon: 'book', kind: 'memo', on: true }] } });
+  const { page, errors } = await phone(fam.k);
+  const card = page.locator('.baby').first();
+  await card.locator('.a8[data-item="일기"]').click();
+  const sh = sheet(page);
+  await sh.waitFor();
+  assert.equal(await sh.locator('.shh h4').innerText(), '하준 일기');
+  assert.equal(await btn(sh, '모아보기').count(), 0, '모아보기는 특이사항만');
+  await sh.getByLabel('일기', { exact: true }).fill('처음 뒤집기');
+  await btn(sh, '저장').click();
+  await toast(page).filter({ hasText: '하준 일기 저장' }).waitFor();
+  const rec = await until(async () => (await pull(fam.k)).records.find((r) => r.item === '일기' && !r.deleted));
+  assert.deepEqual([rec.babyId, rec.memo], [babies[0].id, '처음 뒤집기']);
+  assert.deepEqual(errors, []);
+});

@@ -78,6 +78,9 @@ const BASE_BUTTONS = [
 ];
 const BUTTON_KINDS = ['time', 'once', 'value', 'memo'];
 const RESERVED_ITEMS = ['유축수유', '유축', '약', '키', '메모', '키몸무게'];
+// 새 버튼에 쓸 수 있는 아이콘(앱 ui/icons.js의 CUSTOM_ICONS + 기본 버튼 아이콘). 모르는 이름이면 앱이 그릴 수 없음.
+const BUTTON_ICONS = ['blocks', 'bath', 'stroller', 'pill', 'bowl', 'diaper', 'book', 'music', 'star', 'heart', 'hand', 'bottle2',
+  'bottle', 'breast', 'moon', 'drop', 'poo', 'temp', 'scale', 'note'];
 const MAX_BUTTONS = 24;
 
 function buttonsParse_(v) {
@@ -113,19 +116,40 @@ function buttonsValid_(list) {
     if (len < 1 || len > 6 || /\s/.test(name) || names[name] || baseIds.indexOf(name) >= 0 || RESERVED_ITEMS.indexOf(name) >= 0) return null;
     names[name] = true;
     if (BUTTON_KINDS.indexOf(x.kind) < 0) return null;
-    if (typeof x.icon !== 'string' || !/^[a-z0-9]{1,20}$/.test(x.icon)) return null;
+    if (BUTTON_ICONS.indexOf(x.icon) < 0) return null;
     const b = { id: x.id, name: name, icon: x.icon, kind: x.kind };
     if (x.kind === 'value') {
       const unit = typeof x.unit === 'string' ? x.unit.trim() : '';
       const step = x.step;
       if (Array.from(unit).length < 1 || Array.from(unit).length > 6) return null;
-      if (typeof step !== 'number' || !isFinite(step) || step <= 0 || step > 1000 || Math.round(step * 100) !== step * 100) return null;
+      if (typeof step !== 'number' || !isFinite(step) || step <= 0 || step > 1000 || Math.abs(Math.round(step * 100) - step * 100) > 1e-6) return null;
       b.unit = unit; b.step = step;
     }
     b.on = x.on;
     out.push(b);
   }
   if (baseIds.some(function (id) { return !ids[id]; })) return null;
+  return out;
+}
+
+// 보낸 목록을 저장된 목록과 합침(오래된·인터넷 없던 기기의 목록이 남의 버튼을 지우지 않게).
+// 이미 저장된 새 버튼은 이름·아이콘·종류·단위·간격이 그대로(켜기·순서만 바뀜), 빠졌으면 저장된 켜짐 그대로 맨 뒤에 다시 붙임.
+function buttonsMerge_(list, saved) {
+  if (!Array.isArray(list)) return list;
+  const mine = (saved || []).filter(function (b) { return b && !b.base && typeof b.id === 'string'; });
+  const fixed = function (o, on) {
+    const b = { id: o.id, name: o.name, icon: BUTTON_ICONS.indexOf(o.icon) >= 0 ? o.icon : 'star', kind: o.kind };
+    if (o.kind === 'value') { b.unit = o.unit; b.step = o.step; }
+    b.on = on;
+    return b;
+  };
+  const out = list.map(function (x) {
+    const o = x && typeof x === 'object' ? mine.filter(function (m) { return m.id === x.id; })[0] : null;
+    return o ? fixed(o, x.on) : x;
+  });
+  mine.forEach(function (o) {
+    if (!list.some(function (x) { return x && x.id === o.id; })) out.push(fixed(o, o.on !== false));
+  });
   return out;
 }
 
