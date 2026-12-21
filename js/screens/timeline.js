@@ -8,7 +8,7 @@ import { TIMED } from '../rules.js';
 import { babyVars, pooText } from './home/common.js';
 
 const MIN = 60e3, DAY = 24 * 3600e3;
-const ICON = { 분유: 'bottle', 모유: 'breast', 수면: 'moon', 소변: 'drop', 대변: 'poo', 유축수유: 'bottle', 유축: 'breast' };
+const ICON = { 분유: 'bottle', 모유: 'breast', 수면: 'moon', 소변: 'drop', 대변: 'poo', 유축수유: 'bottle', 유축: 'breast', 체온: 'temp' };
 
 /** 그 날(day 0시~24시)에 걸치는 기록, 시작이 늦은 것부터 */
 export function dayRecords(records, ids, day, now) {

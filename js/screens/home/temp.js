@@ -30,3 +30,12 @@ export function openTemp(baby) {
     onSave: (value) => saved(baby, sync.addRecord({ babyId: baby.id, item: '체온', start: now, value }), `${baby.name} 체온 ${value.toFixed(1)}도 저장`, hm(now)),
   });
 }
+
+/** 태블릿 버튼(체온). 폰은 줄(tempRow)을 쓰고 이 버튼은 태블릿 배치에서만 보임. 보기 권한이면 누를 수 없음. */
+export function tempButton(baby, now, editable) {
+  const x = lastTemp(baby.id);
+  const v = x ? Number(x.value) : null;
+  const val = h('span', { class: 'tv num' + (v !== null && v >= FEVER ? ' hot' : '') }, x ? `${relDay(x.start, now)} ${hm(x.start)} · ${v.toFixed(1)}도` : '기록 없음');
+  const kids = [h('span', { class: 'ti', html: icon('temp') }), h('b', {}, '체온'), val];
+  return editable ? h('button', { type: 'button', class: 'tb2 tap', 'data-tbtn': 'temp', onclick: () => openTemp(baby) }, kids) : h('div', { class: 'tb2 ro', 'data-tbtn': 'temp' }, kids);
+}

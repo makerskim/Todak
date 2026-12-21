@@ -4,7 +4,7 @@ import * as store from '../store.js';
 import { h } from '../ui/dom.js';
 import { dateTitle, clock } from '../time.js';
 import { visibleBabies, canEdit, sheetOpen, setOnSheetClosed, MIN } from './home/common.js';
-import { babyCard } from './home/card.js';
+import { babyCard, wideQ } from './home/card.js';
 import { tapItem, stop, editStart, pickEnd, setRerender } from './home/actions.js';
 import { openMore } from './home/more.js';
 
@@ -60,11 +60,13 @@ registerScreen('home', {
     setRerender(schedule);
     setOnSheetClosed(() => { if (dirty) schedule(); });
     unsub = store.subscribe(schedule);
+    wideQ.addEventListener('change', schedule);
     timer = setInterval(tick, 1000);
     render();
   },
   unmount() {
     unsub?.(); unsub = null;
+    wideQ.removeEventListener('change', schedule);
     clearInterval(timer); timer = null;
     root = null;
   },
