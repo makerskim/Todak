@@ -1,5 +1,5 @@
-// 더보기(카드 머리의 … 버튼): 유축수유·유축(ml 눈금), 체온, 약, 키몸무게, 메모. 지난 기록 추가는 setMoreExtras로 붙음(Task 12).
-// 저장 모양: 체온 value(°C) / 약 memo(이름) / 키몸무게 value(몸무게 kg) + memo "키 52cm" / 유축수유·유축 ml / 메모 memo.
+// 더보기(카드 머리의 … 버튼): 유축수유·유축(ml 눈금), 약, 키몸무게, 메모. 지난 기록 추가는 setMoreExtras로 붙음(Task 12).
+// 저장 모양: 약 memo(이름) / 키몸무게 value(몸무게 kg) + memo "키 52cm" / 유축수유·유축 ml / 메모 memo.
 import * as sync from '../../sync.js';
 import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
@@ -12,7 +12,7 @@ let extras = null;
 /** Task 12: setMoreExtras((baby) => [{label:'지난 기록 추가', run(){...}}]) — 더보기 창 끝에 줄을 더함 */
 export function setMoreExtras(fn) { extras = typeof fn === 'function' ? fn : null; }
 
-const ITEMS = ['유축수유', '유축', '체온', '약', '키몸무게', '메모'];
+const ITEMS = ['유축수유', '유축', '약', '키몸무게', '메모'];
 
 export function openMore(baby) {
   const now = Date.now();
@@ -22,7 +22,7 @@ export function openMore(baby) {
     h('div', { class: 'fields' }, ITEMS.map((it) => row(it, () => OPEN[it](baby))), more.map((x) => row(x.label, () => x.run(baby))))));
 }
 
-const saved = (baby, rec, title, sub) => toast(title, { sub, actions: [{ label: '취소', fn: () => { sync.deleteRecord(rec.id); toast(`${title.replace(/ 저장$/, '')} 취소`); } }] });
+export const saved = (baby, rec, title, sub) => toast(title, { sub, actions: [{ label: '취소', fn: () => { sync.deleteRecord(rec.id); toast(`${title.replace(/ 저장$/, '')} 취소`); } }] });
 
 function mlItem(baby, item) {
   const now = Date.now();
@@ -53,9 +53,6 @@ function formSheet(baby, item, fields, check, save) {
 const OPEN = {
   '유축수유': (b) => mlItem(b, '유축수유'),
   '유축': (b) => mlItem(b, '유축'),
-  '체온': (b) => formSheet(b, '체온', [{ label: '체온', placeholder: '36.5', mode: 'decimal' }],
-    ([t]) => inRange(num(t), 30, 45),
-    ([t], now) => { const value = num(t); saved(b, sync.addRecord({ babyId: b.id, item: '체온', start: now, value }), `${b.name} 체온 ${value}도 저장`, hm(now)); }),
   '약': (b) => formSheet(b, '약', [{ label: '약 이름', placeholder: '예: 해열제' }],
     ([n]) => !!n.trim(),
     ([n], now) => { const memo = n.trim(); saved(b, sync.addRecord({ babyId: b.id, item: '약', start: now, memo }), `${b.name} 약 저장`, `${hm(now)} · ${memo}`); }),

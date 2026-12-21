@@ -3,14 +3,17 @@ import { h, whenLaid, dragScroll } from './dom.js';
 
 const TICK = 12;
 
-/** mlRuler(el, {value, max:300, step:10, onChange(v)}) -> {get(), set(v)} */
-export function mlRuler(el, { value = 0, max = 300, step = 10, onChange } = {}) {
+/**
+ * mlRuler(el, {value, min:0, max:300, step:10, label:50, fmt, onChange(v)}) -> {get(), set(v)}
+ * label: 이 값의 배수마다 긴 눈금 + 숫자(fmt(v)). 체온은 소수 오차를 피하려고 10배 한 정수(340~420, step 1, label 10)로 씀.
+ */
+export function mlRuler(el, { value = 0, min = 0, max = 300, step = 10, label = 50, fmt = String, onChange } = {}) {
   el.classList.add('ruler'); el.innerHTML = '';
   const ticks = [];
-  for (let v = max; v >= 0; v -= step) ticks.push(h('div', { class: 'tk' + (v % 50 === 0 ? ' m' : '') }, v % 50 === 0 ? h('span', {}, String(v)) : null));
+  for (let v = max; v >= min; v -= step) ticks.push(h('div', { class: 'tk' + (v % label === 0 ? ' m' : '') }, v % label === 0 ? h('span', {}, fmt(v)) : null));
   const rs = h('div', { class: 'rs' }, h('div', { class: 'pad' }), ticks, h('div', { class: 'pad' }));
   el.append(rs, h('div', { class: 'mark' }));
-  const get = () => Math.max(0, Math.min(max, max - Math.round(rs.scrollTop / TICK) * step));
+  const get = () => Math.max(min, Math.min(max, max - Math.round(rs.scrollTop / TICK) * step));
   let last = value;
   rs.addEventListener('scroll', () => {
     const v = get();

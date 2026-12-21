@@ -88,7 +88,7 @@ async function homeViews(page, A, label = '') {
   await more();
   await waitSheet(page, '하준 더보기');
   await A.check(page, L('홈 더보기'));
-  for (const item of ['유축수유', '유축', '체온', '약', '키몸무게', '메모', '지난 기록 추가']) {
+  for (const item of ['유축수유', '유축', '약', '키몸무게', '메모', '지난 기록 추가']) {
     await top(page).locator('.fields .f').filter({ has: page.locator('b', { hasText: new RegExp(`^${item}$`) }) }).click();
     const title = item === '지난 기록 추가' ? item : (item === '유축' ? '유축' : `하준 ${item}`);
     await waitSheet(page, title);

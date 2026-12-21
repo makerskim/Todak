@@ -1,10 +1,11 @@
-// 아기 카드(시안 ③): 머리(사진·이름·D+일), 진행 중 줄(여럿 가능) 또는 최근 기록, 버튼 5개, 특이사항 줄.
+// 아기 카드(시안 ③): 머리(사진·이름·D+일), 진행 중 줄(여럿 가능) 또는 최근 기록, 버튼 5개, 체온 줄, 특이사항 줄.
 import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { hm, clock, dPlus, milestone, ago } from '../../time.js';
 import { overdue, OVERDUE_MIN } from '../../rules.js';
 import { babyVars, ava, liveOf, latest, recText, FEEDS, button, MIN } from './common.js';
 import { memoRow } from './memo.js';
+import { tempRow } from './temp.js';
 
 const ACTS = [['분유', 'bottle'], ['모유', 'breast'], ['수면', 'moon'], ['소변', 'drop'], ['대변', 'poo']];
 
@@ -29,6 +30,7 @@ export function babyCard(baby, ctx) {
       type: 'button', class: 'a tap' + (live.some((r) => r.item === item) ? ' on' : ''), 'data-item': item,
       onclick: () => on.tap(baby, item),
     }, h('span', { class: 'ab', html: icon(ic) }), h('span', {}, item)))) : null,
+    tempRow(baby, now, editable),
     memoRow(baby, now, editable));
   return card;
 }

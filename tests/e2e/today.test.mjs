@@ -404,7 +404,7 @@ test('홈 더보기에 [지난 기록 추가]가 있고 누르면 그 아기의 
   await seed();
   const { page, errors } = await phone();
   await page.locator('.baby', { has: page.locator('.bn', { hasText: /^서아$/ }) }).getByRole('button', { name: '더보기', exact: true }).click();
-  assert.deepEqual(await sheets(page).locator('.fields .f').allInnerTexts(), ['유축수유', '유축', '체온', '약', '키몸무게', '메모', '지난 기록 추가']);
+  assert.deepEqual(await sheets(page).locator('.fields .f').allInnerTexts(), ['유축수유', '유축', '약', '키몸무게', '메모', '지난 기록 추가']);
   await btn(sheets(page), '지난 기록 추가').click();
   await page.locator('.sheet .shh h4', { hasText: '지난 기록 추가' }).waitFor();
   assert.equal(await top(page).locator('.chips.who .sel').innerText(), '서아');
