@@ -92,7 +92,8 @@ export const pooText = (poo) => String(poo || '').split('/').filter(Boolean).joi
  */
 export function doneText(r, now) {
   if (TIMED.includes(r.item) && r.end !== null) {
-    const since = `${hm(r.start)} – ${hm(r.end)}`, dur = durText((r.end - r.start) / MIN);
+    const day = relDay(r.start, now);
+    const since = `${day === '오늘' ? '' : day + ' '}${hm(r.start)} – ${hm(r.end)}`, dur = durText((r.end - r.start) / MIN);
     return typeof r.ml === 'number' ? { since, main: `${r.ml}ml`, small: dur } : { since, main: dur, small: '' };
   }
   const day = relDay(r.start, now);
@@ -102,10 +103,10 @@ export function doneText(r, now) {
   const a = now - r.start < MIN ? '방금' : ago(now - r.start);
   if (typeof r.ml === 'number') return { since, main: `${r.ml}ml`, small: a };
   if (r.item === '체온' && num) return { since, main: `${v.toFixed(1)}도`, small: a, hot: v >= 38 };
-  if (r.item === '체중' && num) return { since, main: `${v}kg`, small: a };
+  if (r.item === '체중' && num) return { since, main: `${v.toFixed(2)}kg`, small: a };
   if (r.item === '키몸무게' && num) return { since, main: `${v}kg`, small: a };
   if (r.item === '키' && num) return { since, main: `${v}cm`, small: a };
   if (r.item === '대변' && r.poo) return { since, main: pooText(r.poo), small: a };
-  if (r.memo) return { since, main: r.memo, small: '' };
+  if (r.memo) return { since, main: r.memo, small: '', text: true };
   return { since, main: a, small: '' };
 }
