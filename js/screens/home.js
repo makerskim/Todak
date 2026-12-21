@@ -7,10 +7,13 @@ import { visibleBabies, canEdit, sheetOpen, setOnSheetClosed, MIN } from './home
 import { babyCard } from './home/card.js';
 import { tapItem, stop, editRecord, setRerender } from './home/actions.js';
 import { openMore } from './home/more.js';
+import { tabletHome } from './home/tablet.js';
+import { TABLET_MIN } from './home/layout.js';
 
 export { setMoreExtras } from './home/more.js';
 
-let root = null, unsub = null, timer = null, queued = false, dirty = false, lastMin = 0, bump = null;
+let root = null, unsub = null, timer = null, queued = false, dirty = false, lastMin = 0, bump = null, rzTimer = null, viewKey = '';
+const isTablet = () => matchMedia(`(min-width:${TABLET_MIN}px)`).matches;
 
 const on = {
   tap: (baby, btn) => { bump = { id: baby.id, item: btn.id }; tapItem(baby, btn); schedule(); },
@@ -29,10 +32,12 @@ function render() {
   const editable = canEdit();
   const ctx = { now, editable, on, onLoad: schedule };
   const babies = visibleBabies();
-  root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'date' }, dateTitle(now)),
+  viewKey = `${isTablet()}:${innerWidth}x${innerHeight}`;
+  if (isTablet()) root.replaceChildren(tabletHome(babies, { ...ctx, title: dateTitle(now) }, innerWidth, innerHeight));
+  else root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'date' }, dateTitle(now)),
     h('div', { class: 'babies' }, babies.map((b) => babyCard(b, ctx)))));
   if (bump) {
-    const ab = root.querySelector(`.baby[data-baby="${CSS.escape(bump.id)}"] .a8[data-item="${bump.item}"]`);
+    const ab = root.querySelector(`[data-baby="${CSS.escape(bump.id)}"] :is(.a8,.tl8)[data-item="${bump.item}"]`);
     bump = null;
     if (ab) { ab.classList.remove('bump'); void ab.offsetWidth; ab.classList.add('bump'); }
   }
@@ -47,7 +52,13 @@ function schedule() {
 function tick() {
   const now = Date.now();
   if (Math.floor(now / MIN) !== lastMin || (dirty && !sheetOpen())) return render();
-  root?.querySelectorAll('.now .val[data-start]').forEach((e) => { e.textContent = clock(now - Number(e.dataset.start)); });
+  root?.querySelectorAll('.now .val[data-start], .lv .tm[data-start]').forEach((e) => { e.textContent = clock(now - Number(e.dataset.start)); });
+}
+
+// 창 크기·돌림이 바뀌면 배치를 다시 맞춤(잠깐 모았다가 한 번)
+function onResize() {
+  clearTimeout(rzTimer);
+  rzTimer = setTimeout(() => { if (root && viewKey !== `${isTablet()}:${innerWidth}x${innerHeight}`) schedule(); }, 60);
 }
 
 registerScreen('home', {
@@ -57,11 +68,13 @@ registerScreen('home', {
     setOnSheetClosed(() => { if (dirty) schedule(); });
     unsub = store.subscribe(schedule);
     timer = setInterval(tick, 1000);
+    addEventListener('resize', onResize);
     render();
   },
   unmount() {
     unsub?.(); unsub = null;
     clearInterval(timer); timer = null;
+    removeEventListener('resize', onResize); clearTimeout(rzTimer);
     root = null;
   },
 });

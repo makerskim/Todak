@@ -1,0 +1,87 @@
+// 태블릿 홈 배치 계산(9판 시안 design/9판.html 의 plan·tsize 그대로). 순수 함수: 창 크기와 아기 수만 받아 숫자를 돌려줌.
+//   stack: 프로필 / 진행 칸(남는 높이) / 오늘 합계 / 타일      — 좁고 높은 칸
+//   strip: [프로필 | 진행 칸] / 타일                            — 넓고 낮은 칸
+//   side : 왼쪽 [프로필 · 진행 칸]  오른쪽 [오늘 합계 · 타일]    — 아주 넓고 낮은 칸
+//   side1: 왼쪽 [큰 프로필 · 오늘 합계]  오른쪽 [진행 칸 · 타일]  — 아기 1명 가로 화면
+// 타일은 늘 정사각형 4×2. 칸 안의 내용 폭 = 타일 폭이라 모든 줄의 양 끝이 맞음.
+
+export const TABLET_MIN = 768;
+const LIVE_MIN = 56; // 진행 칸 한 줄의 가장 낮은 높이(누르는 곳 40 + 여백)
+
+/**
+ * n: 아기 수, W·H: 창 크기, o.k: 한 아기가 한꺼번에 진행 중인 항목의 최대 수(≥1), o.tab: 아래 탭 막대 높이
+ * 5명 이상은 칸 높이를 고정하고(minCh) 문서가 위아래로만 늘어남.
+ */
+export function plan(n, W, H, o = {}) {
+  const k = Math.max(1, o.k || 1), tab = o.tab || 64;
+  const land = W > H;
+  const op = 24, top = 56, ob = 16;
+  let cols, rows, shape, cg = 16;
+  if (land) {
+    if (n === 1) [cols, rows, shape] = [1, 1, 'side1'];
+    else if (n === 2) [cols, rows, shape] = [2, 1, 'stack'];
+    else if (n === 3) [cols, rows, shape] = [1, 3, 'side'];
+    else [cols, rows, shape] = [2, Math.ceil(n / 2), 'strip'];
+  } else if (n === 1) [cols, rows, shape] = [1, 1, 'stack'];
+  else if (n === 2) [cols, rows, shape] = [1, 2, 'strip'];
+  else [cols, rows, shape] = [1, n, 'side'];
+  if (rows >= 3) cg = 12;
+  const scroll = n > 4;
+  const AW = W - op * 2;
+  const AH = scroll ? rows * (land ? 360 : 260) + (rows - 1) * cg : H - top - tab - ob;
+  const cw = (AW - cg * (cols - 1)) / cols, ch = (AH - cg * (rows - 1)) / rows;
+  const cp = ch < 240 ? 14 : (cw < 600 || ch < 400) ? 16 : 20;
+  const iw = cw - cp * 2, ih = ch - cp * 2;
+  const ig = cp < 20 ? 12 : 16;
+  let g = 12, t, sw = 0, cwid, liveH, sumH = 64, prof = 56, showSum = false, sumPos = '', leftMode = '';
+  const fit = (w, h) => Math.floor(Math.min((w - 3 * g) / 4, (h - g) / 2));
+  if (shape === 'stack') {
+    prof = n === 1 ? 72 : 56;
+    t = fit(iw, 9999);
+    const rest = ih - prof - (2 * t + g) - ig * 2;
+    if (n === 1) { sumH = 112; showSum = true; }
+    else if (rest - sumH - ig >= 200) showSum = true;
+    liveH = rest - (showSum ? sumH + ig : 0);
+    cwid = 4 * t + 3 * g;
+  } else if (shape === 'strip') {
+    const stripH = Math.max(ch < 400 ? 72 : 96, k > 1 ? k * LIVE_MIN + (k - 1) * 8 : 0);
+    prof = stripH;
+    t = fit(iw, ih - stripH - ig); if (t < 110) { g = 8; t = fit(iw, ih - stripH - ig); }
+    cwid = k > 1 ? iw : 4 * t + 3 * g; // 진행 칸이 여럿이면 머리 줄이 칸 폭 전체를 씀(타일은 가운데)
+    liveH = stripH; sw = cwid < 560 ? 136 : 224;
+  } else if (shape === 'side') {
+    if (ih < 200) g = 8;
+    showSum = n === 3 && !land;               // 세로 화면 3명: 합계를 타일 위에
+    t = fit(9999, ih - (showSum ? sumH + ig : 0));
+    const R = 4 * t + 3 * g; sw = iw - R - ig; cwid = iw;
+    leftMode = sw >= 560 ? 'wide' : 'tall';
+    if (leftMode === 'wide') { showSum = true; sumPos = 'left'; } else sumPos = showSum ? 'right' : '';
+    liveH = leftMode === 'wide' ? ih : ih - prof - ig;
+  } else { // side1
+    sw = 300; t = fit(iw - sw - ig, 9999); liveH = ih - (2 * t + g) - ig; prof = liveH; cwid = iw; showSum = true;
+  }
+  return { n, k, land, op, top, tab, cg, ob, cols, rows, shape, cw, ch, cp, iw, ih, ig, g, t, sw, cwid, liveH, sumH, prof, showSum, sumPos, leftMode, scroll, AH };
+}
+
+/** 타일 크기별 글자: XL ≥170 · L ≥140 · M ≥110 · S ≥86 (두 줄) · XS (한 줄) */
+export const tsize = (t) => t >= 170 ? 'XL' : t >= 140 ? 'L' : t >= 110 ? 'M' : t >= 86 ? 'S' : 'XS';
+// [아이콘, 이름, 값, 때, 이름 위 간격, 값 위 간격, 안쪽 여백]
+const TS = { XL: [40, 20, 17, 14, 10, 6, 12], L: [36, 17, 15, 13, 8, 6, 10], M: [30, 15, 13, 12, 6, 5, 8], S: [22, 13, 12, 12, 3, 2, 4], XS: [22, 13, 12, 12, 3, 2, 4] };
+
+/** 한 칸 안의 크기들(CSS 변수로 내보냄). 진행 칸이 여럿이면 항목 하나가 쓰는 높이로 줄여 잡음. */
+export function sizes(L) {
+  const sz = tsize(L.t), [iz, lz, vz, wz, ig2, vg, tp] = TS[sz];
+  const tr = L.t >= 110 ? 20 : 16;
+  const gap = 8;
+  const perH = (L.liveH - (L.k - 1) * gap) / L.k;
+  const heroW = L.shape === 'side1' ? L.iw - L.sw - L.ig : L.shape === 'side' ? (L.leftMode === 'wide' ? L.sw - 240 - L.ig : L.sw) : L.cwid;
+  const forced = L.shape === 'side1' || (L.shape === 'side' && L.leftMode === 'wide');
+  const hero = L.shape !== 'strip' && (perH >= 150 || (forced && L.k === 1));
+  const inline = !hero;
+  const compact = perH < 72;
+  const tz = inline ? (compact ? 24 : perH >= 90 ? 40 : L.sw < 200 ? 28 : 32) : Math.max(36, Math.min(56, Math.floor(heroW / 6.5), Math.floor(perH * .3)));
+  const pz = L.shape === 'side1' ? 96 : L.shape === 'strip' ? (L.liveH >= 90 ? 64 : 48) : (L.prof >= 72 ? 64 : 48);
+  const nz = pz >= 64 ? 24 : 20;
+  const hg = perH < 230 ? 8 : 16;
+  return { sz, iz, lz, vz, wz, ig2, vg, tp, tr, tz, pz, nz, hg, perH, heroW, hero, inline, compact, gap, lvs: L.liveH < 230, cmpct: L.sw < 200 && L.shape === 'strip' };
+}
