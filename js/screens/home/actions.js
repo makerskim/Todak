@@ -23,7 +23,7 @@ const OPEN = { 체온: openTemp, 체중: openWeight, 특이사항: openWrite };
 /** 버튼 하나를 누름. btn: buttons.js의 정의 */
 export function tapItem(baby, btn) {
   const item = itemOf(btn);
-  if (btn.kind === 'value' || btn.kind === 'memo') return btn.base ? OPEN[item]?.(baby) : btn.kind === 'value' ? openValue(baby, btn) : undefined;
+  if (btn.kind === 'value' || btn.kind === 'memo') return btn.base ? OPEN[item]?.(baby) : btn.kind === 'value' ? openValue(baby, btn) : openWrite(baby, item);
   const now = Date.now();
   if (btn.kind === 'once' && !btn.base) { // 새 한 번 버튼: 바로 기록 + [취소]
     const rec = sync.addRecord({ babyId: baby.id, item, start: now });

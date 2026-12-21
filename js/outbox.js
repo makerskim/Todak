@@ -16,6 +16,8 @@ let timer = null;
 let onNeedPull = null;
 let afterApply = null;
 let onDropped = null;
+let beforeSend = null;
+let held = null;
 
 function persist() { const s = ls(); if (s) s.setItem(KEY, JSON.stringify(queue)); }
 
@@ -34,6 +36,10 @@ export function setOnNeedPull(fn) { onNeedPull = fn; }
 export function setAfterApply(fn) { afterApply = fn; }
 /** 권한이 내려가 보낼 목록을 버렸을 때 부를 함수(n개) */
 export function setOnDropped(fn) { onDropped = fn; }
+/** 기록보다 먼저 보낼 것(새 버튼 목록): 다 보냈으면 true. 못 보냈으면 기록도 조금 뒤 다시(새 버튼 기록이 bad_item으로 지워지지 않게) */
+export function setBeforeSend(fn) { beforeSend = fn; }
+/** 아직 못 보낸 버튼 목록이 있는지: 있으면 bad_item 거절도 되돌리지 않고 다시 보냄 */
+export function setHeld(fn) { held = fn; }
 
 // undo = { remove: [id], restore: [rec] }: 서버가 거절하면 사본을 이 모양으로 되돌림(op와 함께 저장).
 export function enqueue(op, undo) {
@@ -123,6 +129,11 @@ function dropAll() {
 
 async function run(max) {
   let needPull = false;
+  if (queue.length && beforeSend) {
+    let ok = false;
+    try { ok = await beforeSend(); } catch (e) { ok = false; }
+    if (!ok) { failures++; scheduleRetry(); return; }
+  }
   while (queue.length) {
     const batch = cutBatch(max);
     let out;
@@ -151,6 +162,7 @@ async function run(max) {
       const res = byId.get(op.opId);
       if (!res) { retry = true; continue; } // 답이 없으면 목록에 남겨 다시 보냄
       if (!res.ok && res.err === 'server') { retry = true; continue; } // 일시 오류는 다시 보냄
+      if (!res.ok && res.err === 'bad_item' && held && held()) { retry = true; continue; } // 새 버튼이 아직 서버에 없음: 버튼 목록을 보낸 뒤 다시
       done.add(op.opId);
       if (res.ok) applyResult(op, res);
       else { undoOp(op); needPull = true; } // 서버가 거절: 되돌리고 버린 뒤 받아와 바로잡음

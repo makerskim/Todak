@@ -2,6 +2,7 @@
 // kind: time(시작/종료) · once(누르면 바로 기록) · value(눈금 창) · memo(글 창). 새 버튼의 기록 항목 = 버튼 이름.
 import * as store from '../../store.js';
 import { TIMED } from '../../rules.js';
+import { iconNames } from '../../ui/icons.js';
 
 export const BUTTONS = [
   { id: '분유', name: '분유', icon: 'bottle', kind: 'time' },
@@ -33,7 +34,8 @@ export function parseButtons(raw) {
     if (base) { out.push({ ...base, on: x.on !== false }); seen.add(x.id); continue; }
     const name = typeof x.name === 'string' ? x.name.trim() : '';
     if (!name || !KINDS.includes(x.kind) || RESERVED.includes(name) || out.some((b) => b.name === name)) continue;
-    const b = { id: x.id, name, icon: typeof x.icon === 'string' ? x.icon : 'star', kind: x.kind, on: x.on !== false };
+    // 모르는 아이콘(새 판의 아이콘·손으로 고친 시트)은 별로: 그리다 멈추지 않게
+    const b = { id: x.id, name, icon: iconNames.includes(x.icon) ? x.icon : 'star', kind: x.kind, on: x.on !== false };
     if (x.kind === 'value') { b.unit = String(x.unit || ''); b.step = Number(x.step) > 0 ? Number(x.step) : 1; }
     out.push(b); seen.add(x.id);
   }
