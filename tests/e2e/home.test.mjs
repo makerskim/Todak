@@ -5,6 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from './pw.mjs';
 import { startServer } from './server.mjs';
 import { setupFamily, joinAs, seedBabies, addRecs, serverRecs, openPhone, noHScroll } from './helpers.mjs';
+import { settle } from './audit-lib.mjs';
 
 const SHOTS = '/tmp/claude-0/s/454356523940/scratchpad/';
 mkdirSync(SHOTS, { recursive: true });
@@ -49,9 +50,20 @@ async function until(fn, ms = 8000) {
 }
 const recsOf = async (item, babyId) => (await serverRecs(srv, fam.k)).filter((r) => r.item === item && (!babyId || r.babyId === babyId));
 const RANGE = /^\d\d:\d\d – \d\d:\d\d · (\d+시간( \d+분)?|\d+분)$/;
+// 바퀴를 by칸 돌리고, 스크롤 이벤트가 처리되어 그 칸이 골라진 상태가 될 때까지 기다림(잠 자기 없이 상태로)
 async function wheelMove(page, col, by) {
-  await sheet(page).locator(`.wheel .col.${col}`).evaluate((c, n) => { c.scrollTop += n * 40; }, by);
-  await page.waitForTimeout(120);
+  await settle(page); // 창이 올라오는 움직임이 끝난 뒤(도는 중에는 버튼이 화면 밖에 있음)
+  const c = sheet(page).locator(`.wheel .col.${col}`);
+  const to = await c.evaluate((el, n) => {
+    const i = Math.max(0, Math.min(el.querySelectorAll('.w8').length - 1, Math.round(el.scrollTop / 40) + n));
+    el.scrollTop = i * 40;
+    return i;
+  }, by);
+  await page.waitForFunction(([cls, i]) => {
+    const s = [...document.querySelectorAll('.sheet:not(.closing)')].pop();
+    const el = s && s.querySelector(`.wheel .col.${cls}`);
+    return !!el && Math.round(el.scrollTop / 40) === i && el.querySelectorAll('.w8')[i].classList.contains('on');
+  }, [col, to]);
 }
 
 test('수면: 누르면 0.1초 안에 아기 색과 진행 중 칸, 다시 누르면 저장, [취소]는 누르기 전으로', async () => {
@@ -462,10 +474,11 @@ test('화면: 날짜, D+49, 백일까지 51일, 숨긴 아기 없음, 375 밝게
     assert.equal(await page.locator('[data-view="home"] .date').innerText(), '12월 20일 일요일');
     assert.equal(await card(page, '하준').locator('.bsub').textContent(), 'D+49백일까지 51일');
     await noHScroll(page);
-    // 누르는 곳 40px 이상, 글자 12px 이상
+    // 누르는 곳 40px 이상, 글자 12px 이상. 등장 움직임(rise)이 도는 중에는 변환 때문에 39.99999처럼 나오므로 끝난 뒤, 소수점은 반올림해 잼
+    await settle(page);
     const bad = await page.evaluate(() => {
       const out = [];
-      for (const b of document.querySelectorAll('[data-view="home"] button')) { const r = b.getBoundingClientRect(); if (r.width < 40 || r.height < 40) out.push('tap ' + b.textContent + ' ' + r.width + 'x' + r.height); }
+      for (const b of document.querySelectorAll('[data-view="home"] button')) { const r = b.getBoundingClientRect(); if (r.width < 39.5 || r.height < 39.5) out.push('tap ' + b.textContent + ' ' + r.width + 'x' + r.height); }
       for (const e of document.querySelectorAll('[data-view="home"] *')) { if (e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12) out.push('font ' + e.textContent); }
       return out;
     });

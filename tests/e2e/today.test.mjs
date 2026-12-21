@@ -5,6 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from './pw.mjs';
 import { startServer } from './server.mjs';
 import { setupFamily, joinAs, seedBabies, addRecs, serverRecs, openPhone, noHScroll } from './helpers.mjs';
+import { settle } from './audit-lib.mjs';
 
 const SHOTS = '/tmp/claude-0/s/454356523940/scratchpad/';
 mkdirSync(SHOTS, { recursive: true });
@@ -61,9 +62,20 @@ async function until(fn, ms = 8000) {
   while (Date.now() - t < ms) { last = await fn(); if (last) return last; await new Promise((r) => setTimeout(r, 150)); }
   assert.fail('기다려도 안 됨: ' + JSON.stringify(last));
 }
+// 바퀴를 by칸 돌리고, 스크롤 이벤트가 처리되어 그 칸이 골라진 상태가 될 때까지 기다림(잠 자기 없이 상태로)
 async function wheelMove(page, col, by) {
-  await top(page).locator(`.wheel .col.${col}`).evaluate((c, n) => { c.scrollTop += n * 40; }, by);
-  await page.waitForTimeout(150);
+  await settle(page); // 창이 올라오는 움직임이 끝난 뒤(도는 중에는 버튼이 화면 밖에 있음)
+  const c = top(page).locator(`.wheel .col.${col}`);
+  const to = await c.evaluate((el, n) => {
+    const i = Math.max(0, Math.min(el.querySelectorAll('.w8').length - 1, Math.round(el.scrollTop / 40) + n));
+    el.scrollTop = i * 40;
+    return i;
+  }, by);
+  await page.waitForFunction(([cls, i]) => {
+    const s = [...document.querySelectorAll('.sheet:not(.closing)')].pop();
+    const el = s && s.querySelector(`.wheel .col.${cls}`);
+    return !!el && Math.round(el.scrollTop / 40) === i && el.querySelectorAll('.w8')[i].classList.contains('on');
+  }, [col, to]);
 }
 const spyOps = (page) => {
   const ops = [];
@@ -218,10 +230,17 @@ test('삭제: 밀어서 [수정][삭제] → 한 번 더 묻기 → 알림 [취�
   await btn(page, '목록').click();
   const swipe = async (t) => {
     await rowAt(page, t).locator('.fg').waitFor();
+    await settle(page); // 줄이 떠오르는 움직임이 끝난 뒤에 자리를 잼(도는 중에 재면 손이 빗나감)
     const b = await rowAt(page, t).locator('.fg').boundingBox();
     const y = b.y + b.height / 2;
     await page.mouse.move(b.x + b.width - 30, y); await page.mouse.down();
     await page.mouse.move(b.x + b.width - 100, y, { steps: 4 }); await page.mouse.move(b.x + 30, y, { steps: 4 }); await page.mouse.up();
+    // 줄이 열린 자리(-144px)에 멈출 때까지: 그 전에는 버튼 위를 덮고 있어 눌러도 줄이 눌림
+    await page.waitForFunction((time) => {
+      const row = [...document.querySelectorAll('.tl .it')].find((r) => r.querySelector('.t')?.textContent === time);
+      return !!row && row.classList.contains('swiped') && new DOMMatrix(getComputedStyle(row.querySelector('.fg')).transform).m41 === -144
+        && document.getAnimations().every((a) => a.effect?.getComputedTiming().iterations === Infinity || a.playState !== 'running');
+    }, t);
   };
   await swipe('21:05');
   await rowAt(page, '21:05').locator('.bk .d').waitFor({ state: 'visible' });
