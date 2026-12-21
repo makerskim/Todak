@@ -822,3 +822,13 @@ test('최근 기록 칸: 어제 끝난 시간 기록은 "어제"가 붙음', asy
   assert.equal(await done(page, '하준').locator('.lab').textContent(), '분유어제 20:25 – 20:50');
   assert.deepEqual(errors, []);
 });
+
+test('휴대폰: 높이만 바뀌어도(주소창·키보드) 홈을 다시 그리지 않음', async () => {
+  const { page } = await phone();
+  await page.locator('.baby').first().evaluate((e) => e.setAttribute('data-mark', 'kept'));
+  await page.setViewportSize({ width: 375, height: 560 });
+  await page.waitForTimeout(300);
+  await page.setViewportSize({ width: 375, height: 820 });
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('.baby[data-mark="kept"]').count(), 1, '카드가 그대로');
+});

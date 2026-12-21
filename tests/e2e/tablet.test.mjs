@@ -166,6 +166,19 @@ test('홈: 돌리면 다시 맞춤(세로 ↔ 가로, 칸 모양이 바뀜), 자
   } finally { await srv.close(); }
 });
 
+test('타일 체온: 반올림해 38.0으로 보이면 경고 색도 같이(37.96)', async () => {
+  const { srv, fam, babies } = await boot(1);
+  await addRecs(srv, fam.k, [{ babyId: babies[0].id, item: '체온', start: K('2026-12-20T21:00'), value: 37.96 }]);
+  try {
+    const { ctx, page } = await tablet(srv, fam, 1180, 820);
+    try {
+      const v = page.locator('.tl8[data-item="체온"] .v');
+      await page.waitForFunction(() => /38\.0도/.test(document.querySelector('.tl8[data-item="체온"] .v')?.textContent || ''));
+      assert.equal(await v.evaluate((e) => e.classList.contains('hot')), true);
+    } finally { await ctx.close(); }
+  } finally { await srv.close(); }
+});
+
 test('창(아래에서 올라옴)은 폭 560px 이하로 가운데', async () => {
   const { srv, fam } = await boot(2);
   try {
