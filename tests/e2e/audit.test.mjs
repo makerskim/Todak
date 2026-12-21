@@ -349,15 +349,26 @@ test('엄마·아빠가 같은 아기 수면을 1초 차이로 시작 → 서버
     const sleepBtn = (p) => card(p.page, '하준').locator('.acts5').getByRole('button', { name: '수면', exact: true });
     const live = (p) => p.page.locator('.baby', { has: p.page.locator('.bn', { hasText: /^하준$/ }) }).locator('.now[data-item="수면"]');
     const open = async () => (await serverRecs(srv, fam.k)).filter((r) => r.item === '수면' && r.end === null);
+    // 아빠 휴대폰의 '받아오기'를 붙잡아 둔다 (진짜 15초 주기가 끼어들지 못하게)
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    await pa.page.route(srv.execUrl, async (route) => {
+      let a = '';
+      try { a = JSON.parse(route.request().postData() || '{}').a; } catch {}
+      if (a === 'pull') await gate;
+      await route.continue();
+    });
     await sleepBtn(mom).click();
     await live(mom).waitFor();
-    await mom.page.waitForTimeout(1000); // 1초 뒤 (아빠 휴대폰은 아직 엄마 기록을 못 받음)
+    await mom.page.waitForFunction(() => JSON.parse(localStorage.getItem('bl.outbox') || '[]').length === 0); // 엄마 기록이 서버에 먼저 도착
+    assert.equal((await open()).length, 1, '서버에 엄마 수면');
     assert.equal(await live(pa).count(), 0, '아빠 화면은 아직 모름');
     await sleepBtn(pa).click();
     await live(pa).waitFor();
     // 서버: 진행 중 수면은 1개
     await mom.page.waitForFunction(() => JSON.parse(localStorage.getItem('bl.outbox') || '[]').length === 0);
     await pa.page.waitForFunction(() => JSON.parse(localStorage.getItem('bl.outbox') || '[]').length === 0);
+    release();
     const recs = await open();
     assert.equal(recs.length, 1, JSON.stringify(recs));
     // 두 화면: 받아오기를 재촉한 뒤 하나씩만
