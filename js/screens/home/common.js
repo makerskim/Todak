@@ -15,9 +15,9 @@ const NOT_RECENT = ['특이사항', '메모'];
 const SETS = { '#3366E6': 'b1', '#E86A32': 'b2' };
 export function babyVars(b) {
   const k = SETS[String(b.color || '').toUpperCase()];
-  if (k) return `--c:var(--${k});--cs:var(--${k}-solid);--tint:var(--${k}-tint);--cink:var(--${k}-ink)`;
+  if (k) return `--c:var(--${k});--cs:var(--${k}-solid);--tint:var(--${k}-tint);--cink:var(--${k}-ink);--cs-fg:#fff`;
   const c = b.color || '#6B707A';
-  return `--c:${c};--cs:${c};--tint:color-mix(in srgb,${c} 12%,var(--card));--cink:color-mix(in srgb,${c} 80%,var(--ink))`;
+  return `--c:${c};--cs:${c};--tint:color-mix(in srgb,${c} 12%,var(--card));--cink:color-mix(in srgb,${c} 80%,var(--ink));--cs-fg:#fff`;
 }
 
 /** 보이는 아기(숨김 제외, 순서대로) */

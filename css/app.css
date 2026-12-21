@@ -75,7 +75,7 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .shh .ava{width:40px;height:40px}
 .shh h4{font-weight:700;font-size:20px;line-height:1.25}
 .shh small{display:block;font-size:13px;color:var(--sub);font-weight:500;margin-top:2px}
-.cta{min-height:56px;border-radius:16px;background:var(--cs,var(--ink));color:#fff;font-size:17px;font-weight:700;display:grid;place-items:center}
+.cta{min-height:56px;border-radius:16px;background:var(--cs,var(--ink));color:var(--cs-fg,var(--card));font-size:17px;font-weight:700;display:grid;place-items:center}
 .cta.soft{background:var(--well);color:var(--ink);margin-top:8px;font-weight:600}
 .now+.now{margin-top:8px}
 .sl{font-size:13px;font-weight:600;color:var(--sub);margin:16px 0 8px}
@@ -85,7 +85,7 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .chips i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}.row2 .cta{margin:0}
 .cta.off{opacity:.35;pointer-events:none}
-.trow .dlt.bad,.trow .dlt.bad .dv{color:var(--del);background:color-mix(in srgb,var(--del) 10%,var(--card))}
+.trow .dlt.bad,.trow .dlt.bad .dv{color:var(--del-ink);background:color-mix(in srgb,var(--del) 10%,var(--card))}
 .memo{margin-top:12px;min-height:48px;border-radius:14px;background:var(--well);display:flex;align-items:center;gap:10px;padding:0 12px;cursor:pointer}
 .memo .mi{width:28px;height:28px;border-radius:8px;background:var(--card);color:var(--cink);display:grid;place-items:center;flex:none}.memo .mi svg{width:17px;height:17px}
 .memo b{font-size:14px;font-weight:600;flex:none}
@@ -99,7 +99,7 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .ni .t{font-size:14px;font-weight:600;color:var(--sub);padding-top:2px}
 .ni p{margin:0;font-size:15px;line-height:1.45;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .ne{padding:24px 0;text-align:center;color:var(--sub)}
-.cta.del{background:none;color:var(--del);margin-top:4px;font-weight:600}
+.cta.del{background:none;color:var(--del-ink);margin-top:4px;font-weight:600}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{min-height:44px;padding:0 16px;border-radius:12px;background:var(--well);font-size:15px;font-weight:600;display:inline-flex;align-items:center;white-space:nowrap}
 .chip.sel{background:var(--tint);color:var(--cink);box-shadow:inset 0 0 0 1.5px var(--c)}
@@ -172,7 +172,8 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .it .v{margin-left:auto;font-size:15px;font-weight:700;white-space:nowrap}
 .it .v small{font-size:12px;color:var(--sub);font-weight:500;margin-left:2px}
 .it.swiped .fg{transform:translateX(-144px)}
-.it .bk{position:absolute;right:0;top:0;bottom:0;display:flex}
+.it .bk{position:absolute;right:0;top:0;bottom:0;display:flex;visibility:hidden;transition:visibility 0s linear .45s}
+.it.swiped .bk,.it.dragging .bk{visibility:visible;transition-delay:0s}
 .it .bk span{width:72px;display:grid;place-items:center;font-size:15px;font-weight:600;color:#fff}
 
 
@@ -297,7 +298,7 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 /* 밀어서 보이는 버튼(ui/swipe.js) */
 .it .fg{touch-action:pan-y}
 .it.swiped .fg{transform:translateX(calc(-1*var(--sw,144px)))}
-.it .bk>*{border:0;color:#fff;font:inherit;font-weight:600;font-size:15px}
+.it .bk>*{width:72px;border:0;color:#fff;font:inherit;font-weight:600;font-size:15px}
 .it .bk>.e{background:#6B707A}.it .bk>.d{background:var(--del)}
 /* 양 눈금 · 시간 바퀴 안에서 끌 때 글자가 선택되지 않게 */
 .ruler,.wheel{-webkit-user-select:none;user-select:none}
@@ -307,7 +308,7 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 /* 로그인 보조: 안내, 입력, 작은 링크, 연결 코드 줄 */
 .view{position:relative}
 .msgslot{align-self:stretch;min-height:0}
-.msg{margin-top:12px;display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:1.45;color:var(--del)}
+.msg{margin-top:12px;display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:1.45;color:var(--del-ink)}
 .msg b{font-weight:600}
 .msg span{font-size:12px;color:var(--sub);font-weight:500}
 .lnks{align-self:stretch;display:flex;justify-content:center;gap:8px}
@@ -369,7 +370,7 @@ button.memo{width:100%;text-align:left;font:inherit;color:inherit}
 .it .w small{overflow:hidden;text-overflow:ellipsis}
 .sum .r b{overflow:hidden;text-overflow:ellipsis}
 @media (max-width:360px){.it .fg{gap:8px;padding:0 12px 0 10px}.it .t{width:36px}}
-.cta.dng{background:var(--del)}
+.cta.dng{background:var(--del);color:#fff}
 .redit .chips{margin-top:16px}
 .redit .chips+.fields,.redit .chips+.chips{margin-top:12px}
 .redit .fields{margin:16px 0 12px}
@@ -482,7 +483,7 @@ button.row:last-child,a.row:last-child{border-bottom:0}
 .row.say .q{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .pg .cta.soft{margin-top:20px}
 .pg .cta.dng{margin-top:8px}
-.msgline{margin:8px 8px 0;font-size:13px;font-weight:600;color:var(--del);min-height:18px}
+.msgline{margin:8px 8px 0;font-size:13px;font-weight:600;color:var(--del-ink);min-height:18px}
 
 /* 시리 열쇠 */
 .krow{display:flex;align-items:center;gap:12px;min-height:64px;border-bottom:1px solid var(--line)}
