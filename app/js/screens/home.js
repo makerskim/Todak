@@ -35,12 +35,26 @@ function render() {
   // 넓은 화면(태블릿)에서 아기 수만큼 세로 칸으로 나란히 놓는 데 쓰는 수. 휴대폰은 전과 같이 위아래로 쌓임.
   root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'date' }, dateTitle(now)),
     h('div', { class: 'babies', 'data-n': String(Math.min(babies.length, 5)), style: `--n:${babies.length};--cols:${Math.ceil(babies.length / 2)}` }, babies.map((b) => babyCard(b, ctx)))));
+  fitLives();
   if (bump) {
     const ab = root.querySelector(`.baby[data-baby="${CSS.escape(bump.id)}"] .a[data-item="${bump.item}"] .ab`);
     bump = null;
     if (ab) { ab.classList.remove('bump'); void ab.offsetWidth; ab.classList.add('bump'); }
   }
 }
+
+/** 태블릿: 진행 중 줄 높이를 가장 큰 칸에 맞춰, 버튼 줄이 모든 칸에서 같은 높이에 놓이게 함 */
+function fitLives() {
+  const b = root?.querySelector('.babies');
+  if (!b) return;
+  b.style.removeProperty('--lh');
+  if (!wideQ.matches) return;
+  b.style.setProperty('--lh', '0px');
+  const hs = [...b.querySelectorAll('.lives')].map((e) => e.offsetHeight);
+  b.style.setProperty('--lh', Math.max(0, ...hs) + 'px');
+}
+let fitT = 0;
+const onResize = () => { cancelAnimationFrame(fitT); fitT = requestAnimationFrame(fitLives); };
 
 function schedule() {
   if (queued) return;
@@ -61,12 +75,15 @@ registerScreen('home', {
     setOnSheetClosed(() => { if (dirty) schedule(); });
     unsub = store.subscribe(schedule);
     wideQ.addEventListener('change', schedule);
+    window.addEventListener('resize', onResize);
+    document.fonts?.ready.then(onResize);
     timer = setInterval(tick, 1000);
     render();
   },
   unmount() {
     unsub?.(); unsub = null;
     wideQ.removeEventListener('change', schedule);
+    window.removeEventListener('resize', onResize);
     clearInterval(timer); timer = null;
     root = null;
   },

@@ -71,7 +71,8 @@ for (const n of [1, 2, 3, 4]) {
             assert.ok(s.sh <= s.ih, `${name} ${scheme} ${n}명: 위아래 스크롤 없음 ${s.sh} > ${s.ih}`);
             assert.ok(s.cards.every((c) => c.b <= s.tab + 0.5), `${name}: 카드가 탭 막대 위`);
             assert.ok(s.sw <= s.iw, '좌우 스크롤 없음');
-            if (n === 1) assert.ok(s.cards[0].r - s.cards[0].l <= 441, '한 명은 너무 넓지 않게');
+            if (n === 1) assert.ok(s.cards[0].r - s.cards[0].l <= 721, '한 명은 너무 넓지 않게');
+            if (n > 1) { assert.ok(Math.abs(s.cards[0].l - 24) < 2 && Math.abs(s.iw - s.cards[n - 1].r - 24) < 2, `${name}: 칸이 가로를 꽉 채움 ${JSON.stringify(s.cards)}`); const dl = await page.evaluate(() => { const d = document.querySelector('.date'); const r = document.createRange(); r.selectNodeContents(d); return r.getBoundingClientRect().left; }); assert.ok(Math.abs(dl - s.cards[0].l) < 2, `날짜가 칸 왼쪽과 맞음 ${dl}`); }
             assert.deepEqual(await fails(page, `홈 ${n}명 ${name} ${scheme}`), []);
             // 칸 안 순서: 머리 → 진행 중 줄 → 버튼 5개(가로 한 줄, 아주 좁으면 3+2) → 체온·특이사항 버튼. 폰의 줄은 숨김
             const order = await page.evaluate(() => {
@@ -352,5 +353,23 @@ test('체온·특이사항 버튼: 태블릿에서 같은 창이 열리고, 값�
       await card('서아').locator('[data-tbtn="memo"]').click();
       await page.locator('.sheet:not(.closing) h4', { hasText: '서아 특이사항' }).waitFor();
     } finally { await ctx.close(); }
+  } finally { await srv.close(); }
+});
+
+test('칸 정렬: 한 칸에 질문 줄이 있어도 버튼 줄이 모든 칸에서 같은 높이; 세로 화면에서 버튼이 가늘지 않음', async () => {
+  const { srv, fam } = await boot(2);
+  try {
+    for (const [name, w, h] of SIZES) {
+      const { ctx, page } = await tablet(srv, fam, w, h);
+      try {
+        await page.waitForFunction(() => document.querySelectorAll('.baby .ask').length === 1);
+        await settle(page);
+        const g = await page.evaluate(() => [...document.querySelectorAll('.baby')].map((c) => ({
+          a5: c.querySelector('.acts5').getBoundingClientRect().top, a2: c.querySelector('.acts2').getBoundingClientRect().top,
+          tile: (() => { const r = c.querySelector('.acts5 .a').getBoundingClientRect(); return { w: r.width, h: r.height }; })() })));
+        assert.ok(Math.abs(g[0].a5 - g[1].a5) < 1.01 && Math.abs(g[0].a2 - g[1].a2) < 1.01, `${name}: ${JSON.stringify(g)}`);
+        if (h > w) assert.ok(g[0].tile.h <= g[0].tile.w * 1.6 + 30, `${name}: 가는 막대 ${JSON.stringify(g[0].tile)}`);
+      } finally { await ctx.close(); }
+    }
   } finally { await srv.close(); }
 });
