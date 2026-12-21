@@ -5,7 +5,7 @@ import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { openSheet } from '../../ui/sheet.js';
 import { hm, durText, relDay, ago } from '../../time.js';
-import { TIMED } from '../../rules.js';
+import { isTimedItem, unitOf } from './buttons.js';
 
 export const MIN = 60e3, DAY = 24 * 3600e3;
 export const FEEDS = ['분유', '모유', '유축수유'];
@@ -67,10 +67,10 @@ export const button = (cls, label, onclick, attrs = {}) => h('button', { type: '
 
 // 기록 찾기
 export const mine = (babyId) => store.list().filter((r) => r.babyId === babyId);
-export const liveOf = (babyId) => mine(babyId).filter((r) => r.end === null && TIMED.includes(r.item)).sort((a, b) => a.start - b.start);
+export const liveOf = (babyId) => mine(babyId).filter((r) => r.end === null && isTimedItem(r.item)).sort((a, b) => a.start - b.start);
 const when = (r) => r.end ?? r.start;
 /** 그 아기의 가장 최근 기록(항목 무엇이든, 진행 중인 것은 뺌) */
-export const latest = (babyId) => mine(babyId).filter((r) => !(TIMED.includes(r.item) && r.end === null))
+export const latest = (babyId) => mine(babyId).filter((r) => !(isTimedItem(r.item) && r.end === null))
   .sort((a, b) => when(b) - when(a))[0] || null;
 
 /** 그 항목의 지난번 양(없으면 120) */
@@ -91,7 +91,7 @@ export const pooText = (poo) => String(poo || '').split('/').filter(Boolean).joi
  * 끝난 시간 기록 "20:25 – 20:50" "120ml" "25분" / 한 번 기록은 시각과 값(체온 37.8도·체중 5.24kg·글)
  */
 export function doneText(r, now) {
-  if (TIMED.includes(r.item) && r.end !== null) {
+  if (isTimedItem(r.item) && r.end !== null) {
     const day = relDay(r.start, now);
     const since = `${day === '오늘' ? '' : day + ' '}${hm(r.start)} – ${hm(r.end)}`, dur = durText((r.end - r.start) / MIN);
     return typeof r.ml === 'number' ? { since, main: `${r.ml}ml`, small: dur } : { since, main: dur, small: '' };
@@ -107,6 +107,7 @@ export function doneText(r, now) {
   if (r.item === '키몸무게' && num) return { since, main: `${v}kg`, small: a };
   if (r.item === '키' && num) return { since, main: `${v}cm`, small: a };
   if (r.item === '대변' && r.poo) return { since, main: pooText(r.poo), small: a };
+  if (num) { const u = unitOf(r.item); return { since, main: `${v}${u}`, small: a }; } // 새 숫자 버튼
   if (r.memo) return { since, main: r.memo, small: '', text: true };
   return { since, main: a, small: '' };
 }

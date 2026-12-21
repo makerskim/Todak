@@ -1,4 +1,4 @@
-// 통계(시안 ⑨): [그래프|목록], 기간(1주·1개월·3개월·6개월·1년·기간), 아기, 카드 6장(수유량·수면·소변·대변·체온·체중).
+// 통계(시안 ⑨): [그래프|목록], 기간(1주·1개월·3개월·6개월·1년·기간), 아기, 카드 6장(수유량·수면·소변·대변·체온·체중) + 새 버튼마다 그 외 카드.
 // 그래프 = 링·추세선만, 목록 = 숫자 표만. 계산은 stats-data.js(→ stats.js)가 렌더마다 한 번. 새 카드(예: 그 외)는 CARDS 에 한 줄 더하면 됨.
 // 숫자가 세어 올라가는 것은 처음·바꿀 때만. 사본이 다시 와도 값이 같으면 다시 안 그림.
 import { registerScreen, playScreen } from '../shell.js';
@@ -12,6 +12,7 @@ import { PERIODS, rangeLabel, compareLabel, vs, buildStats, isWeekly } from './s
 import { drawRings, countUp, stopCount } from './rings.js';
 import { drawChart } from './chart.js';
 import { openRange } from './stats-range.js';
+import { customButtons } from './home/buttons.js';
 
 const DAY = 86400e3;
 const KEY = 'bl.statsPeriod';
@@ -176,6 +177,25 @@ function listCard(c, model) {
   return el;
 }
 
+// 그 외: 새 버튼마다 한 장(기간 안 기록이 있는 버튼만). 그래프·목록 모두 숫자 표.
+function otherCard(btn, model) {
+  const { rows } = model;
+  const el = h('div', { class: 'card lst', 'data-card': 'c:' + btn.name });
+  el.append(h('div', { class: 'ch' }, h('span', { class: 'ci', html: icon(btn.icon) }), `그 외 · ${btn.name}`));
+  const tbl = h('div', { class: 'tbl num', style: `--cols:${rows.length}` });
+  tbl.append(h('div', { class: 'r h' }, h('span'), rows.map((r) => h('b', { style: babyVars(r.baby), class: 'bn', 'data-baby': r.baby.id }, r.baby.name))));
+  const lines = [['횟수', (c) => times(c.count)], ['하루 횟수', (c) => (c.perDay ? times(c.perDay) : '<0.1회')]];
+  if (btn.kind === 'time') lines.push(['총 시간', (c) => dur(c.totalMin)]);
+  for (const [label, fn] of lines) {
+    tbl.append(h('div', { class: 'r' }, h('span', {}, label), rows.map((row) => {
+      const c = row.custom[btn.name];
+      return c && c.count ? h('b', {}, fn(c)) : h('b', { class: 'dash' }, DASH);
+    })));
+  }
+  el.append(tbl);
+  return el;
+}
+
 function nightOf() {
   const s = store.state.settings || {};
   return s.nightStart && s.nightEnd ? { from: s.nightStart, to: s.nightEnd } : undefined;
@@ -229,7 +249,7 @@ function render(force = false) {
   const night = nightOf();
   const period = PERIODS[per][0];
   if (period === 'custom' && !custom) custom = defaultCustom();
-  const key = [mode, per, JSON.stringify(custom), filter, records.length, maxUp, JSON.stringify(night), Math.floor(now / DAY), innerWidth, shown.map((b) => [b.id, b.name, b.color, b.birth].join()).join('|')].join('#');
+  const key = [mode, per, JSON.stringify(custom), filter, records.length, maxUp, JSON.stringify(night), Math.floor(now / DAY), innerWidth, JSON.stringify(store.state.settings?.buttons ?? null), shown.map((b) => [b.id, b.name, b.color, b.birth].join()).join('|')].join('#');
   if (!force && key === sig) return;
   const animate = force || sig === '';
   sig = key;
@@ -239,9 +259,11 @@ function render(force = false) {
   charts = [];
   const { body } = parts;
   if (!shown.length) { parts.pline.replaceChildren(); body.replaceChildren(h('div', { class: 'card' }, none())); return; }
-  const model = buildStats({ records, babies: shown, period, custom, now, night });
+  const others = customButtons();
+  const model = buildStats({ records, babies: shown, period, custom, now, night, customs: others.map((b) => b.name) });
   parts.pline.replaceChildren(h('b', { class: 'pr' }, rangeLabel({ from: model.labelFrom, to: model.range.to })), h('span', { class: 'pc' }, compareLabel(period, model.range)));
-  body.replaceChildren(...CARDS.map((c) => (mode === 0 ? graphCard(c, model) : listCard(c, model))));
+  body.replaceChildren(...CARDS.map((c) => (mode === 0 ? graphCard(c, model) : listCard(c, model))),
+    ...others.filter((b) => model.rows.some((r) => r.custom[b.name].count)).map((b) => otherCard(b, model)));
   for (const c of charts) drawChart(c.svg, c.series, c.spec, c.svg.getBoundingClientRect().width);
   body.dataset.ready = '0'; // 값 세어 올리기가 끝나면 1(시험이 기다리는 신호)
   countUp(body, animate, () => { body.dataset.ready = '1'; });

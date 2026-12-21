@@ -25,13 +25,21 @@ export const compareLabel = (period, range) => `${PREV_LABEL[period] || `앞 ${M
 /** 값과 지난 값 → {cur, prev, pct, up} (pct 는 지난 값이 0 이면 null) */
 export const vs = (cur, prev) => ({ cur, prev, ...change(cur, prev) });
 
+/** 새 버튼(그 외) 한 개의 기간 숫자: 횟수, 하루 횟수(소수 한 자리), 총 시간(끝난 시간 기록의 분). recs = 그 아기의 이번 기간 기록 */
+export function customStats(recs, name, from, to) {
+  const rs = recs.filter((r) => r.item === name);
+  const days = Math.max(1, Math.round((to - from) / DAY));
+  const totalMin = Math.round(rs.reduce((s, r) => s + (typeof r.end === 'number' && r.end > r.start ? (r.end - r.start) / 60e3 : 0), 0));
+  return { count: rs.length, perDay: r1(rs.length / days), totalMin };
+}
+
 /**
  * 한 번에 모두 계산. period = '1w'|'1m'|'3m'|'6m'|'1y'|'custom'(+custom={from,to}), night = {from:'HH:MM', to:'HH:MM'} | undefined.
- * 반환 { range, chartFrom, chartStart, labelFrom, rows:[{baby, has, feed, sleep, diaper, temp, weight, trend}] }
+ * customs = 새 버튼 이름들(그 외 카드). 반환 { range, chartFrom, chartStart, labelFrom, rows:[{baby, has, feed, sleep, diaper, temp, weight, custom, trend}] }
  *  feed/sleep/diaper = [이번, 지난] stats 결과, temp/weight = 이번 기간 결과(없으면 null),
  *  has = 이번 기간에 그 종류 기록이 있는지, trend = 추세선 점(7일 평균, 반년 넘으면 주별 · 체온·체중은 기록한 날만)
  */
-export function buildStats({ records, babies, period, custom, now, night }) {
+export function buildStats({ records, babies, period, custom, now, night, customs = [] }) {
   const range = periodRange(period, now, custom);
   const { from, to, prevFrom, prevTo } = range;
   const weekly = isWeekly(range);
@@ -60,6 +68,7 @@ export function buildStats({ records, babies, period, custom, now, night }) {
     const ser = (m) => smooth(born(daily(rs, id, from, to, m)));
     return {
       baby, has, temp, weight,
+      custom: Object.fromEntries(customs.map((n) => [n, customStats(inCur, n, cFrom, to)])),
       feed: [feedStats(rs, id, cFrom, to), feedStats(rs, id, pFrom, prevTo)],
       sleep: [sleepStats(rs, id, cFrom, to, opts), sleepStats(rs, id, pFrom, prevTo, opts)],
       diaper,

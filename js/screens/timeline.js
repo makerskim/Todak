@@ -4,7 +4,7 @@ import { h } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { swipeRow } from '../ui/swipe.js';
 import { hm, durText } from '../time.js';
-import { TIMED } from '../rules.js';
+import { isTimedItem, unitOf, buttonOf } from './home/buttons.js';
 import { babyVars, pooText } from './home/common.js';
 
 const MIN = 60e3, DAY = 24 * 3600e3;
@@ -21,9 +21,9 @@ export function dayRecords(records, ids, day, now) {
   }).sort((a, b) => b.start - a.start || (b.end ?? Infinity) - (a.end ?? Infinity));
 }
 
-// 시간이 걸리는 기록: 기본 세 항목, 또는 사용자 버튼 기록처럼 종료가 있는 것
-const isTimed = (r) => TIMED.includes(r.item) || r.end != null;
-const ICON_OF = (item) => ICON[item] || 'note';
+// 시간이 걸리는 기록: 기본 세 항목·새 시간 버튼(진행 중 포함), 또는 종료가 있는 것
+const isTimed = (r) => isTimedItem(r.item) || r.end != null;
+const ICON_OF = (item) => ICON[item] || buttonOf(item)?.icon || 'note';
 
 /** 종료 칸 글자와 내용 칸. 내용 kind: live(진행 중) · hot(38.0도 이상) · txt(글) · none(–) · 기본 */
 export function rowCols(r, now) {
@@ -44,7 +44,7 @@ export function rowCols(r, now) {
   else if (r.item === '체중' && hasV) out.text = `${v.toFixed(2)}kg`;
   else if (r.item === '키몸무게' && hasV) { const cm = /(\d+(?:\.\d+)?)\s*cm/.exec(r.memo || ''); out.text = `${v}kg` + (cm ? ` · ${cm[1]}cm` : ''); }
   else if (r.item === '키' && hasV) out.text = `${v}cm`;
-  else if (hasV) out.text = String(v); // 사용자 버튼의 숫자 기록
+  else if (hasV) out.text = `${v}${unitOf(r.item)}`; // 새 숫자 버튼의 기록
   else if (r.memo) { out.text = r.memo; out.kind = 'txt'; }
   else { out.text = '–'; out.kind = 'none'; }
   return out;

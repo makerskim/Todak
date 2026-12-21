@@ -8,6 +8,10 @@ export const state = fresh();
 
 function notify() { for (const fn of [...listeners]) fn(state); }
 
+// 받아온 설정을 넣기 전에 거치는 함수: 아직 못 보낸 설정(버튼 순서 등)이 받아온 옛 값에 덮이지 않게
+let settingsFilter = (s) => s;
+export function setSettingsFilter(fn) { settingsFilter = typeof fn === 'function' ? fn : (s) => s; }
+
 export function save() {
   const s = ls();
   if (!s) return;
@@ -74,7 +78,7 @@ export function merge(res, isPending = () => false) {
   releaseHeld(isPending);
   if (res.babies) state.babies = res.babies;
   if (res.family) state.family = res.family;
-  if (res.settings) state.settings = res.settings;
+  if (res.settings) state.settings = settingsFilter(res.settings);
   if (res.me !== undefined) state.me = res.me;
   if (typeof res.now === 'number') state.since = res.now;
   changed();

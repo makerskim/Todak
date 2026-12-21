@@ -9,6 +9,9 @@ import { openTemp } from './temp.js';
 import { openWeight } from './weight.js';
 import { openWrite } from './memo.js';
 import { openRecordEdit } from '../record-edit.js';
+import { itemOf } from './buttons.js';
+import { openValue } from './value.js';
+import { saved } from './more.js';
 
 let rerender = () => {};
 export function setRerender(fn) { rerender = fn; }
@@ -19,9 +22,13 @@ const OPEN = { 체온: openTemp, 체중: openWeight, 특이사항: openWrite };
 
 /** 버튼 하나를 누름. btn: buttons.js의 정의 */
 export function tapItem(baby, btn) {
-  const item = btn.id;
-  if (btn.kind === 'value' || btn.kind === 'memo') return OPEN[item]?.(baby);
+  const item = itemOf(btn);
+  if (btn.kind === 'value' || btn.kind === 'memo') return btn.base ? OPEN[item]?.(baby) : btn.kind === 'value' ? openValue(baby, btn) : undefined;
   const now = Date.now();
+  if (btn.kind === 'once' && !btn.base) { // 새 한 번 버튼: 바로 기록 + [취소]
+    const rec = sync.addRecord({ babyId: baby.id, item, start: now });
+    return saved(baby, rec, `${baby.name} ${item} 저장`, hm(now));
+  }
   if (item === '소변') {
     const rec = sync.addRecord({ babyId: baby.id, item, start: now });
     return toast(`${baby.name} 소변 저장`, { sub: hm(now), actions: [undo(() => { sync.deleteRecord(rec.id); toast(`${baby.name} 소변 취소`); })] });

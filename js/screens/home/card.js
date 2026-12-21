@@ -3,7 +3,7 @@ import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { hm, clock, dPlus, milestone } from '../../time.js';
 import { babyVars, ava, liveOf, latest, doneText, button } from './common.js';
-import { homeButtons } from './buttons.js';
+import { homeButtons, itemOf } from './buttons.js';
 
 /**
  * ctx: {now, editable, onLoad, on: {tap, more, stop, edit}}
@@ -20,9 +20,9 @@ export function babyCard(baby, ctx) {
       editable ? h('button', { type: 'button', class: 'ibtn tap', 'aria-label': '더보기', html: icon('more'), onclick: () => on.more(baby) }) : null),
     h('div', { class: 'lives' }, live.length ? live.map((r) => liveRow(baby, r, ctx)) : doneRow(baby, ctx)),
     h('div', { class: 'acts8' }, homeButtons().map((b) => h('button', {
-      type: 'button', class: 'a8 tap' + (live.some((r) => r.item === b.id) ? ' on' : ''), 'data-item': b.id, disabled: !editable,
-      onclick: () => on.tap(baby, b),
-    }, h('span', { class: 'ab', html: icon(b.icon) }), h('span', {}, b.name)))));
+      type: 'button', class: 'a8 tap' + (live.some((r) => r.item === itemOf(b)) ? ' on' : ''), 'data-item': itemOf(b), disabled: !editable,
+      'aria-label': b.name, onclick: () => on.tap(baby, b),
+    }, h('span', { class: 'ab', html: icon(b.icon) }), h('span', { class: 'an' }, b.name)))));
 }
 
 /** 진행 중: 항목 · 시작 시각 · 큰 타이머 · [종료] 하나 */
