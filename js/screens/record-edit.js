@@ -8,6 +8,7 @@ import { toast } from '../ui/toast.js';
 import { hm, md, durText, rangeText, dayStart } from '../time.js';
 import { validRange, TIMED } from '../rules.js';
 import { wheelSheet, mlSheet, COLORS, KINDS } from './home/sheets.js';
+import { ICON } from './timeline.js';
 import { head, sheet, button, babyVars, visibleBabies, lastMl } from './home/common.js';
 
 const MIN = 60e3, H = 3600e3, DAY = 24 * H;
@@ -32,15 +33,20 @@ const pooParts = (poo) => { const p = String(poo || '').split('/'); return { col
 /** 지울지 한 번 더 묻기. parent: 같이 닫을 수정 창. 지운 뒤 알림 [취소]로 되살림. */
 export function confirmDelete(rec, parent) {
   const baby = babyById(rec.babyId);
-  const s = sheet(baby, h('div', {}, head(baby, '이 기록 삭제?', `${baby.name} ${rec.item} ${hm(rec.start)}`),
+  const when = rec.end != null ? rangeText(rec.start, rec.end) : hm(rec.start);
+  const s = sheet(baby, h('div', { class: 'dlgin' },
+    h('div', { class: 'di', html: icon(ICON[rec.item] || 'note') }),
+    h('h4', {}, `${baby.name} ${rec.item} ${hm(rec.start)} 삭제?`),
+    h('p', { class: 'num' }, when),
     h('div', { class: 'row2' },
+      button('cta soft tap', '취소', () => { s.close(); }),
       button('cta dng tap', '삭제', () => {
         if (!s.close(true)) return;
         parent?.close(true);
         sync.deleteRecord(rec.id);
         toast(`${baby.name} ${rec.item} 삭제`, { sub: hm(rec.start), actions: [{ label: '취소', fn: () => { sync.restoreRecord(rec.id); toast(`${baby.name} ${rec.item} 삭제 취소`); } }] });
-      }),
-      button('cta soft tap', '취소', () => { s.close(); }))));
+      }))));
+  s.el.classList.add('dlg');
   return s;
 }
 
