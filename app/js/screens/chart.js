@@ -25,6 +25,7 @@ export function drawChart(svg, series, spec, W) {
   const L = 46, maxName = Math.max(...series.map((s) => [...s.name].slice(0, 4).length), 1);
   const PR = spec.names ? Math.min(12 + maxName * 13, 64) : 12;
   const all = series.flatMap((s) => s.pts.map((p) => p.value));
+  if (spec.line != null && all.length) all.push(spec.line); // 경고선(체온 38.0)이 늘 보이게
   let lo = Math.min(...all), hi = Math.max(...all);
   if (!all.length) { lo = 0; hi = 1; }
   if (hi - lo < spec.minSpan) { const mid = (hi + lo) / 2; lo = mid - spec.minSpan / 2; hi = mid + spec.minSpan / 2; } // 잔물결이 크게 보이지 않게 최소 폭
@@ -37,6 +38,7 @@ export function drawChart(svg, series, spec, W) {
   const Y = (v) => H - (v - lo) / (hi - lo) * (H - 12);
   let s = '';
   for (const v of niceTicks(lo, hi, spec.unit)) s += `<line x1="${L}" x2="${W - PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text ${FONT} x="0" y="${Y(v) + 4}" font-size="12" font-weight="500" fill="var(--sub)">${esc(spec.tick(v))}</text>`;
+  if (spec.line != null) s += `<line x1="${L}" x2="${W - PR}" y1="${Y(spec.line)}" y2="${Y(spec.line)}" stroke="var(--del-ink)" stroke-dasharray="4 4" stroke-width="1.5"/><text ${FONT} x="0" y="${Y(spec.line) + 4}" font-size="12" font-weight="600" fill="var(--del-ink)">${esc(spec.tick(spec.line))}</text>`;
   const ends = [];
   series.forEach((ln) => {
     const n = ln.pts.length;

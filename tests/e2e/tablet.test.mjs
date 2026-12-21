@@ -248,7 +248,7 @@ test('통계: 카드가 2칸 이상 격자(가로 3칸), 좌우 스크롤 없음
           await noHScroll(page);
           assert.deepEqual(await fails(page, `통계 ${name} ${scheme}`), []);
           await page.locator('[data-view="stats"] .seg button', { hasText: '목록' }).click();
-          await page.waitForSelector('.tcard');
+          await page.waitForSelector('.sbody>.card.lst');
           await noHScroll(page);
           assert.deepEqual(await fails(page, `통계 목록 ${name} ${scheme}`), []);
           if (scheme === 'light' && name === '세로') { await page.locator('[data-view="stats"] .seg button', { hasText: '그래프' }).click(); await page.waitForSelector('.sbody>.card[data-card]'); await settle(page); await shot(page, 'tab-stats-portrait.png'); }

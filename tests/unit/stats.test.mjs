@@ -53,7 +53,7 @@ test('feedStats: 30일 하루 분유 6번 x 120ml', () => {
   const from = K('2026-11-21T00:00'), to = from + 30 * DAY;
   const r = [];
   for (let d = 0; d < 30; d++) for (let i = 0; i < 6; i++) r.push(rec('분유', from + d * DAY + (2 + 4 * i) * 3600e3, from + d * DAY + (2 + 4 * i) * 3600e3 + 20 * 60e3, { ml: 120 }));
-  assert.deepEqual(S.feedStats(r, 'b1', from, to), { dailyMl: 720, perFeedMl: 120, perDay: 6, gapMin: 240, breastMinPerDay: 0 });
+  assert.deepEqual(S.feedStats(r, 'b1', from, to), { maxMl: 720, dailyMl: 720, perFeedMl: 120, perDay: 6, gapMin: 240, breastMinPerDay: 0 });
 });
 
 test('feedStats: 모유는 시간만, 유축은 수유 아님', () => {
@@ -96,7 +96,7 @@ test('sleepStats: 낮 시작은 밤잠 아님, 02:00 시작은 밤잠', () => {
 test('diaperStats 하루 평균 소수 1자리', () => {
   const from = K('2026-12-20T00:00'), to = from + 2 * DAY;
   const r = [rec('소변', from + 3600e3), rec('소변', from + 7200e3), rec('소변', from + DAY + 3600e3), rec('대변', from + 5e3)];
-  assert.deepEqual(S.diaperStats(r, 'b1', from, to), { pee: 1.5, poo: 0.5 });
+  assert.deepEqual(S.diaperStats(r, 'b1', from, to), { pee: 1.5, poo: 0.5, peeMax: 2, pooMax: 1 });
 });
 
 test('daily / movingAvg / bucketWeekly', () => {
@@ -123,4 +123,75 @@ test('change', () => {
   assert.deepEqual(S.change(600, 800), { pct: 25, up: false });
   assert.deepEqual(S.change(5, 0), { pct: null, up: true });
   assert.deepEqual(S.change(0, 0), { pct: null, up: false });
+});
+
+test('periodRange: 1주 7일, 기간(직접 고름)은 끝 날 포함, 비교는 바로 앞 같은 길이', () => {
+  const now = K('2026-12-21T15:00');
+  const w = S.periodRange('1w', now);
+  assert.equal(w.from, K('2026-12-15T00:00')); assert.equal(w.to, K('2026-12-22T00:00')); assert.equal(w.prevFrom, K('2026-12-08T00:00'));
+  const c = S.periodRange('custom', now, { from: K('2026-12-01T13:00'), to: K('2026-12-21T02:00') });
+  assert.equal(c.from, K('2026-12-01T00:00')); assert.equal(c.to, K('2026-12-22T00:00'));
+  assert.equal(c.to - c.from, 21 * DAY); assert.equal(c.prevTo, c.from); assert.equal(c.prevFrom, c.from - 21 * DAY);
+});
+
+test('customError: 끝이 시작보다 앞이면 order, 366일 넘으면 long, 366일까지는 통과', () => {
+  const a = K('2026-01-01T00:00');
+  assert.equal(S.customError(a, a), null);
+  assert.equal(S.customError(a, a - DAY), 'order');
+  assert.equal(S.customError(a, a + 365 * DAY), null); // 366일째
+  assert.equal(S.customError(a, a + 366 * DAY), 'long');
+});
+
+test('하루 최대: 분유 ml, 수면 분, 소변·대변 횟수, 밤잠 최장(한 번)', () => {
+  const from = K('2026-12-18T00:00'), to = from + 3 * DAY;
+  const r = [
+    rec('분유', from + 3600e3, from + 3700e3, { ml: 100 }), rec('분유', from + 7200e3, null, { ml: 80 }),
+    rec('분유', from + DAY + 3600e3, null, { ml: 90 }),
+    rec('수면', from + 2 * 3600e3, from + 5 * 3600e3), rec('수면', from + DAY + 20 * 3600e3, from + DAY + 27 * 3600e3), // 7시간, 자정 넘김
+    rec('소변', from + 1e3), rec('소변', from + 2e3), rec('소변', from + DAY + 1e3), rec('대변', from + 2 * DAY + 1e3),
+  ];
+  const f = S.feedStats(r, 'b1', from, to), sl = S.sleepStats(r, 'b1', from, to), d = S.diaperStats(r, 'b1', from, to);
+  assert.equal(f.maxMl, 180);
+  assert.equal(sl.maxMin, 240); // 12/18: 180분, 12/19: 240분(밤 20시~24시), 12/20: 180분
+  assert.equal(sl.nightMaxMin, 420);
+  assert.equal(d.peeMax, 2); assert.equal(d.pooMax, 1);
+});
+
+test('tempStats: 최고·최저·마지막, 38.0 이상은 반올림한 값으로 셈(37.96 → 38.0 포함, 37.94 제외)', () => {
+  const from = K('2026-12-01T00:00'), to = from + 20 * DAY;
+  const r = [
+    rec('체온', from + 1 * DAY, null, { value: 38.4 }), rec('체온', from + 2 * DAY, null, { value: 37.96 }),
+    rec('체온', from + 3 * DAY, null, { value: 37.94 }), rec('체온', from + 5 * DAY, null, { value: 36.5 }),
+    rec('체온', from + 4 * DAY, null, { value: 37.2, deleted: true }), rec('체온', from + 6 * DAY, null, { value: null }),
+  ];
+  const t = S.tempStats(r, 'b1', from, to);
+  assert.deepEqual({ ...t, maxAt: 0 }, { count: 4, max: 38.4, min: 36.5, last: 36.5, maxAt: 0, fever: 2 });
+  assert.equal(t.maxAt, from + DAY);
+  assert.equal(S.tempStats(r, 'b1', from + 10 * DAY, to), null);
+  assert.equal(S.tempStats([], 'b1', from, to), null);
+});
+
+test('weightStats: 처음 → 마지막, 늘어난 g, 하루 평균(처음~마지막 날 수로), 하나뿐이면 perDay null', () => {
+  const from = K('2026-11-22T00:00'), to = from + 30 * DAY;
+  const r = [rec('체중', from + 3600e3, null, { value: 4.62 }), rec('체중', from + 29 * DAY + 3600e3, null, { value: 5.24 }), rec('체중', from + 10 * DAY, null, { value: 4.9 })];
+  assert.deepEqual(S.weightStats(r, 'b1', from, to), { count: 3, first: 4.62, last: 5.24, gain: 620, perDay: 21 });
+  assert.deepEqual(S.weightStats([r[0]], 'b1', from, to), { count: 1, first: 4.62, last: 4.62, gain: 0, perDay: null });
+  assert.equal(S.weightStats(r, 'b1', to, to + DAY), null);
+  const loss = S.weightStats([rec('체중', from, null, { value: 5 }), rec('체중', from + 2 * DAY, null, { value: 4.9 })], 'b1', from, to);
+  assert.equal(loss.gain, -100); assert.equal(loss.perDay, -50);
+});
+
+test('valueDays: 체온은 그날 최고, 체중은 그날 마지막, 값 있는 날만', () => {
+  const from = K('2026-12-01T00:00'), to = from + 5 * DAY;
+  const t = [rec('체온', from + 3600e3, null, { value: 36.8 }), rec('체온', from + 7200e3, null, { value: 37.5 }), rec('체온', from + 2 * DAY, null, { value: 37 })];
+  assert.deepEqual(S.valueDays(t, 'b1', '체온', from, to), [{ day: from, value: 37.5 }, { day: from + 2 * DAY, value: 37 }]);
+  const w = [rec('체중', from + 3600e3, null, { value: 4.5 }), rec('체중', from + 7200e3, null, { value: 4.52 })];
+  assert.deepEqual(S.valueDays(w, 'b1', '체중', from, to), [{ day: from, value: 4.52 }]);
+});
+
+test('기록이 없으면 모든 통계가 0·null, NaN 없음', () => {
+  const from = K('2026-12-01T00:00'), to = from + 7 * DAY;
+  const all = [S.feedStats([], 'b1', from, to), S.sleepStats([], 'b1', from, to), S.diaperStats([], 'b1', from, to)];
+  assert.equal(JSON.stringify(all).includes('null') || JSON.stringify(all).includes('NaN'), false);
+  assert.equal(S.feedStats([], 'b1', from, to).maxMl, 0);
 });

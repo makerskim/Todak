@@ -12,16 +12,30 @@ const inRange = (r, from, to) => r.start >= from && r.start < to;
 const daysIn = (from, to) => Math.max(1, Math.round((dayStart(to - 1) - dayStart(from)) / DAY) + 1);
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
 
-export function periodRange(kind, now) {
+export const MAX_CUSTOM_DAYS = 366;
+
+// custom = {from, to}: 시작·끝 날짜(그날 0시, 끝 날 포함). 비교 기간은 바로 앞의 같은 길이.
+export function periodRange(kind, now, custom) {
+  if (kind === 'custom') {
+    const from = dayStart(custom.from), to = dayStart(custom.to) + DAY;
+    return { from, to, prevFrom: from - (to - from), prevTo: from };
+  }
   const to = dayStart(now) + DAY;
   if (kind === 'day') {
     const from = dayStart(now);
     return { from, to, prevFrom: from - 7 * DAY, prevTo: from };
   }
-  const n = { '1m': 30, '3m': 91, '6m': 182, '1y': 365 }[kind];
+  const n = { '1w': 7, '1m': 30, '3m': 91, '6m': 182, '1y': 365 }[kind];
   if (!n) throw new Error('unknown period: ' + kind);
   const from = to - n * DAY;
   return { from, to, prevFrom: from - n * DAY, prevTo: from };
+}
+
+/** 기간 선택 검증: 끝 < 시작이면 'order', 366일 넘으면 'long', 아니면 null */
+export function customError(from, to) {
+  if (to < from) return 'order';
+  if (Math.round((dayStart(to) - dayStart(from)) / DAY) + 1 > MAX_CUSTOM_DAYS) return 'long';
+  return null;
 }
 
 // 수면 기록을 날짜별 조각으로. 끝나지 않은 기록은 now 를 줄 때만 now 까지.
@@ -59,7 +73,9 @@ export function feedStats(records, babyId, from, to) {
   const gaps = [];
   for (let i = 1; i < feeds.length; i++) gaps.push((feeds[i].start - feeds[i - 1].start) / MIN);
   const breast = feeds.filter((r) => r.item === '모유' && r.end !== null).reduce((s, r) => s + (r.end - r.start) / MIN, 0);
+  const maxMl = Math.max(0, ...daily(records, babyId, from, to, 'ml').map((p) => p.value));
   return {
+    maxMl,
     dailyMl: Math.round(mlTotal / days),
     perFeedMl: ml.length ? Math.round(mlTotal / ml.length) : 0,
     perDay: r1(feeds.length / days),
@@ -75,15 +91,18 @@ export function sleepStats(records, babyId, from, to, opts = {}) {
   const closed = live(records, babyId).filter((r) => r.item === '수면' && r.end !== null && inRange(r, from, to));
   const total = sleepMinIn(records, babyId, from, to);
   const perDayLongest = new Map();
-  let napCount = 0, napMs = 0;
+  let napCount = 0, napMs = 0, nightMax = 0;
   for (const r of closed) {
     if (isNight(r.start, night)) {
       const d = dayStart(r.start);
       perDayLongest.set(d, Math.max(perDayLongest.get(d) || 0, (r.end - r.start) / MIN));
+      nightMax = Math.max(nightMax, (r.end - r.start) / MIN);
     } else { napCount++; napMs += r.end - r.start; }
   }
   return {
     dailyMin: Math.round(total / days),
+    maxMin: Math.max(0, ...daily(records, babyId, from, to, 'sleep').map((p) => p.value)),
+    nightMaxMin: Math.round(nightMax),
     longestNightMin: Math.round(mean([...perDayLongest.values()])),
     napCount: r1(napCount / days),
     napMin: Math.round(napMs / MIN / days),
@@ -96,7 +115,42 @@ export function diaperStats(records, babyId, from, to) {
   return {
     pee: r1(rs.filter((r) => r.item === '소변').length / days),
     poo: r1(rs.filter((r) => r.item === '대변').length / days),
+    peeMax: Math.max(0, ...daily(records, babyId, from, to, 'pee').map((p) => p.value)),
+    pooMax: Math.max(0, ...daily(records, babyId, from, to, 'poo').map((p) => p.value)),
   };
+}
+
+const valued = (records, babyId, item, from, to) => live(records, babyId)
+  .filter((r) => r.item === item && inRange(r, from, to) && typeof r.value === 'number' && Number.isFinite(r.value))
+  .sort((a, b) => a.start - b.start);
+
+/** 체온(도): 기간 최고·최저·마지막, 38.0 이상 횟수(소수 첫째 자리로 반올림한 값으로 셈). 기록 없으면 null. */
+export function tempStats(records, babyId, from, to) {
+  const rs = valued(records, babyId, '체온', from, to);
+  if (!rs.length) return null;
+  const v = rs.map((r) => r1(r.value));
+  const max = Math.max(...v);
+  return { count: rs.length, max, min: Math.min(...v), last: v[v.length - 1], maxAt: rs[v.indexOf(max)].start, fever: v.filter((x) => x >= 38).length };
+}
+
+/** 체중(kg): 처음 → 마지막, 늘어난 g, 하루 평균 증가 g(처음~마지막 기록 사이 날수로 나눔). 기록 하나면 늘어난 양 0, perDay null. */
+export function weightStats(records, babyId, from, to) {
+  const rs = valued(records, babyId, '체중', from, to);
+  if (!rs.length) return null;
+  const first = rs[0], last = rs[rs.length - 1];
+  const gain = Math.round((last.value - first.value) * 1000);
+  const span = Math.round((dayStart(last.start) - dayStart(first.start)) / DAY);
+  return { count: rs.length, first: first.value, last: last.value, gain, perDay: span > 0 ? Math.round(gain / span) : null };
+}
+
+/** 값이 있는 날만의 점들: 체온 = 그날 가장 높은 값, 체중 = 그날 마지막 값 */
+export function valueDays(records, babyId, item, from, to) {
+  const by = new Map();
+  for (const r of valued(records, babyId, item, from, to)) {
+    const d = dayStart(r.start), v = item === '체온' ? r1(r.value) : r.value;
+    by.set(d, item === '체온' ? Math.max(by.get(d) ?? -Infinity, v) : v);
+  }
+  return [...by].map(([day, value]) => ({ day, value }));
 }
 
 // metric: ml | feeds | breast(분) | sleep(분) | pee | poo | diapers
@@ -116,8 +170,15 @@ function dayValue(records, babyId, day, metric) {
 }
 
 export function daily(records, babyId, from, to, metric) {
-  const out = [];
-  for (let d = dayStart(from); d < to; d += DAY) out.push({ day: d, value: dayValue(records, babyId, d, metric) });
+  const by = new Map();
+  for (const r of live(records, babyId)) { const d = dayStart(r.start); (by.get(d) || by.set(d, []).get(d)).push(r); }
+  const none = [], out = [];
+  for (let d = dayStart(from); d < to; d += DAY) {
+    const rs = by.get(d) || none;
+    // 수면은 전날에 시작해 넘어오는 것까지(24시간을 넘는 수면은 없다고 봄)
+    const src = metric === 'sleep' ? rs.concat(by.get(d - DAY) || none) : rs;
+    out.push({ day: d, value: dayValue(src, babyId, d, metric) });
+  }
   return out;
 }
 

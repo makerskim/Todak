@@ -182,16 +182,21 @@ async function todayViews(page, A, editable = true, label = '') {
 
 async function statsViews(page, A, label = '') {
   await goTab(page, 'stats', '[data-view="stats"] .card');
-  const periods = await page.locator('.filt.per button').allInnerTexts();
+  const periods = (await page.locator('.six.seg button').allInnerTexts()).map((t) => t.trim()).filter((t) => t !== '기간');
   assert.ok(periods.length >= 4, `기간 ${periods}`);
   for (const mode of ['그래프', '목록']) {
     await page.locator('[data-view="stats"] .seg button', { hasText: mode }).click();
     for (const p of periods) {
-      await page.locator('.filt.per button', { hasText: new RegExp(`^${p}$`) }).click();
+      await page.locator('.six.seg button', { hasText: new RegExp(`^${p}$`) }).click();
       await settle(page);
       await A.check(page, `${label}통계 ${mode} ${p}`);
     }
   }
+  await page.locator('.six.seg button').last().click();
+  await page.waitForSelector('.rangesheet .cal');
+  await A.check(page, `${label}통계 기간 선택 창`);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.sheet', { state: 'detached' });
   await page.locator('.filt.bb button').nth(1).click();
   await A.check(page, `${label}통계 목록 한 아기`);
   await page.locator('[data-view="stats"] .seg button', { hasText: '그래프' }).click();
