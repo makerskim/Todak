@@ -31,7 +31,8 @@ async function phone(opts = {}) {
   return p;
 }
 const card = (page, name) => page.locator('.baby', { has: page.locator('.bn', { hasText: new RegExp(`^${name}$`) }) });
-const act = (page, name, item) => card(page, name).locator('.acts5').getByRole('button', { name: item, exact: true });
+const act = (page, name, item) => card(page, name).locator('.acts8').getByRole('button', { name: item, exact: true });
+const done = (page, name) => card(page, name).locator('.now.done');
 const live = (page, name, item) => card(page, name).locator(`.now[data-item="${item}"]`);
 const sheet = (page) => page.locator('.sheet:not(.closing)');
 const toast = (page) => page.locator('.toast:not(.hide)');
@@ -70,11 +71,11 @@ test('수면: 누르면 0.1초 안에 아기 색과 진행 중 칸, 다시 누�
   const { page, errors } = await phone();
   const fast = await page.evaluate(() => new Promise((res) => {
     const b = [...document.querySelectorAll('.baby')][0];
-    [...b.querySelectorAll('.acts5 .a')].find((x) => x.textContent.trim() === '수면').click();
+    [...b.querySelectorAll('.acts8 .a8')].find((x) => x.textContent.trim() === '수면').click();
     setTimeout(() => {
       const c = [...document.querySelectorAll('.baby')][0];
-      const a = [...c.querySelectorAll('.acts5 .a')].find((x) => x.textContent.trim() === '수면');
-      res({ on: a.classList.contains('on'), row: !!c.querySelector('.now[data-item="수면"]'), bg: getComputedStyle(a.querySelector('.ab')).backgroundColor });
+      const a = [...c.querySelectorAll('.acts8 .a8')].find((x) => x.textContent.trim() === '수면');
+      res({ on: a.classList.contains('on'), row: !!c.querySelector('.now[data-item="수면"]'), bg: getComputedStyle(a).backgroundColor });
     }, 100);
   }));
   assert.deepEqual(fast, { on: true, row: true, bg: 'rgb(51, 102, 230)' });
@@ -93,7 +94,9 @@ test('수면: 누르면 0.1초 안에 아기 색과 진행 중 칸, 다시 누�
   await act(page, '하준', '수면').click();
   await toastIs(page, '하준 수면 저장', '03:12 – 03:17 · 5분');
   assert.deepEqual(await toast(page).locator('.tb button').allInnerTexts(), ['수정', '취소']);
-  assert.equal(await card(page, '하준').locator('.now.idle .val').innerText(), '수면03:12 – 03:17 · 5분');
+  assert.equal(await done(page, '하준').locator('.lab').textContent(), '수면03:12 – 03:17');
+  assert.equal(await done(page, '하준').locator('.val').textContent(), '5분');
+  assert.deepEqual(await done(page, '하준').locator('button').allInnerTexts(), ['수정']);
   await until(async () => (await recsOf('수면')).some((r) => r.end !== null));
   // 저장 알림의 [취소] → 다시 진행 중(누르기 전 상태)
   await pill(toast(page), '취소').click();
@@ -123,7 +126,8 @@ test('분유: 바로 시작, [종료] → 양 창(처음 120, 3칸 내리면 90)
   const [a, b] = [feeds.find((r) => r.babyId === babies[0].id), feeds.find((r) => r.babyId === babies[1].id)];
   assert.deepEqual([a.start, a.end, a.ml], [b.start, b.end, b.ml]);
   assert.equal(a.ml, 90);
-  assert.equal(await card(page, '서아').locator('.now.idle .val').innerText(), '분유 90ml03:12 – 03:27 · 15분');
+  assert.equal(await done(page, '서아').locator('.lab').textContent(), '분유03:12 – 03:27');
+  assert.equal(await done(page, '서아').locator('.val').textContent(), '90ml15분');
   // 다음 분유: 처음 값은 지난번 양, 배경을 눌러 닫으면 저장 없이 다시 진행 중
   await act(page, '하준', '분유').click();
   await page.clock.fastForward(2 * MIN);
@@ -162,7 +166,8 @@ test('소변은 바로 저장, 대변은 저장 후 색·묽기 창([건너뛰�
   const { page, errors } = await phone();
   await act(page, '하준', '소변').click();
   await toastIs(page, '하준 소변 저장', '03:12');
-  assert.equal(await card(page, '하준').locator('.now.idle .val').innerText(), '소변03:12');
+  assert.equal(await done(page, '하준').locator('.lab').textContent(), '소변03:12');
+  assert.equal(await done(page, '하준').locator('.val').textContent(), '방금');
   await until(async () => (await recsOf('소변')).length === 1);
   await act(page, '하준', '대변').click();
   const sh = sheet(page);
@@ -175,20 +180,21 @@ test('소변은 바로 저장, 대변은 저장 후 색·묽기 창([건너뛰�
   await pill(sh, '저장').click();
   await toastIs(page, '하준 대변 저장', '03:12 · 초록 · 묽음');
   await until(async () => (await recsOf('대변'))[0].poo === '초록/묽음');
-  assert.equal(await card(page, '하준').locator('.now.idle .val').innerText(), '대변 초록 · 묽음03:12');
+  assert.equal(await done(page, '하준').locator('.lab').textContent(), '대변03:12');
+  assert.equal(await done(page, '하준').locator('.val').textContent(), '초록 · 묽음방금');
   await act(page, '서아', '대변').click();
   await pill(sheet(page), '건너뛰기').click();
   await toastIs(page, '서아 대변 저장', '03:12');
   assert.deepEqual(errors, []);
 });
 
-test('더보기: 유축수유·유축·약·키몸무게·메모 저장, 지난 기록 추가는 연결될 때만', async () => {
+test('더보기: 유축수유·유축·약·키·메모 저장, 지난 기록 추가는 연결될 때만', async () => {
   const { page, errors } = await phone();
   const more = () => card(page, '하준').getByRole('button', { name: '더보기', exact: true }).click();
   await more();
   let sh = sheet(page);
   assert.equal(await sh.locator('.shh h4').innerText(), '하준 더보기');
-  assert.deepEqual(await sh.locator('.fields .f').allInnerTexts(), ['유축수유', '유축', '약', '키몸무게', '메모', '지난 기록 추가']);
+  assert.deepEqual(await sh.locator('.fields .f').allInnerTexts(), ['유축수유', '유축', '약', '키', '메모', '지난 기록 추가']);
   await pill(sh, '유축수유').click();
   sh = sheet(page);
   await until(async () => (await sh.locator('.mv').innerText()) === '120');
@@ -204,11 +210,10 @@ test('더보기: 유축수유·유축·약·키몸무게·메모 저장, 지난 
   await sheet(page).getByLabel('약 이름').fill('해열제');
   await pill(sheet(page), '저장').click();
   await toastIs(page, '하준 약 저장', '03:12 · 해열제');
-  await more(); await pill(sheet(page), '키몸무게').click();
-  await sheet(page).getByLabel('몸무게').fill('4.2');
-  await sheet(page).getByLabel('키').fill('52');
+  await more(); await pill(sheet(page), '키').click();
+  await sheet(page).getByLabel('키', { exact: true }).fill('52.5');
   await pill(sheet(page), '저장').click();
-  await toastIs(page, '하준 키몸무게 저장', '03:12 · 4.2kg · 52cm');
+  await toastIs(page, '하준 키 52.5cm 저장', '03:12');
   await more(); await pill(sheet(page), '메모').click();
   await sheet(page).locator('textarea').fill('목욕');
   await pill(sheet(page), '저장').click();
@@ -218,7 +223,8 @@ test('더보기: 유축수유·유축·약·키몸무게·메모 저장, 지난 
   assert.equal(by('유축수유').ml, 140);
   assert.equal(by('유축').ml, 120);
   assert.equal(by('약').memo, '해열제');
-  assert.deepEqual([Number(by('키몸무게').value), by('키몸무게').memo], [4.2, '키 52cm']);
+  assert.equal(Number(by('키').value), 52.5);
+  assert.equal(await page.locator('.fields .f', { hasText: '키몸무게' }).count(), 0);
   assert.equal(by('메모').memo, '목욕');
   assert.ok(all.every((r) => r.babyId === babies[0].id && r.end === null));
   // 지난 기록 추가: Task 12가 setMoreExtras로 연결
@@ -232,37 +238,50 @@ test('더보기: 유축수유·유축·약·키몸무게·메모 저장, 지난 
   assert.deepEqual(errors, []);
 });
 
-test('진행 중이 없으면 최근 기록 + 마지막 수유 n 전(1분마다 갱신)', async () => {
+test('진행 중이 없으면 가장 최근 기록(항목 무엇이든) + [수정], 기록이 없으면 "기록 없음"', async () => {
   await addRecs(srv, fam.k, [
     { babyId: babies[0].id, item: '분유', start: T0 - 150 * MIN, end: T0 - 130 * MIN, ml: 120 },
     { babyId: babies[0].id, item: '소변', start: T0 - 30 * MIN },
     { babyId: babies[1].id, item: '모유', start: T0 - 40 * MIN, end: T0 - 25 * MIN },
   ]);
   const { page, errors } = await phone();
-  const idle = card(page, '하준').locator('.now.idle');
-  await idle.locator('.lf').waitFor();
-  assert.equal(await idle.locator('.lab').innerText(), '최근 기록');
-  assert.equal(await idle.locator('.val').innerText(), '소변02:42');
-  assert.equal(await idle.locator('.lf').innerText(), '마지막 수유 2시간 10분 전');
-  // 최근 기록이 수유면 따로 적지 않음
-  assert.equal(await card(page, '서아').locator('.now.idle .lf').count(), 0);
-  assert.equal(await card(page, '서아').locator('.now.idle .val').innerText(), '모유02:32 – 02:47 · 15분');
+  const d = done(page, '하준');
+  await d.waitFor();
+  assert.equal(await d.locator('.lab').textContent(), '소변02:42');
+  assert.equal(await d.locator('.val').textContent(), '30분 전');
+  assert.deepEqual(await d.locator('button').allInnerTexts(), ['수정']);
+  assert.equal(await done(page, '서아').locator('.lab').textContent(), '모유02:32 – 02:47');
+  assert.equal(await done(page, '서아').locator('.val').textContent(), '15분');
   await page.clock.runFor(61e3);
-  assert.equal(await idle.locator('.lf').innerText(), '마지막 수유 2시간 11분 전');
+  assert.equal(await d.locator('.val').textContent(), '31분 전', '1분마다 갱신');
+  // 특이사항도 최근 기록으로: 글이 그대로
+  await act(page, '하준', '특이사항').click();
+  await sheet(page).locator('textarea').fill('밤에 기침');
+  await pill(sheet(page), '저장').click();
+  await toastIs(page, '하준 특이사항 저장');
+  assert.equal(await done(page, '하준').locator('.lab').textContent(), '특이사항03:13');
+  assert.equal(await done(page, '하준').locator('.val').textContent(), '밤에 기침');
+  // 기록이 없으면
+  await seedBabies(srv, fam.k, [{ name: '지안', birth: BIRTH, order: 2 }]);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.clock.runFor(15000);
+  await card(page, '지안').locator('.now.idle .val').waitFor();
+  assert.equal(await card(page, '지안').locator('.now.idle .val').innerText(), '기록 없음');
+  assert.equal(await card(page, '지안').locator('.now.idle button').count(), 0);
   assert.deepEqual(errors, []);
 });
-
-test('특이사항: 줄에 최근 것, 글 쓰는 창(비면 저장 꺼짐), [취소], 모아보기는 그 아기 것만 날짜별, [공유]', async () => {
+test('특이사항 버튼: 글 쓰는 창(비면 저장 꺼짐), [취소], 모아보기는 그 아기 것만 날짜별, [공유]', async () => {
   await addRecs(srv, fam.k, [
     { babyId: babies[0].id, item: '특이사항', start: K('2026-12-18T14:05'), memo: '분유 먹고 조금 게움' },
     { babyId: babies[0].id, item: '특이사항', start: K('2026-12-19T21:40'), memo: '열 37.8도. 1시간 뒤 37.2도' },
     { babyId: babies[1].id, item: '특이사항', start: K('2026-12-17T10:20'), memo: '양 볼에 붉은 점' },
   ]);
   const { page, errors } = await phone({ init: () => { navigator.share = async (d) => { window.__shared = d.text; }; } });
-  const row = card(page, '하준').locator('[data-memo]');
-  await until(async () => (await row.locator('.ml2').innerText()) === '어제 21:40 · 열 37.8도. 1시간 뒤 37.2도');
-  assert.equal(await card(page, '서아').locator('[data-memo] .ml2').innerText(), '17일 10:20 · 양 볼에 붉은 점');
-  await row.click();
+  const val = (n) => done(page, n).locator('.val');
+  await until(async () => (await val('하준').textContent()).startsWith('열 37.8도'));
+  assert.equal(await done(page, '하준').locator('.lab').textContent(), '특이사항어제 21:40');
+  assert.equal(await card(page, '서아').locator('.acts8 [data-item="특이사항"]').innerText(), '특이사항', '버튼 안에는 이름만');
+  await act(page, '하준', '특이사항').click();
   let sh = sheet(page);
   assert.equal(await sh.locator('.shh h4').innerText(), '하준 특이사항');
   assert.equal(await sh.locator('.shh small').innerText(), '12월 20일 03:12');
@@ -278,14 +297,14 @@ test('특이사항: 줄에 최근 것, 글 쓰는 창(비면 저장 꺼짐), [�
   assert.equal(await save.evaluate((e) => e.classList.contains('off')), false);
   await save.click();
   await toastIs(page, '하준 특이사항 저장', '03:12 · 밤에 기침 3번');
-  assert.equal(await row.locator('.ml2').innerText(), '오늘 03:12 · 밤에 기침 3번');
+  assert.equal(await val('하준').textContent(), '밤에 기침 3번');
   await until(async () => (await recsOf('특이사항')).length === 4);
   await pill(toast(page), '취소').click();
   await toastIs(page, '하준 특이사항 취소');
-  assert.equal(await row.locator('.ml2').innerText(), '어제 21:40 · 열 37.8도. 1시간 뒤 37.2도');
+  await until(async () => (await val('하준').textContent()).startsWith('열 37.8도'));
   await until(async () => (await recsOf('특이사항')).length === 3);
   // 모아보기
-  await row.click();
+  await act(page, '하준', '특이사항').click();
   await pill(sheet(page), '모아보기').click();
   sh = sheet(page);
   await sh.locator('.nlist').waitFor();
@@ -300,65 +319,55 @@ test('특이사항: 줄에 최근 것, 글 쓰는 창(비면 저장 꺼짐), [�
   await sheet(page).locator('textarea').waitFor();
   assert.deepEqual(errors, []);
 });
-
 test('특이사항 [공유]: share가 없으면 복사', async () => {
   await addRecs(srv, fam.k, [{ babyId: babies[1].id, item: '특이사항', start: K('2026-12-17T10:20'), memo: '양 볼에 붉은 점' }]);
   const { page, ctx } = await phone({ init: () => { delete Navigator.prototype.share; } });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: srv.url });
-  await card(page, '서아').locator('[data-memo]').click();
+  await act(page, '서아', '특이사항').click();
   await pill(sheet(page), '모아보기').click();
   await pill(sheet(page), '공유').click();
   await toastIs(page, '서아 특이사항 공유', '1건');
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '서아 특이사항\n12월 17일 10:20 양 볼에 붉은 점');
 });
 
-test('[수정] 시간 바퀴: 10분 앞으로 → 02:22 시작, 지금보다 늦으면 빨간 글씨와 저장 꺼짐, 종료 수정은 시작보다 이르면 꺼짐', async () => {
-  await addRecs(srv, fam.k, [{ babyId: babies[0].id, item: '수면', start: K('2026-12-20T02:32') }]);
+test('진행 중 칸은 [종료]만 → 종료 알림 [수정]은 종료 바퀴(시작보다 이르면 꺼짐), 최근 기록 칸 [수정]은 기록 수정 창', async () => {
+  await addRecs(srv, fam.k, [{ babyId: babies[0].id, item: '수면', start: K('2026-12-20T02:22') }]);
   const { page, errors } = await phone();
   const row = live(page, '하준', '수면');
   await row.waitFor();
-  assert.equal(await row.locator('.since').innerText(), '02:32 시작');
-  assert.match(await row.locator('.val').innerText(), /^40:\d\d$/);
-  await pill(row, '수정').click();
-  let sh = sheet(page);
-  assert.equal(await sh.locator('.shh h4').innerText(), '하준 수면 시작');
-  await until(async () => (await sh.locator('.tv').innerText()) === '02:32');
-  assert.equal(await sh.locator('.dlt').innerText(), '수면 40분');
-  // 지금(03:12)보다 늦게: 04:32
-  await wheelMove(page, 'h', 2);
-  assert.equal(await sh.locator('.tv').innerText(), '04:32');
-  assert.equal(await sh.locator('.dv').innerText(), '지금보다 늦음');
-  assert.equal(await sh.locator('.dlt').evaluate((e) => e.classList.contains('bad') && getComputedStyle(e).color), 'rgb(217, 48, 54)');
-  assert.equal(await pill(sh, '저장').evaluate((e) => e.classList.contains('off')), true);
-  await pill(sh, '저장').click({ force: true });
-  assert.equal(await sh.count(), 1, '꺼진 저장은 눌리지 않음');
-  await wheelMove(page, 'h', -2);
-  await wheelMove(page, 'm', -10);
-  assert.equal(await sh.locator('.tv').innerText(), '02:22');
-  assert.equal(await sh.locator('.dv').innerText(), '50분');
-  await pill(sh, '저장').click();
-  await toastIs(page, '하준 수면 02:22 시작');
   assert.equal(await row.locator('.since').innerText(), '02:22 시작');
-  await until(async () => (await recsOf('수면'))[0].start === K('2026-12-20T02:22'));
-  // 종료 → 알림 [수정] → 종료 바퀴. 시작보다 이르면 "시작보다 이름"
+  assert.match(await row.locator('.val').innerText(), /^50:\d\d$/);
+  assert.deepEqual(await row.locator('button').allInnerTexts(), ['종료'], '진행 중에는 [수정]·[계속] 없음');
   await pill(row, '종료').click();
   await toastIs(page, '하준 수면 저장', '02:22 – 03:12 · 50분');
+  assert.equal(await done(page, '하준').locator('.lab').textContent(), '수면02:22 – 03:12');
+  assert.equal(await done(page, '하준').locator('.val').textContent(), '50분');
   await pill(toast(page), '수정').click();
-  sh = sheet(page);
+  let sh = sheet(page);
   assert.equal(await sh.locator('.shh h4').innerText(), '하준 수면 종료');
   await until(async () => (await sh.locator('.tv').innerText()) === '03:12');
   await wheelMove(page, 'h', -1);
   assert.equal(await sh.locator('.dv').innerText(), '시작보다 이름');
+  assert.equal(await sh.locator('.dlt').evaluate((e) => e.classList.contains('bad') && getComputedStyle(e).color), 'rgb(217, 48, 54)');
   assert.equal(await pill(sh, '저장').evaluate((e) => e.classList.contains('off')), true);
+  await pill(sh, '저장').click({ force: true });
+  assert.equal(await sh.count(), 1, '꺼진 저장은 눌리지 않음');
   await wheelMove(page, 'h', 1);
-  await wheelMove(page, 'm', 8);
-  assert.equal(await sh.locator('.dv').innerText(), '58분');
+  await wheelMove(page, 'm', -4);
+  assert.equal(await sh.locator('.dv').innerText(), '46분');
   await pill(sh, '저장').click();
-  await toastIs(page, '하준 수면 수정', '02:22 – 03:20 · 58분');
-  await until(async () => (await recsOf('수면'))[0].end === K('2026-12-20T03:20'));
+  await toastIs(page, '하준 수면 수정', '02:22 – 03:08 · 46분');
+  await until(async () => (await recsOf('수면'))[0].end === K('2026-12-20T03:08'));
+  // 최근 기록 칸 [수정] → 기록 수정 창, 그 칸은 수정한 내용으로 남음
+  await pill(done(page, '하준'), '수정').click();
+  sh = sheet(page);
+  assert.equal(await sh.locator('.shh h4').innerText(), '하준 수면');
+  assert.deepEqual(await sh.locator('.fields .f').allInnerTexts().then((a) => a.slice(0, 3).map((t) => t.replace(/\s+/g, ' '))), ['시작 02:22', '종료 03:08', '걸린 시간 46분']);
+  await page.mouse.click(180, 20);
+  await until(async () => (await page.locator('.sheet').count()) === 0);
+  assert.equal(await done(page, '하준').locator('.val').textContent(), '46분');
   assert.deepEqual(errors, []);
 });
-
 test('하준 수면 중 분유 → 진행 중 줄 2개, 각 줄 [종료]는 그 기록만', async () => {
   const { page, errors } = await phone();
   await act(page, '하준', '수면').click();
@@ -374,52 +383,52 @@ test('하준 수면 중 분유 → 진행 중 줄 2개, 각 줄 [종료]는 그 
   assert.deepEqual(errors, []);
 });
 
-test('아직 진행 중? → [지금 종료][종료 시간 선택][계속]', async () => {
+test('오래 진행 중이어도 묻지 않음: 16시간이 넘어도 [종료]만', async () => {
   await addRecs(srv, fam.k, [
-    { babyId: babies[0].id, item: '수면', start: T0 - 481 * MIN },
+    { babyId: babies[0].id, item: '수면', start: T0 - 17 * H },
     { babyId: babies[1].id, item: '모유', start: T0 - 50 * MIN },
   ]);
   const { page, errors } = await phone();
   const s = live(page, '하준', '수면'), m = live(page, '서아', '모유');
-  await s.locator('.ask').waitFor();
-  assert.equal(await s.locator('.ask b').innerText(), '아직 진행 중?');
-  assert.deepEqual(await s.locator('.ask button').allInnerTexts(), ['지금 종료', '종료 시간 선택', '계속']);
-  assert.equal(await m.locator('.ask').count(), 0, '모유 50분은 아직');
-  await page.clock.fastForward(11 * MIN);
-  await m.locator('.ask').waitFor();
-  // 종료 시간 선택 → 종료 바퀴, 닫으면 그대로
-  await pill(s, '종료 시간 선택').click();
-  assert.equal(await sheet(page).locator('.shh h4').innerText(), '하준 수면 종료');
-  await page.mouse.click(180, 20);
-  await page.waitForTimeout(450);
-  // 계속 → 숨김
-  await pill(s, '계속').click();
+  await s.waitFor();
   assert.equal(await s.locator('.ask').count(), 0);
-  assert.equal(await pill(s, '종료').count(), 1);
-  // 지금 종료
-  await pill(m, '지금 종료').click();
-  await toastIs(page, '서아 모유 저장', '02:22 – 03:23 · 1시간 1분');
-  await until(async () => (await recsOf('모유'))[0].end !== null);
+  assert.deepEqual(await s.locator('button').allInnerTexts(), ['종료']);
+  await page.clock.fastForward(70 * MIN);
+  assert.match(await m.locator('.val').innerText(), /^2:00:\d\d$/);
+  assert.equal(await page.locator('.ask').count(), 0);
+  assert.deepEqual(await m.locator('button').allInnerTexts(), ['종료']);
+  assert.equal(await page.getByText('아직 진행 중').count(), 0);
   assert.deepEqual(errors, []);
 });
-
-test('보기 권한: 버튼 없이 진행 상태만, 사진', async () => {
+test('보기 권한: 버튼 8개·[종료]·[수정]은 눌리지 않음(진행 상태와 사진은 보임)', async () => {
   const photo = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 0xff, 0xd9]).toString('base64');
   const r = await (await fetch(srv.execUrl, { method: 'POST', body: JSON.stringify({ a: 'baby.save', k: fam.k, baby: { ...babies[0] }, photo }) })).json();
   assert.equal(r.ok, true, JSON.stringify(r));
-  await addRecs(srv, fam.k, [{ babyId: babies[0].id, item: '수면', start: T0 - 40 * MIN }]);
+  await addRecs(srv, fam.k, [
+    { babyId: babies[0].id, item: '수면', start: T0 - 40 * MIN },
+    { babyId: babies[1].id, item: '소변', start: T0 - 20 * MIN },
+  ]);
   const viewer = await joinAs(srv, fam.k, '보기', { id: 1005, nickname: '할머니' });
   const { page, errors } = await openPhone(browser, srv, { k: viewer.k, clock: T0 });
   open.push(page.context());
   await live(page, '하준', '수면').waitFor();
-  assert.equal(await page.locator('.baby button, .baby [role=button], .baby .acts5').count(), 0);
+  await done(page, '서아').waitFor();
+  assert.equal(await page.locator('.baby .acts8 .a8').count(), 16);
+  assert.equal(await page.locator('.baby .acts8 .a8:not([disabled])').count(), 0);
+  assert.equal(await pill(live(page, '하준', '수면'), '종료').isDisabled(), true);
+  assert.equal(await pill(done(page, '서아'), '수정').isDisabled(), true);
+  assert.equal(await page.locator('.baby .ibtn').count(), 0, '더보기 없음');
+  await act(page, '하준', '체중').click({ force: true });
+  await act(page, '하준', '소변').click({ force: true });
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('.sheet').count(), 0);
+  assert.equal((await recsOf('소변')).length, 1);
   assert.equal(await live(page, '하준', '수면').locator('.since').innerText(), '02:32 시작');
   await card(page, '하준').locator('.ava .phimg').waitFor();
   assert.match(await card(page, '하준').locator('.ava .phimg').evaluate((e) => e.style.backgroundImage), /^url\("data:image\/jpeg;base64,/);
   assert.equal(await card(page, '서아').locator('.ava .ph0').count(), 1);
   assert.deepEqual(errors, []);
 });
-
 test('인터넷 끊고 수면 → 화면 즉시, 다시 연결하면 서버에 1줄', async () => {
   const { page, ctx, errors } = await phone();
   await ctx.setOffline(true);
@@ -495,11 +504,11 @@ test('[저장]을 빠르게 두 번 눌러도 한 번만: 특이사항·체온·
   page.on('request', (r) => { if (r.method() === 'POST') { try { const b = JSON.parse(r.postData()); if (b.a === 'ops') ops.push(...b.ops); } catch {} } });
   // 화면 안에서 같은 순간 두 번(움직임과 상관없이 막는지) + 사람처럼 두 번 누름
   const twice = (loc) => loc.evaluate((e) => { e.click(); e.click(); });
-  await card(page, '하준').locator('[data-memo]').click();
+  await act(page, '하준', '특이사항').click();
   await sheet(page).locator('textarea').fill('기침');
   await twice(pill(sheet(page), '저장'));
   await toastIs(page, '하준 특이사항 저장');
-  await card(page, '하준').locator('[data-temp]').click();
+  await act(page, '하준', '체온').click();
   await until(async () => (await sheet(page).locator('.mv').innerText()) === '36.5');
   await sheet(page).locator('.ruler .rs').evaluate((e) => { e.scrollTop -= 7 * 12; });
   await until(async () => (await sheet(page).locator('.mv').innerText()) === '37.2');
@@ -524,21 +533,24 @@ test('[저장]을 빠르게 두 번 눌러도 한 번만: 특이사항·체온·
 });
 
 // ── 체온 줄
-const tempRow = (page, name) => card(page, name).locator('[data-temp]');
+const tempRow = (page, name) => act(page, name, '체온');
 const mv = (page) => sheet(page).locator('.mv');
 const nudge = (page, tenths) => sheet(page).locator('.ruler .rs').evaluate((e, n) => { e.scrollTop -= n * 12; }, tenths);
 const dark = (page) => page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
 
-test('체온 줄: 특이사항 줄 바로 위, 기록 없으면 "기록 없음", 지난 기록은 며칠 전이어도 보임', async () => {
-  await addRecs(srv, fam.k, [{ babyId: babies[1].id, item: '체온', start: K('2026-12-17T10:20'), value: 36.9 }]);
+test('버튼 8개: 분유·모유·수면·소변·대변 / 체온·체중·특이사항, 4×2(두 줄 각 4개 같은 top), 안에는 아이콘+이름만, 체온·특이사항 줄 없음', async () => {
   const { page, errors } = await phone();
-  assert.equal(await tempRow(page, '하준').locator('.ml2').innerText(), '기록 없음');
-  assert.equal(await tempRow(page, '서아').locator('.ml2').innerText(), '17일 10:20 · 36.9도');
-  const order = await card(page, '하준').evaluate((c) => [...c.children].map((e) => (e.matches('[data-temp]') ? '체온' : e.matches('[data-memo]') ? '특이' : '')).filter(Boolean));
-  assert.deepEqual(order, ['체온', '특이']);
+  const c = card(page, '하준');
+  assert.deepEqual(await c.locator('.acts8 .a8').allInnerTexts(), ['분유', '모유', '수면', '소변', '대변', '체온', '체중', '특이사항']);
+  const tops = await c.locator('.acts8 .a8').evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
+  assert.equal(new Set(tops.slice(0, 4)).size, 1);
+  assert.equal(new Set(tops.slice(4)).size, 1);
+  assert.ok(tops[4] > tops[0]);
+  assert.equal(await c.locator('.acts8 .a8 svg').count(), 8);
+  assert.equal(await c.locator('.memo, [data-temp], [data-memo]').count(), 0);
+  assert.equal(await c.locator('.acts8 .a8').first().evaluate((e) => [...e.children].length), 2);
   assert.deepEqual(errors, []);
 });
-
 test('체온 창: 처음 36.5(지난번 있으면 그 값), 0.1씩 34.0~42.0, 끝을 넘지 않음, 눈금 숫자는 정수 도', async () => {
   await addRecs(srv, fam.k, [{ babyId: babies[1].id, item: '체온', start: K('2026-12-17T10:20'), value: 37.4 }]);
   const { page, errors } = await phone();
@@ -562,7 +574,7 @@ test('체온 창: 처음 36.5(지난번 있으면 그 값), 0.1씩 34.0~42.0, �
   assert.deepEqual(errors, []);
 });
 
-test('체온 저장: 37.8 → 알림 · 줄 "오늘 03:12 · 37.8도" · 시트 1줄, [취소]하면 이전으로, 38.0 이상은 경고 색', async () => {
+test('체온 저장: 37.8 → 알림 · 최근 기록 칸 · 시트 1줄, [취소]하면 이전으로, 38.0 이상은 경고 색', async () => {
   await addRecs(srv, fam.k, [{ babyId: babies[0].id, item: '체온', start: K('2026-12-19T21:40'), value: 36.8 }]);
   const { page, errors } = await phone();
   await tempRow(page, '하준').click();
@@ -572,12 +584,13 @@ test('체온 저장: 37.8 → 알림 · 줄 "오늘 03:12 · 37.8도" · 시트 
   assert.equal(await sheet(page).locator('.tv2').evaluate((e) => e.classList.contains('hot')), false);
   await pill(sheet(page), '저장').click();
   await toastIs(page, '하준 체온 37.8도 저장', '03:12');
-  assert.equal(await tempRow(page, '하준').locator('.ml2').innerText(), '오늘 03:12 · 37.8도');
+  assert.equal(await done(page, '하준').locator('.lab').textContent(), '체온03:12');
+  assert.equal(await done(page, '하준').locator('.val').textContent(), '37.8도방금');
   await until(async () => (await recsOf('체온', babies[0].id)).length === 2);
   assert.deepEqual((await recsOf('체온', babies[0].id)).map((r) => Number(r.value)).sort(), [36.8, 37.8]);
   await pill(toast(page), '취소').click();
   await toastIs(page, '하준 체온 37.8도 취소');
-  assert.equal(await tempRow(page, '하준').locator('.ml2').innerText(), '어제 21:40 · 36.8도');
+  await until(async () => (await done(page, '하준').locator('.val').textContent()) === '36.8도5시간 32분 전');
   await until(async () => (await recsOf('체온', babies[0].id)).filter((r) => !r.deleted).length === 1);
   // 38.4: 창의 숫자와 줄의 값이 경고 색
   await tempRow(page, '서아').click();
@@ -586,10 +599,10 @@ test('체온 저장: 37.8 → 알림 · 줄 "오늘 03:12 · 37.8도" · 시트 
   assert.equal(await sheet(page).locator('.tv2').evaluate((e) => e.classList.contains('hot')), true);
   await pill(sheet(page), '저장').click();
   await toastIs(page, '서아 체온 38.4도 저장');
-  const row = tempRow(page, '서아').locator('.ml2');
-  assert.equal(await row.innerText(), '오늘 03:12 · 38.4도');
+  const row = done(page, '서아').locator('.val');
+  assert.equal(await row.textContent(), '38.4도방금');
   assert.equal(await row.evaluate((e) => e.classList.contains('hot')), true);
-  assert.equal(await tempRow(page, '하준').locator('.ml2').evaluate((e) => e.classList.contains('hot')), false);
+  assert.equal(await done(page, '하준').locator('.val').evaluate((e) => e.classList.contains('hot')), false);
   assert.deepEqual(errors, []);
 });
 
@@ -605,24 +618,24 @@ test('체온 [저장] 빠르게 두 번 → 1줄, 보기 권한은 눌러도 창
   await page.context().close();
   const gma = await joinAs(srv, fam.k, '보기', { id: 1003, nickname: '할머니' });
   const v = await phone({ k: gma.k });
-  assert.equal(await tempRow(v.page, '하준').evaluate((e) => e.tagName), 'DIV');
+  assert.equal(await tempRow(v.page, '하준').isDisabled(), true);
   await tempRow(v.page, '하준').click({ force: true });
   await v.page.waitForTimeout(400);
   assert.equal(await v.page.locator('.sheet').count(), 0);
   assert.deepEqual(errors, []);
 });
 
-test('체온 줄: 폭 320 넘침 없음, 밝게·어둡게 화면 저장', async () => {
+test('체온 38도 이상 경고 색: 폭 320 넘침 없음, 밝게·어둡게 화면 저장', async () => {
   await addRecs(srv, fam.k, [
     { babyId: babies[0].id, item: '체온', start: K('2026-12-20T02:40'), value: 37.8 },
     { babyId: babies[1].id, item: '체온', start: K('2026-12-20T02:50'), value: 38.4 },
   ]);
   for (const [width, scheme, dsf] of [[320, 'light', 1], [375, 'light', 2], [375, 'dark', 2]]) {
     const { page, errors } = await phone({ width, scheme, dsf });
-    await tempRow(page, '서아').locator('.hot').waitFor();
+    await done(page, '서아').locator('.val.hot').waitFor();
     await settle(page);
     await noHScroll(page);
-    const small = await page.evaluate(() => [...document.querySelectorAll('[data-temp], [data-temp] *')].filter((e) => { const r = e.getBoundingClientRect(); return (e.tagName === 'BUTTON' && r.height < 39.5) || ([...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12); }).length);
+    const small = await page.evaluate(() => [...document.querySelectorAll('.acts8 button, .acts8 button *')].filter((e) => { const r = e.getBoundingClientRect(); return (e.tagName === 'BUTTON' && r.height < 39.5) || ([...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12); }).length);
     assert.equal(small, 0);
     if (width === 375) {
       await page.screenshot({ path: `${SHOTS}temp-${scheme}.png` });
@@ -635,6 +648,151 @@ test('체온 줄: 폭 320 넘침 없음, 밝게·어둡게 화면 저장', async
       await tempRow(page, '서아').click();
       await settle(page);
       await noHScroll(page);
+    }
+    assert.deepEqual(errors, []);
+    await page.context().close();
+  }
+});
+
+// ── 체중
+const wnudge = (page, units) => sheet(page).locator('.ruler .rs').evaluate((e, n) => { e.scrollTop -= n * 12; }, units); // 10g 단위, 위로 = 큰 값
+
+test('체중 창: 처음 3.50kg(지난번 있으면 그 값), [kg|g] 바꾸면 눈금·숫자 단위가 바뀌고 기기에 기억, 1.00~20.00kg', async () => {
+  await addRecs(srv, fam.k, [{ babyId: babies[1].id, item: '체중', start: K('2026-12-14T10:20'), value: 5.18 }]);
+  const { page, errors } = await phone();
+  await act(page, '하준', '체중').click();
+  const sh = sheet(page);
+  assert.equal(await sh.locator('.shh h4').innerText(), '하준 체중');
+  assert.equal(await sh.locator('.shh small').innerText(), '오늘 03:12');
+  await until(async () => (await mv(page).innerText()) === '3.50');
+  assert.equal(await sh.locator('.mu').innerText(), 'kg');
+  assert.equal(await sh.locator('.kv').count(), 0, '지난번 없으면 줄 없음');
+  assert.deepEqual(await sh.locator('.shh .seg button').allInnerTexts(), ['kg', 'g']);
+  assert.equal(await sh.locator('.shh .seg button.sel').innerText(), 'kg');
+  await wnudge(page, 3);
+  await until(async () => (await mv(page).innerText()) === '3.53');
+  const labels = await sh.locator('.ruler .tk.m span').allInnerTexts();
+  assert.deepEqual([labels[0], labels.at(-1)], ['20.0', '1.0']);
+  await sh.locator('.ruler .rs').evaluate((e) => { e.scrollTop = -9999; });
+  await until(async () => (await mv(page).innerText()) === '20.00');
+  await sh.locator('.ruler .rs').evaluate((e) => { e.scrollTop = 999999; });
+  await until(async () => (await mv(page).innerText()) === '1.00');
+  // g로 바꿈: 같은 값, 10g씩, 숫자는 g
+  await sh.locator('.ruler .rs').evaluate((e) => { e.scrollTop = 0; });
+  await until(async () => (await mv(page).innerText()) === '20.00');
+  await sh.getByRole('button', { name: 'g', exact: true }).click();
+  await until(async () => (await mv(page).innerText()) === '20000');
+  assert.equal(await sh.locator('.mu').innerText(), 'g');
+  const gl = await sh.locator('.ruler .tk.m span').allInnerTexts();
+  assert.deepEqual([gl[0], gl.at(-1)], ['20000', '1000']);
+  assert.equal(await page.evaluate(() => localStorage.getItem('bl.wunit')), 'g');
+  await sh.locator('.ruler .rs').evaluate((e) => { e.scrollTop = 12 * 1500; });
+  await until(async () => (await mv(page).innerText()) === '5000');
+  await page.keyboard.press('Escape');
+  await page.mouse.click(5, 5);
+  await until(async () => (await page.locator('.sheet').count()) === 0);
+  // 다시 열면 g 그대로(기억), 서아는 지난번 5.18kg = 5180g과 지난번·늘어남·기록 줄
+  await act(page, '서아', '체중').click();
+  await until(async () => (await mv(page).innerText()) === '5180');
+  assert.deepEqual(await sheet(page).locator('.kv').evaluate((e) => [...e.children].map((c) => c.textContent)), ['지난번', '5180g', '늘어남', '+0g', '기록', '12월 14일']);
+  await sheet(page).getByRole('button', { name: 'kg', exact: true }).click();
+  await until(async () => (await mv(page).innerText()) === '5.18');
+  await wnudge(page, 6);
+  await until(async () => (await mv(page).innerText()) === '5.24');
+  assert.deepEqual(await sheet(page).locator('.kv').evaluate((e) => [...e.children].map((c) => c.textContent)), ['지난번', '5.18kg', '늘어남', '+60g', '기록', '12월 14일']);
+  assert.equal(await page.evaluate(() => localStorage.getItem('bl.wunit')), 'kg');
+  assert.deepEqual(errors, []);
+});
+
+test('체중 저장: 5.24 → 알림 "하준 체중 5.24kg 저장"[취소], 시트 항목 체중 value 5.24, g 단위면 "5240g", 최근 기록 칸·오늘 목록', async () => {
+  const { page, errors } = await phone();
+  await act(page, '하준', '체중').click();
+  await until(async () => (await mv(page).innerText()) === '3.50');
+  await wnudge(page, 174);
+  await until(async () => (await mv(page).innerText()) === '5.24');
+  await pill(sheet(page), '저장').click();
+  await toastIs(page, '하준 체중 5.24kg 저장', '03:12');
+  assert.equal(await done(page, '하준').locator('.lab').textContent(), '체중03:12');
+  assert.equal(await done(page, '하준').locator('.val').textContent(), '5.24kg방금');
+  const w = await until(async () => { const r = await recsOf('체중'); return r.length === 1 && r[0]; });
+  assert.equal(Number(w.value), 5.24);
+  assert.equal(w.babyId, babies[0].id);
+  await pill(toast(page), '취소').click();
+  await toastIs(page, '하준 체중 5.24kg 취소');
+  await until(async () => (await recsOf('체중')).filter((r) => !r.deleted).length === 0);
+  // g 단위: 지난번이 없으니 3.50 → 5.24kg(= 5240g)
+  await act(page, '하준', '체중').click();
+  await until(async () => (await mv(page).innerText()) === '3.50');
+  await sheet(page).getByRole('button', { name: 'g', exact: true }).click();
+  await until(async () => (await mv(page).innerText()) === '3500');
+  await wnudge(page, 174);
+  await until(async () => (await mv(page).innerText()) === '5240');
+  await pill(sheet(page), '저장').dblclick();
+  await toastIs(page, '하준 체중 5240g 저장', '03:12');
+  const all = await until(async () => { const r = (await recsOf('체중')).filter((x) => !x.deleted); return r.length === 1 && r; });
+  assert.equal(Number(all[0].value), 5.24, '값은 항상 kg');
+  await page.waitForTimeout(400);
+  assert.equal((await recsOf('체중')).filter((x) => !x.deleted).length, 1, '두 번 눌러도 한 줄');
+  // 오늘 목록에 "5.24kg"
+  await page.getByRole('button', { name: '오늘' }).click();
+  await page.locator('.seg button', { hasText: '목록' }).click();
+  await page.locator('.tl .it', { hasText: '체중' }).waitFor();
+  assert.match(await page.locator('.tl .it', { hasText: '체중' }).innerText(), /5\.24\s*kg/);
+  assert.deepEqual(errors, []);
+});
+
+test('예전 키몸무게 기록은 오늘 목록과 최근 기록 칸에 그대로', async () => {
+  await addRecs(srv, fam.k, [{ babyId: babies[0].id, item: '키몸무게', start: T0 - 20 * MIN, value: 4.2, memo: '키 52cm' }]);
+  const { page, errors } = await phone();
+  assert.equal(await done(page, '하준').locator('.lab').textContent(), '키몸무게02:52');
+  assert.equal(await done(page, '하준').locator('.val').textContent(), '4.2kg20분 전');
+  await page.getByRole('button', { name: '오늘' }).click();
+  await page.locator('.seg button', { hasText: '목록' }).click();
+  await page.locator('.tl .it', { hasText: '키몸무게' }).waitFor();
+  assert.match(await page.locator('.tl .it', { hasText: '키몸무게' }).innerText(), /4\.2\s*kg/);
+  assert.deepEqual(errors, []);
+});
+
+test('체중·키 저장 모양: 키는 더보기(cm), 오늘 목록에 "52.5cm"', async () => {
+  await addRecs(srv, fam.k, [{ babyId: babies[0].id, item: '키', start: T0 - 20 * MIN, value: 52.5 }]);
+  const { page, errors } = await phone();
+  assert.equal(await done(page, '하준').locator('.val').textContent(), '52.5cm20분 전');
+  await page.getByRole('button', { name: '오늘' }).click();
+  await page.locator('.seg button', { hasText: '목록' }).click();
+  await page.locator('.tl .it', { hasText: '키' }).first().waitFor();
+  assert.match(await page.locator('.tl .it', { hasText: '키' }).first().innerText(), /52\.5\s*cm/);
+  assert.deepEqual(errors, []);
+});
+
+test('체중 창·최근 기록 칸·8버튼: 폭 320 넘침 없음, 밝게·어둡게 화면 저장', async () => {
+  await addRecs(srv, fam.k, [
+    { babyId: babies[0].id, item: '체중', start: K('2026-12-14T10:20'), value: 5.18 },
+    { babyId: babies[1].id, item: '수면', start: K('2026-12-20T02:32') },
+  ]);
+  for (const [width, scheme, dsf] of [[320, 'light', 1], [375, 'light', 2], [375, 'dark', 2]]) {
+    const { page, errors } = await phone({ width, scheme, dsf });
+    await live(page, '서아', '수면').waitFor();
+    await settle(page);
+    await noHScroll(page);
+    const bad = await page.evaluate(() => {
+      const out = [];
+      for (const b of document.querySelectorAll('.acts8 button, .now button')) { const r = b.getBoundingClientRect(); if (r.width < 39.5 || r.height < 39.5) out.push('tap ' + b.textContent + ' ' + r.width + 'x' + r.height); }
+      for (const e of document.querySelectorAll('.baby *')) { if ([...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12) out.push('font ' + e.textContent); }
+      for (const e of document.querySelectorAll('.acts8 .a8 span, .now .val')) if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible') out.push('clip ' + e.textContent);
+      return out;
+    });
+    assert.deepEqual(bad, []);
+    if (width === 375) await page.screenshot({ path: `${SHOTS}home-9-${scheme}.png` });
+    await act(page, '하준', '체중').click();
+    await until(async () => (await mv(page).innerText()) === '5.18');
+    await settle(page);
+    await noHScroll(page);
+    if (width === 375 && scheme === 'light') {
+      await page.screenshot({ path: `${SHOTS}weight-9.png` });
+      await sheet(page).getByRole('button', { name: 'g', exact: true }).click();
+      await until(async () => (await mv(page).innerText()) === '5180');
+      await settle(page);
+      await page.screenshot({ path: `${SHOTS}weight-9-g.png` });
     }
     assert.deepEqual(errors, []);
     await page.context().close();

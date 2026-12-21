@@ -289,7 +289,7 @@ test('지난 기록: [+ 지난 기록] → 어제 15:00 분유 100ml → 어제 
   assert.equal(await sh.locator('.shh h4').innerText(), '지난 기록 추가');
   assert.deepEqual(await sh.locator('.chips.who button').allInnerTexts(), ['하준', '서아']);
   assert.equal(await sh.locator('.chips.who .sel').innerText(), '하준');
-  assert.deepEqual(await sh.locator('.chips.item button').allInnerTexts(), ['분유', '모유', '수면', '소변', '대변', '유축수유', '유축', '체온', '약', '키몸무게', '메모', '특이사항']);
+  assert.deepEqual(await sh.locator('.chips.item button').allInnerTexts(), ['분유', '모유', '수면', '소변', '대변', '유축수유', '유축', '체온', '체중', '키', '약', '메모', '특이사항']);
   assert.equal(await sh.locator('.chips.item .sel').innerText(), '분유');
   // 처음 값: 지금 − 1시간, 끝 = 시작 + 15분
   assert.equal(await fieldVal(sh, '시작'), '20:40');
@@ -404,7 +404,7 @@ test('홈 더보기에 [지난 기록 추가]가 있고 누르면 그 아기의 
   await seed();
   const { page, errors } = await phone();
   await page.locator('.baby', { has: page.locator('.bn', { hasText: /^서아$/ }) }).getByRole('button', { name: '더보기', exact: true }).click();
-  assert.deepEqual(await sheets(page).locator('.fields .f').allInnerTexts(), ['유축수유', '유축', '약', '키몸무게', '메모', '지난 기록 추가']);
+  assert.deepEqual(await sheets(page).locator('.fields .f').allInnerTexts(), ['유축수유', '유축', '약', '키', '메모', '지난 기록 추가']);
   await btn(sheets(page), '지난 기록 추가').click();
   await page.locator('.sheet .shh h4', { hasText: '지난 기록 추가' }).waitFor();
   assert.equal(await top(page).locator('.chips.who .sel').innerText(), '서아');

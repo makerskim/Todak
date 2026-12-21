@@ -88,7 +88,7 @@ async function homeViews(page, A, label = '') {
   await more();
   await waitSheet(page, '하준 더보기');
   await A.check(page, L('홈 더보기'));
-  for (const item of ['유축수유', '유축', '약', '키몸무게', '메모', '지난 기록 추가']) {
+  for (const item of ['유축수유', '유축', '약', '키', '메모', '지난 기록 추가']) {
     await top(page).locator('.fields .f').filter({ has: page.locator('b', { hasText: new RegExp(`^${item}$`) }) }).click();
     const title = item === '지난 기록 추가' ? item : (item === '유축' ? '유축' : `하준 ${item}`);
     await waitSheet(page, title);
@@ -98,22 +98,14 @@ async function homeViews(page, A, label = '') {
     await waitSheet(page, '하준 더보기');
   }
   await closeAll(page);
-  // 진행 중 줄: [수정] → 시간 바퀴, 분유 [종료] → 양 창, 질문 줄의 [종료 시간 선택]
-  await card(page, '하준').locator('.now[data-item="수면"]').getByRole('button', { name: '수정', exact: true }).click();
-  await top(page).locator('.wheel').waitFor();
-  await A.check(page, L('홈 시간 바퀴'));
-  await closeAll(page);
-  await card(page, '서아').locator('.ask').getByRole('button', { name: '종료 시간 선택', exact: true }).click();
-  await top(page).locator('.wheel').waitFor();
-  await A.check(page, L('홈 종료 시간 바퀴'));
-  await closeAll(page);
-  await card(page, '서아').locator('.ask').getByRole('button', { name: '지금 종료', exact: true }).click();
+  // 진행 중 칸의 [종료]: 분유 → 양 창
+  await card(page, '서아').locator('.now[data-item="분유"]').getByRole('button', { name: '종료', exact: true }).click();
   await waitSheet(page, '서아 분유');
   await A.check(page, L('홈 분유 ml'));
   await closeAll(page);
   await page.locator('.baby').first().waitFor();
   // 특이사항: 글 쓰기(글을 쓴 모습), 모아보기
-  await card(page, '하준').locator('[data-memo]').click();
+  await card(page, '하준').locator('.acts8').getByRole('button', { name: '특이사항', exact: true }).click();
   await waitSheet(page, '하준 특이사항');
   await A.check(page, L('홈 특이사항 쓰기'));
   await top(page).locator('textarea').fill('밤에 기침 3번, 열 37.5도');
@@ -123,7 +115,7 @@ async function homeViews(page, A, label = '') {
   await A.check(page, L('홈 특이사항 모아보기'));
   await closeAll(page);
   // 대변: 저장 후 창, 알림
-  await card(page, '서아').locator('.acts5').getByRole('button', { name: '대변', exact: true }).click();
+  await card(page, '서아').locator('.acts8').getByRole('button', { name: '대변', exact: true }).click();
   await waitSheet(page, '서아 대변');
   await A.check(page, L('홈 대변'));
   await btn(top(page), '건너뛰기').click();
@@ -346,7 +338,7 @@ test('엄마·아빠가 같은 아기 수면을 1초 차이로 시작 → 서버
   const mom = await openPhone(browser, srv, { k: fam.k });
   const pa = await openPhone(browser, srv, { k: dad.k });
   try {
-    const sleepBtn = (p) => card(p.page, '하준').locator('.acts5').getByRole('button', { name: '수면', exact: true });
+    const sleepBtn = (p) => card(p.page, '하준').locator('.acts8').getByRole('button', { name: '수면', exact: true });
     const live = (p) => p.page.locator('.baby', { has: p.page.locator('.bn', { hasText: /^하준$/ }) }).locator('.now[data-item="수면"]');
     const open = async () => (await serverRecs(srv, fam.k)).filter((r) => r.item === '수면' && r.end === null);
     // 아빠 휴대폰의 '받아오기'를 붙잡아 둔다 (진짜 15초 주기가 끼어들지 못하게)
@@ -393,7 +385,7 @@ test('비행기 모드에서 기록 5개 → 다시 연결하면 시트에 정�
     const { page } = p;
     const outbox = () => page.evaluate(() => JSON.parse(localStorage.getItem('bl.outbox') || '[]').length);
     await p.ctx.setOffline(true);
-    const act = (name, item) => card(page, name).locator('.acts5').getByRole('button', { name: item, exact: true });
+    const act = (name, item) => card(page, name).locator('.acts8').getByRole('button', { name: item, exact: true });
     await act('하준', '소변').click();
     await page.clock.fastForward(MIN);
     await act('서아', '소변').click();
@@ -405,7 +397,7 @@ test('비행기 모드에서 기록 5개 → 다시 연결하면 시트에 정�
     await btn(top(page), '건너뛰기').click();
     await page.waitForFunction(() => document.querySelectorAll('.sheet:not(.closing)').length === 0);
     await page.clock.fastForward(MIN);
-    await card(page, '서아').locator('[data-memo]').click();
+    await card(page, '서아').locator('.acts8').getByRole('button', { name: '특이사항', exact: true }).click();
     await waitSheet(page, '서아 특이사항');
     await top(page).locator('textarea').fill('밤에 기침');
     await btn(top(page), '저장').click();

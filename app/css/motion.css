@@ -50,9 +50,9 @@
 .play .it.swiped .fg{animation:swipeHint 1.6s cubic-bezier(.32,.72,0,1) both .4s}
 .now .lab i{animation:pulse 1.6s ease-out infinite}
 .now.idle .lab i{animation:none}
-.a .ab,.pill,.cta,.chip,.kakao,.filt span,.seg>*,.seg2 span,.segc span{transition:transform .15s ease,background-color .25s ease,color .25s ease}
-.a:active .ab,.pill:active,.cta:active,.chip:active,.kakao:active,.filt span:active{transform:scale(.94)}
-.a .ab.bump{animation:bump .3s ease}
+.a8,.pill,.cta,.chip,.kakao,.filt span,.seg>*,.seg2 span,.segc span{transition:transform .15s ease,background-color .25s ease,color .25s ease}
+.a8:active,.pill:active,.cta:active,.chip:active,.kakao:active,.filt span:active{transform:scale(.94)}
+.a8.bump{animation:bump .3s ease}
 .tap{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 

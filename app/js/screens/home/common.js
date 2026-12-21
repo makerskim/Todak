@@ -4,12 +4,11 @@ import { call } from '../../api.js';
 import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { openSheet } from '../../ui/sheet.js';
-import { hm, rangeText } from '../../time.js';
+import { hm, durText, relDay, ago } from '../../time.js';
 import { TIMED } from '../../rules.js';
 
 export const MIN = 60e3, DAY = 24 * 3600e3;
 export const FEEDS = ['분유', '모유', '유축수유'];
-const NOT_RECENT = ['특이사항', '메모'];
 
 // 시안의 아기 색 두 벌(--b1, --b2). 다른 색은 같은 모양으로 섞어 만듦.
 const SETS = { '#3366E6': 'b1', '#E86A32': 'b2' };
@@ -70,7 +69,8 @@ export const button = (cls, label, onclick, attrs = {}) => h('button', { type: '
 export const mine = (babyId) => store.list().filter((r) => r.babyId === babyId);
 export const liveOf = (babyId) => mine(babyId).filter((r) => r.end === null && TIMED.includes(r.item)).sort((a, b) => a.start - b.start);
 const when = (r) => r.end ?? r.start;
-export const latest = (babyId, items) => mine(babyId).filter((r) => (items ? items.includes(r.item) : !NOT_RECENT.includes(r.item)) && !(TIMED.includes(r.item) && r.end === null))
+/** 그 아기의 가장 최근 기록(항목 무엇이든, 진행 중인 것은 뺌) */
+export const latest = (babyId) => mine(babyId).filter((r) => !(TIMED.includes(r.item) && r.end === null))
   .sort((a, b) => when(b) - when(a))[0] || null;
 
 /** 그 항목의 지난번 양(없으면 120) */
@@ -86,11 +86,26 @@ export function avg7(babyId, item, now) {
 
 export const pooText = (poo) => String(poo || '').split('/').filter(Boolean).join(' · ');
 
-/** 기록 한 줄 글자: [큰 글, 작은 글] (최근 기록 칸) */
-export function recText(r) {
-  let main = r.item;
-  if (typeof r.ml === 'number') main += ` ${r.ml}ml`;
-  else if (r.item === '대변' && r.poo) main += ` ${pooText(r.poo)}`;
-  else if (r.item === '체온' && typeof r.value === 'number') main += ` ${r.value}도`;
-  return [main, r.end ? rangeText(r.start, r.end) : hm(r.start)];
+/**
+ * 최근 기록 칸 글자: {since: 항목 옆 작은 글, main: 큰 글, small: 큰 글 옆 작은 글, hot}
+ * 끝난 시간 기록 "20:25 – 20:50" "120ml" "25분" / 한 번 기록은 시각과 값(체온 37.8도·체중 5.24kg·글)
+ */
+export function doneText(r, now) {
+  if (TIMED.includes(r.item) && r.end !== null) {
+    const since = `${hm(r.start)} – ${hm(r.end)}`, dur = durText((r.end - r.start) / MIN);
+    return typeof r.ml === 'number' ? { since, main: `${r.ml}ml`, small: dur } : { since, main: dur, small: '' };
+  }
+  const day = relDay(r.start, now);
+  const since = day === '오늘' ? hm(r.start) : `${day} ${hm(r.start)}`;
+  const v = Number(r.value);
+  const num = r.value !== null && r.value !== undefined && r.value !== '' && Number.isFinite(v);
+  const a = now - r.start < MIN ? '방금' : ago(now - r.start);
+  if (typeof r.ml === 'number') return { since, main: `${r.ml}ml`, small: a };
+  if (r.item === '체온' && num) return { since, main: `${v.toFixed(1)}도`, small: a, hot: v >= 38 };
+  if (r.item === '체중' && num) return { since, main: `${v}kg`, small: a };
+  if (r.item === '키몸무게' && num) return { since, main: `${v}kg`, small: a };
+  if (r.item === '키' && num) return { since, main: `${v}cm`, small: a };
+  if (r.item === '대변' && r.poo) return { since, main: pooText(r.poo), small: a };
+  if (r.memo) return { since, main: r.memo, small: '' };
+  return { since, main: a, small: '' };
 }

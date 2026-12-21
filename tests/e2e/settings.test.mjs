@@ -201,10 +201,10 @@ test('권한 바꾸기: 관리자가 할머니를 보기로 → 할머니 홈 �
   const gma = await joinAs(srv, fam.k, '기록', { id: 1003, nickname: '할머니' });
   const admin = await phone(fam.k);
   const g = await phone(gma.k);
-  assert.ok(await g.page.locator('.baby .acts5 button').count() > 0);
+  assert.ok(await g.page.locator('.baby .acts8 button').count() > 0);
   // 할머니: 연결이 끊긴 채 분유를 누름 → 보낼 목록에 1개
   await g.ctx.setOffline(true);
-  await g.page.locator('.baby', { hasText: '하준' }).locator('.acts5').getByRole('button', { name: '분유', exact: true }).click();
+  await g.page.locator('.baby', { hasText: '하준' }).locator('.acts8').getByRole('button', { name: '분유', exact: true }).click();
   await g.page.waitForFunction(() => JSON.parse(localStorage.getItem('bl.outbox') || '[]').length === 1);
   // 할머니는 오늘 탭에 있음(지난 기록 추가 버튼이 보임)
   await g.page.locator('.tabbar button', { hasText: '오늘' }).click();
@@ -224,7 +224,7 @@ test('권한 바꾸기: 관리자가 할머니를 보기로 → 할머니 홈 �
   await g.page.waitForFunction(() => document.querySelectorAll('.addp').length === 0); // 오늘 화면이 그 자리에서 다시 그려짐
   assert.equal(await g.page.locator('[data-view="today"]').count(), 1);
   await g.page.locator('.tabbar button', { hasText: '홈' }).click();
-  await g.page.waitForFunction(() => document.querySelectorAll('.baby').length > 0 && document.querySelectorAll('.baby .acts5 button').length === 0);
+  await g.page.waitForFunction(() => document.querySelectorAll('.baby').length > 0 && document.querySelectorAll('.baby .acts8 button:not([disabled])').length === 0);
   assert.notEqual(await lsGet(g.page, 'bl.key'), null);
   assert.equal(await lsGet(g.page, 'bl.outbox'), '[]');
   assert.equal((await pull(fam.k)).records.filter((r) => r.babyId === babies[0].id).length, 0, '버린 기록은 서버에 없음');
@@ -384,7 +384,7 @@ test('로그아웃: 못 보낸 기록이 있으면 묻고(취소하면 그대로
   const { fam } = await boot();
   const { page, ctx } = await phone(fam.k);
   await ctx.setOffline(true);
-  await page.locator('.baby', { hasText: '하준' }).locator('.acts5').getByRole('button', { name: '분유', exact: true }).click();
+  await page.locator('.baby', { hasText: '하준' }).locator('.acts8').getByRole('button', { name: '분유', exact: true }).click();
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('bl.outbox') || '[]').length === 1);
   await gotoSettings(page);
   await page.locator('[data-row=logout]').click();
