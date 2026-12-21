@@ -9,8 +9,10 @@ import { setupFamily, seedBabies, addRecs, openPhone, noHScroll } from './helper
 import { seedDays } from './seed.mjs';
 import { auditView, settle } from './audit-lib.mjs';
 
-const SHOTS = '/tmp/claude-0/s/454356523940/scratchpad/';
-mkdirSync(SHOTS, { recursive: true });
+// 그림 저장은 SHOTS_DIR 환경 변수가 있을 때만
+const SHOTS_DIR = process.env.SHOTS_DIR;
+if (SHOTS_DIR) mkdirSync(SHOTS_DIR, { recursive: true });
+const shot = (page, name) => (SHOTS_DIR ? page.screenshot({ path: `${SHOTS_DIR.replace(/\/?$/, '/')}${name}` }) : null);
 const MIN = 60e3;
 const K = (s) => Date.parse(s + '+09:00');
 const NOW = K('2026-12-20T21:40');
@@ -71,21 +73,30 @@ for (const n of [1, 2, 3, 4]) {
             assert.ok(s.sw <= s.iw, '좌우 스크롤 없음');
             if (n === 1) assert.ok(s.cards[0].r - s.cards[0].l <= 441, '한 명은 너무 넓지 않게');
             assert.deepEqual(await fails(page, `홈 ${n}명 ${name} ${scheme}`), []);
-            // 칸 안 순서: 머리 → 진행 중 줄 → 버튼 5개(세로) → 체온 → 특이사항
+            // 칸 안 순서: 머리 → 진행 중 줄 → 버튼 5개(가로 한 줄, 아주 좁으면 3+2) → 체온·특이사항 버튼. 폰의 줄은 숨김
             const order = await page.evaluate(() => {
               const c = document.querySelector('.baby');
               const y = (sel) => c.querySelector(sel).getBoundingClientRect().top;
               const btns = [...c.querySelectorAll('.acts5 .a')].map((e) => e.getBoundingClientRect());
-              return { head: y('.bh'), now: y('.now'), acts: y('.acts5'), temp: y('[data-temp]'), memo: y('[data-memo]'), nb: btns.length, stacked: btns.every((r, i) => !i || r.top >= btns[i - 1].bottom - 0.5) };
+              const cw = parseFloat(getComputedStyle(c).width) - 24;
+              const two = [...c.querySelectorAll('.acts2 .tb2')].map((e) => e.getBoundingClientRect());
+              return { head: y('.bh'), now: y('.now'), acts: y('.acts5'), two: y('.acts2'), nb: btns.length, tops: [...new Set(btns.map((r) => Math.round(r.top)))].length, minW: Math.min(...btns.map((r) => r.width)),
+                cw, tbtn: two.length, sameTop: two.length === 2 && Math.abs(two[0].top - two[1].top) < 1, rowsHidden: [...c.querySelectorAll('.memo')].every((e) => getComputedStyle(e).display === 'none') };
             });
-            assert.ok(order.head < order.now && order.now < order.acts && order.acts < order.temp && order.temp < order.memo, JSON.stringify(order));
+            assert.ok(order.head < order.now && order.now < order.acts && order.acts < order.two, JSON.stringify(order));
             assert.equal(order.nb, 5);
-            assert.ok(order.stacked, '버튼은 세로로 쌓임');
+            assert.equal(order.tops, order.cw < 227 ? 2 : 1, '버튼 5개는 가로 한 줄(아주 좁으면 3+2): ' + JSON.stringify(order));
+            assert.ok(order.minW >= 40, '버튼 폭 40px 이상 ' + order.minW);
+            assert.equal(order.tbtn, 2);
+            assert.ok(order.sameTop && order.rowsHidden, '체온·특이사항 버튼이 한 줄, 폰 줄은 숨김');
+            // 칸이 화면에 딱 맞음: 카드 맨 아래가 탭 막대 위 24px 안
+            assert.ok(s.tab - Math.max(...s.cards.map((c) => c.b)) <= 24.5, `카드 아래 빈 띠 ${s.tab - Math.max(...s.cards.map((c) => c.b))}`);
             assert.deepEqual(errors, []);
-            if (n === 2 && scheme === 'light' && name === '세로') await page.screenshot({ path: SHOTS + 'tab-home-2-portrait.png' });
-            if (n === 2 && scheme === 'light' && name === '가로') await page.screenshot({ path: SHOTS + 'tab-home-2-landscape.png' });
-            if (n === 4 && scheme === 'light' && name === '가로') await page.screenshot({ path: SHOTS + 'tab-home-4-landscape.png' });
-            if (n === 2 && scheme === 'dark' && name === '세로') await page.screenshot({ path: SHOTS + 'tab-home-2-dark.png' });
+            if (n === 1 && scheme === 'light' && name === '세로') await shot(page, 'tab-home-1-portrait.png');
+            if (n === 2 && scheme === 'light' && name === '세로') await shot(page, 'tab-home-2-portrait.png');
+            if (n === 2 && scheme === 'light' && name === '가로') await shot(page, 'tab-home-2-landscape.png');
+            if (n === 4 && scheme === 'light' && name === '가로') await shot(page, 'tab-home-4-landscape.png');
+            if (n === 2 && scheme === 'dark' && name === '세로') await shot(page, 'tab-home-2-dark.png');
           } finally { await ctx.close(); }
         }
       }
@@ -171,7 +182,7 @@ test('오늘: 가로는 시계·합계 왼쪽 + 목록 오른쪽(함께), 세로
         assert.equal(g.seg, false, '둘 다 보이니 그래프/목록 고르기 칸은 숨김');
         await noHScroll(page);
         assert.deepEqual(await fails(page, `오늘 가로 ${scheme}`), []);
-        if (scheme === 'light') await page.screenshot({ path: SHOTS + 'tab-today-landscape.png' });
+        if (scheme === 'light') await shot(page, 'tab-today-landscape.png');
         // 세로로 돌리면 한 칸(시계 또는 목록)
         await page.setViewportSize({ width: 820, height: 1180 });
         await page.waitForFunction(() => document.querySelectorAll('.tl').length === 0 && document.querySelector('#dial'));
@@ -206,7 +217,7 @@ test('통계: 카드가 2칸 이상 격자(가로 3칸), 좌우 스크롤 없음
           await page.waitForSelector('.tcard');
           await noHScroll(page);
           assert.deepEqual(await fails(page, `통계 목록 ${name} ${scheme}`), []);
-          if (scheme === 'light' && name === '세로') { await page.locator('[data-view="stats"] .seg button', { hasText: '그래프' }).click(); await page.waitForSelector('.sbody>.card[data-card]'); await settle(page); await page.screenshot({ path: SHOTS + 'tab-stats-portrait.png' }); }
+          if (scheme === 'light' && name === '세로') { await page.locator('[data-view="stats"] .seg button', { hasText: '그래프' }).click(); await page.waitForSelector('.sbody>.card[data-card]'); await settle(page); await shot(page, 'tab-stats-portrait.png'); }
         } finally { await ctx.close(); }
       }
     }
@@ -268,5 +279,78 @@ test('로그인·처음 만들기: 내용 폭 640px 이하로 가운데', async 
         } finally { await ctx.close(); }
       }
     }
+  } finally { await srv.close(); }
+});
+
+test('홈 아기 4명, 칸마다 진행 중 둘 + 아직 진행 중? 질문: 가로·세로에서도 한 화면, 40px·12px', async () => {
+  const srv = await startServer();
+  const fam = await setupFamily(srv);
+  const babies = await seedBabies(srv, fam.k, NAMES.slice(0, 4).map((name, i) => ({ name, birth: BIRTH, color: i % 2 ? '#E86A32' : '#3366E6' }))); // 초록 아기 색의 흰 글자 대비(3.45)는 폰에서도 같은 기존 색 문제라 뺌
+  await addRecs(srv, fam.k, babies.flatMap((b) => [
+    { babyId: b.id, item: '수면', start: NOW - 35 * MIN },
+    { babyId: b.id, item: '분유', start: NOW - 75 * MIN },
+    { babyId: b.id, item: '체온', start: K('2026-12-20T19:30'), value: 37.5 },
+  ]));
+  try {
+    for (const scheme of ['light', 'dark']) {
+      for (const [name, w, h] of [SIZES[1], SIZES[2], SIZES[0]]) {
+        const { ctx, page } = await tablet(srv, fam, w, h, scheme);
+        try {
+          await page.waitForFunction(() => document.querySelectorAll('.baby .now').length === 8 && document.querySelectorAll('.baby .ask').length >= 4);
+          await settle(page);
+          const s = await homeBox(page);
+          assert.ok(s.sh <= s.ih, `${name} ${scheme}: 위아래 스크롤 없음 ${s.sh} > ${s.ih}`);
+          assert.ok(s.cards.every((c) => c.b <= s.tab + 0.5));
+          assert.deepEqual(await fails(page, `홈 바쁜 4명 ${name} ${scheme}`), []);
+          if (scheme === 'light' && name === '가로') await shot(page, 'tab-home-4-busy-landscape.png');
+        } finally { await ctx.close(); }
+      }
+    }
+  } finally { await srv.close(); }
+});
+
+test('오늘 목록: 체온 줄은 온도계 그림(특이사항 그림 아님), 세로는 640px 이하 가운데', async () => {
+  const { srv, fam } = await boot(2, { days: 1 });
+  try {
+    const { ctx, page } = await tablet(srv, fam, 820, 1180);
+    try {
+      await page.locator('#tabbar [data-tab="today"]').click();
+      await page.locator('[data-view="today"] .seg button', { hasText: '목록' }).click();
+      await page.waitForSelector('.tl .it');
+      const r = await page.evaluate(async () => {
+        const { icon } = await import('/js/ui/icons.js');
+        const norm = (name) => { const d = document.createElement('div'); d.innerHTML = icon(name); return d.innerHTML; };
+        const row = [...document.querySelectorAll('.tl .it')].find((x) => x.textContent.includes('체온'));
+        return { row: row?.querySelector('.ic').innerHTML, temp: norm('temp'), note: norm('note') };
+      });
+      assert.equal(r.row, r.temp);
+      assert.notEqual(r.row, r.note);
+      const p = await page.evaluate(() => { const b = document.querySelector('[data-view="today"] .pg').getBoundingClientRect(); return { w: b.width, l: b.left, r: innerWidth - b.right }; });
+      assert.ok(p.w <= 640.5 && Math.abs(p.l - p.r) < 2, JSON.stringify(p));
+    } finally { await ctx.close(); }
+  } finally { await srv.close(); }
+});
+
+test('체온·특이사항 버튼: 태블릿에서 같은 창이 열리고, 값이 작게 보이고, 38.0도 이상은 경고 색', async () => {
+  const { srv, fam, babies } = await boot(2);
+  await addRecs(srv, fam.k, [{ babyId: babies[1].id, item: '체온', start: K('2026-12-20T20:30'), value: 38.4 }]);
+  try {
+    const { ctx, page } = await tablet(srv, fam, 1180, 820);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('.acts2 .tb2').length === 4);
+      const card = (name) => page.locator('.baby', { has: page.locator('.bn', { hasText: new RegExp(`^${name}$`) }) });
+      assert.match(await card('하준').locator('[data-tbtn="temp"] .tv').innerText(), /오늘 19:30 · 37\.2도/);
+      assert.match(await card('하준').locator('[data-tbtn="memo"] .tv').innerText(), /어제 21:40 · 밤에 기침/);
+      await page.waitForFunction(() => /38\.4도/.test(document.querySelectorAll('[data-tbtn="temp"] .tv')[1].textContent));
+      const hot = (n) => page.evaluate((i) => document.querySelectorAll('[data-tbtn="temp"] .tv')[i].classList.contains('hot'), n);
+      assert.equal(await hot(0), false);
+      assert.equal(await hot(1), true);
+      await card('하준').locator('[data-tbtn="temp"]').click();
+      await page.locator('.sheet:not(.closing) h4', { hasText: '하준 체온' }).waitFor();
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => document.querySelectorAll('.sheet:not(.closing)').length === 0);
+      await card('서아').locator('[data-tbtn="memo"]').click();
+      await page.locator('.sheet:not(.closing) h4', { hasText: '서아 특이사항' }).waitFor();
+    } finally { await ctx.close(); }
   } finally { await srv.close(); }
 });

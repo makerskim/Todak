@@ -1,5 +1,8 @@
 /* 태블릿(폭 768px 이상, 설계 8.1). 휴대폰(768 미만)은 이 파일의 영향을 받지 않음. 색·글꼴·문구는 그대로, 배치만 넓게. */
+/* 체온·특이사항 버튼은 태블릿에서만(폰은 줄) */
+.acts2{display:none}
 @media (min-width:768px){
+.acts2{display:grid}
 /* 아래 탭 막대 / 알림 / 창: 가운데 */
 .tabbar{grid-template-columns:repeat(4,minmax(0,160px));justify-content:center}
 .sheet{left:0;right:0;margin-inline:auto;width:min(560px,calc(100% - 16px))}
@@ -8,7 +11,8 @@
 /* 설정·아기·시리·로그인·처음 만들기: 가운데, 최대 640px */
 .view[data-view=settings]>.pg,.view[data-view=baby-edit]>.pg,.view[data-view=siri]>.pg{width:100%;max-width:640px;margin-inline:auto}
 .view[data-view=login]>.login,.view[data-view=invite]>.login,.view[data-view=setup]>.login{width:100%;max-width:640px;margin-inline:auto}
-.view[data-view=today]>.pg,.view[data-view=stats]>.pg{width:100%;max-width:1200px;margin-inline:auto}
+.view[data-view=today]>.pg,.view[data-view=stats]>.pg{width:100%;max-width:640px;margin-inline:auto}
+.view[data-view=stats]>.pg{max-width:1200px}
 
 /* 홈: 아기마다 세로 칸. 한 화면에 모두(탭 막대 제외), 스크롤 없이 */
 .view[data-view=home]>.pg{display:flex;flex-direction:column;width:100%;max-width:1280px;margin-inline:auto;padding-inline:24px;min-height:calc(100dvh - var(--tabh))}
@@ -30,16 +34,31 @@
 .baby .bsub>*{white-space:nowrap}
 .baby .now{margin-top:12px;min-height:72px}
 .baby .now .lf{white-space:normal;text-wrap:balance}
-/* 버튼 5개: 세로로 크게, 남는 높이를 나눠 가짐 */
-.baby .acts5{display:flex;flex-direction:column;gap:8px;margin-top:12px;flex:1 1 auto;min-height:0}
-.baby .a{flex:1 1 0;min-height:44px;max-height:112px;flex-direction:row;justify-content:flex-start;gap:12px;padding:0 12px;border-radius:20px;background:var(--well);color:var(--ink)}
-.baby .a .ab{width:44px;height:44px;border-radius:14px;background:none;flex:none;color:inherit}
-.baby .a span:not(.ab){font-size:15px;color:var(--sub)}
-.baby .a.on{background:var(--cs);color:#fff}
-.baby .a.on .ab{background:none;color:#fff}
-.baby .a.on span:not(.ab){color:#fff}
-.baby .memo{margin-top:8px}
-.baby .memo .ml2{white-space:normal;line-height:1.3}
+/* 버튼 5개(폰처럼 가로 한 줄) 위, 체온·특이사항 버튼 아래. 남는 높이를 3:2로 나눠 가져 칸이 화면에 딱 맞음 */
+.baby>.memo{display:none}
+.baby .acts5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px;margin-top:12px;flex:3 1 0;min-height:68px}
+.baby .a{min-height:0}
+.baby .a .ab{flex:1;height:auto;min-height:40px;border-radius:16px}
+.baby .acts2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;flex:2 1 0;min-height:76px}
+.baby .tb2{min-width:0;border-radius:16px;background:var(--well);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 8px;text-align:center}
+.baby .tb2 .ti{width:28px;height:28px;border-radius:8px;background:var(--card);color:var(--cink);display:grid;place-items:center;flex:none}
+.baby .tb2 .ti svg{width:17px;height:17px}
+.baby .tb2 b{font-size:15px;font-weight:600;line-height:1.3}
+.baby .tb2 .tv{font-size:12px;font-weight:500;color:var(--sub);line-height:1.3;max-width:100%;overflow-wrap:anywhere}
+.baby .tb2 .tx{display:none}
+.baby .tb2 .tv.hot{color:var(--del-ink);font-weight:700}
+.baby .tb2.ro{cursor:default}
+/* 한 칸에 진행 중 줄이 둘 이상: 한 화면에 들어가도록 줄이기 */
+.baby .lives:has(.now+.now) .now{margin-top:6px;padding:6px 10px;min-height:0}
+.baby .lives:has(.now+.now) .now .val{font-size:20px}
+.baby .lives:has(.now+.now) .now .bt,.baby .lives:has(.now+.now) .now .ask>div{margin-top:0}
+.baby .lives:has(.now+.now) .now{gap:4px 8px}
+@container (min-width:240px){
+  .baby .lives:has(.now+.now) .now .l{display:flex;align-items:center;flex-wrap:wrap;gap:0 10px}
+  .baby .lives:has(.now+.now) .pill{min-height:40px;font-size:13px;padding:0 8px;min-width:0}
+  .baby .lives:has(.now+.now) .now .ask>div{display:flex;gap:6px}
+  .baby .lives:has(.now+.now) .now .ask>div>*{flex:1 1 auto;grid-column:auto;order:0}
+}
 @container (max-width:280px){
   .now .bt{margin-left:0;flex:1 1 100%}
   .now .bt .pill{flex:1}
@@ -47,20 +66,25 @@
   .now .ask>div>:nth-child(2){grid-column:1/-1;order:3}
   .now .val{font-size:20px;white-space:normal}
   .now.idle .val{white-space:normal}
-  .memo{flex-wrap:wrap;padding:6px 12px;row-gap:0}
   .baby .ava{width:48px;height:48px}
   .baby .now{padding:8px 10px}
   .now .pill{min-height:40px}
-  .baby .acts5{gap:6px}
-  .baby .a{min-height:40px}
-  .baby .a .ab{height:40px}
-  .memo .ml2{flex-basis:100%;text-align:left;order:3}
-  .memo .mc{margin-left:auto}
+}
+/* 칸이 아주 좁으면(5개가 40px 아래로 줄어드는 폭) 3개 + 2개 두 줄 */
+@container (max-width:226px){
+  .baby .acts5{grid-template-columns:repeat(6,minmax(0,1fr));min-height:136px}
+  .baby .acts5>.a{grid-column:span 2}
+  .baby .acts5>.a:nth-child(n+4){grid-column:span 3}
+}
+@container (min-width:300px){
+  .baby .tb2 .tv{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .baby .tb2 .tx{display:inline}
 }
 
 /* 오늘: 가로 화면 = 왼쪽 시계·합계, 오른쪽 목록 */
 .dialcard svg{max-width:360px}
 @media (orientation:landscape){
+  .view[data-view=today]>.pg{max-width:1200px}
   .tbody.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
   .tbody.two>.tcol{min-width:0}
   .tbody.two .filt{margin-top:0}
@@ -72,7 +96,9 @@
 .sbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
 .sbody>.card{margin-bottom:0}
 .sbody>.tcard,.sbody>.card:only-child{grid-column:1/-1}
+.sbody>.card[data-card]:nth-child(3):last-child{grid-column:1/-1}
 }
 @media (min-width:1100px){
 .sbody{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sbody>.card[data-card]:nth-child(3):last-child{grid-column:auto}
 }

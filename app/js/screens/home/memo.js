@@ -19,6 +19,13 @@ export function memoRow(baby, now, editable) {
   return h('button', { type: 'button', class: 'memo tap', 'data-memo': '', onclick: () => openWrite(baby) }, parts, h('span', { class: 'mc', html: icon('chev') }));
 }
 
+/** 태블릿 버튼(특이사항): 가장 최근 글의 시각과 첫 부분 한 줄 */
+export function memoButton(baby, now, editable) {
+  const x = notes(baby.id)[0];
+  const kids = [h('span', { class: 'ti', html: icon('note') }), h('b', {}, '특이사항'), h('span', { class: 'tv num' }, ...(x ? [`${relDay(x.start, now)} ${hm(x.start)}`, h('span', { class: 'tx' }, ` · ${x.memo}`)] : ['기록 없음']))];
+  return editable ? h('button', { type: 'button', class: 'tb2 tap', 'data-tbtn': 'memo', onclick: () => openWrite(baby) }, kids) : h('div', { class: 'tb2 ro', 'data-tbtn': 'memo' }, kids);
+}
+
 export function openWrite(baby) {
   const now = Date.now();
   const ta = h('textarea', { class: 'memo-in', rows: '5', placeholder: '예: 밤에 기침 3번, 열 37.5도', 'aria-label': '특이사항' });

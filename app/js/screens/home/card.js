@@ -4,9 +4,11 @@ import { icon } from '../../ui/icons.js';
 import { hm, clock, dPlus, milestone, ago } from '../../time.js';
 import { overdue, OVERDUE_MIN } from '../../rules.js';
 import { babyVars, ava, liveOf, latest, recText, FEEDS, button, MIN } from './common.js';
-import { memoRow } from './memo.js';
-import { tempRow } from './temp.js';
+import { memoRow, memoButton } from './memo.js';
+import { tempRow, tempButton } from './temp.js';
 
+/** 태블릿(폭 768 이상)인지. 태블릿에서만 체온·특이사항 버튼을 만든다(폰 DOM은 그대로). */
+export const wideQ = window.matchMedia('(min-width:768px)');
 const ACTS = [['분유', 'bottle'], ['모유', 'breast'], ['수면', 'moon'], ['소변', 'drop'], ['대변', 'poo']];
 
 /** 몇 번째 기준 시간을 넘었는지(아직 진행 중? [계속]은 다음 배수까지 숨김) */
@@ -31,6 +33,8 @@ export function babyCard(baby, ctx) {
       type: 'button', class: 'a tap' + (live.some((r) => r.item === item) ? ' on' : ''), 'data-item': item,
       onclick: () => on.tap(baby, item),
     }, h('span', { class: 'ab', html: icon(ic) }), h('span', {}, item)))) : null,
+    // 태블릿은 체온·특이사항을 버튼으로(.acts2), 폰은 줄로(.memo). 어느 쪽이 보이는지는 CSS(tablet.css)가 정함.
+    wideQ.matches ? h('div', { class: 'acts2' }, tempButton(baby, now, editable), memoButton(baby, now, editable)) : null,
     tempRow(baby, now, editable),
     memoRow(baby, now, editable));
   return card;
