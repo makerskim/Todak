@@ -1,0 +1,78 @@
+/* 태블릿(폭 768px 이상, 설계 8.1). 휴대폰(768 미만)은 이 파일의 영향을 받지 않음. 색·글꼴·문구는 그대로, 배치만 넓게. */
+@media (min-width:768px){
+/* 아래 탭 막대 / 알림 / 창: 가운데 */
+.tabbar{grid-template-columns:repeat(4,minmax(0,160px));justify-content:center}
+.sheet{left:0;right:0;margin-inline:auto;width:min(560px,calc(100% - 16px))}
+.toast{left:0;right:0;margin-inline:auto;width:min(560px,calc(100% - 24px))}
+
+/* 설정·아기·시리·로그인·처음 만들기: 가운데, 최대 640px */
+.view[data-view=settings]>.pg,.view[data-view=baby-edit]>.pg,.view[data-view=siri]>.pg{width:100%;max-width:640px;margin-inline:auto}
+.view[data-view=login]>.login,.view[data-view=invite]>.login,.view[data-view=setup]>.login{width:100%;max-width:640px;margin-inline:auto}
+.view[data-view=today]>.pg,.view[data-view=stats]>.pg{width:100%;max-width:1200px;margin-inline:auto}
+
+/* 홈: 아기마다 세로 칸. 한 화면에 모두(탭 막대 제외), 스크롤 없이 */
+.view[data-view=home]>.pg{display:flex;flex-direction:column;width:100%;max-width:1280px;margin-inline:auto;padding-inline:24px;min-height:calc(100dvh - var(--tabh))}
+.view[data-view=home]>.pg .date{padding:4px 4px 12px}
+.view[data-view=home]>.pg:has(.babies:not([data-n="5"])){height:calc(100dvh - var(--tabh))}
+.babies{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));grid-auto-rows:minmax(min-content,1fr);gap:12px;margin-inline:auto;width:100%}
+.babies[data-n="1"]{max-width:440px}
+.babies[data-n="2"]{max-width:920px}
+.babies[data-n="3"]{max-width:1200px}
+.babies[data-n="5"]{grid-template-columns:repeat(calc(var(--cols,3)),minmax(0,1fr))}
+.babies>.baby{margin-bottom:0;padding:20px 12px;display:flex;flex-direction:column;container-type:inline-size;min-width:0}
+.baby .lives{display:flex;flex-direction:column}
+.baby .lives .now:only-child{min-height:84px}
+/* 머리: 사진 위, 이름·D+ 아래 가운데 */
+.baby .bh{flex-direction:column;text-align:center;gap:6px;position:relative}
+.baby .bh .ibtn{position:absolute;top:-8px;right:-4px;margin:0}
+.baby .ava{width:56px;height:56px}
+.baby .bsub{flex-wrap:wrap;justify-content:center;white-space:normal;row-gap:2px}
+.baby .bsub>*{white-space:nowrap}
+.baby .now{margin-top:12px;min-height:72px}
+.baby .now .lf{white-space:normal;text-wrap:balance}
+/* 버튼 5개: 세로로 크게, 남는 높이를 나눠 가짐 */
+.baby .acts5{display:flex;flex-direction:column;gap:8px;margin-top:12px;flex:1 1 auto;min-height:0}
+.baby .a{flex:1 1 0;min-height:44px;max-height:112px;flex-direction:row;justify-content:flex-start;gap:12px;padding:0 12px;border-radius:20px;background:var(--well);color:var(--ink)}
+.baby .a .ab{width:44px;height:44px;border-radius:14px;background:none;flex:none;color:inherit}
+.baby .a span:not(.ab){font-size:15px;color:var(--sub)}
+.baby .a.on{background:var(--cs);color:#fff}
+.baby .a.on .ab{background:none;color:#fff}
+.baby .a.on span:not(.ab){color:#fff}
+.baby .memo{margin-top:8px}
+.baby .memo .ml2{white-space:normal;line-height:1.3}
+@container (max-width:280px){
+  .now .bt{margin-left:0;flex:1 1 100%}
+  .now .bt .pill{flex:1}
+  .now .ask>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .now .ask>div>:nth-child(2){grid-column:1/-1;order:3}
+  .now .val{font-size:20px;white-space:normal}
+  .now.idle .val{white-space:normal}
+  .memo{flex-wrap:wrap;padding:6px 12px;row-gap:0}
+  .baby .ava{width:48px;height:48px}
+  .baby .now{padding:8px 10px}
+  .now .pill{min-height:40px}
+  .baby .acts5{gap:6px}
+  .baby .a{min-height:40px}
+  .baby .a .ab{height:40px}
+  .memo .ml2{flex-basis:100%;text-align:left;order:3}
+  .memo .mc{margin-left:auto}
+}
+
+/* 오늘: 가로 화면 = 왼쪽 시계·합계, 오른쪽 목록 */
+.dialcard svg{max-width:360px}
+@media (orientation:landscape){
+  .tbody.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
+  .tbody.two>.tcol{min-width:0}
+  .tbody.two .filt{margin-top:0}
+  .topbar.both>div:first-child{display:none}
+  .topbar.both{justify-content:flex-end}
+}
+
+/* 통계: 카드 2~3칸 */
+.sbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.sbody>.card{margin-bottom:0}
+.sbody>.tcard,.sbody>.card:only-child{grid-column:1/-1}
+}
+@media (min-width:1100px){
+.sbody{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

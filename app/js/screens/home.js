@@ -31,7 +31,10 @@ function render() {
   lastMin = Math.floor(now / MIN);
   const editable = canEdit();
   const ctx = { now, editable, dismissed, on, onLoad: schedule };
-  root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'date' }, dateTitle(now)), visibleBabies().map((b) => babyCard(b, ctx))));
+  const babies = visibleBabies();
+  // 넓은 화면(태블릿)에서 아기 수만큼 세로 칸으로 나란히 놓는 데 쓰는 수. 휴대폰은 전과 같이 위아래로 쌓임.
+  root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'date' }, dateTitle(now)),
+    h('div', { class: 'babies', 'data-n': String(Math.min(babies.length, 5)), style: `--n:${babies.length};--cols:${Math.ceil(babies.length / 2)}` }, babies.map((b) => babyCard(b, ctx)))));
   if (bump) {
     const ab = root.querySelector(`.baby[data-baby="${CSS.escape(bump.id)}"] .a[data-item="${bump.item}"] .ab`);
     bump = null;

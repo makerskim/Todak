@@ -61,8 +61,8 @@ export async function serverRecs(srv, k) {
 }
 
 /** 로그인된 휴대폰 창: 열쇠·주소를 넣고 연다. clock(ms)을 주면 그 시각에서 시계가 흐름. */
-export async function openPhone(browser, srv, { k, width = 375, scheme = 'light', clock, init, dsf = 1 } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height: 760 }, deviceScaleFactor: dsf, colorScheme: scheme, serviceWorkers: 'block' });
+export async function openPhone(browser, srv, { k, width = 375, height = 760, scheme = 'light', clock, init, dsf = 1 } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dsf, colorScheme: scheme, serviceWorkers: 'block' });
   await ctx.addInitScript(([key, exec]) => {
     try { if (!localStorage.getItem('bl.key')) { localStorage.setItem('bl.key', key); localStorage.setItem('bl.endpoint', exec); } } catch {}
   }, [k, srv.execUrl]);
