@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>토닥 태블릿 홈 시안</title>
+<link rel="stylesheet" href="../app/fonts/pretendard/pretendard.css">
+<link rel="stylesheet" href="../app/css/tokens.css">
+<style>
+/* 태블릿 홈 시안: 아기 수와 화면 방향에 따라 칸 모양이 바뀐다.
+   칸 모양 두 가지
+   - 세로 칸: 위에 프로필, 아래에 버튼 (가로 화면의 2~4명, 세로 화면의 4명)
+   - 가로 칸: 왼쪽에 프로필·진행 중, 오른쪽에 버튼 (1명, 세로 화면의 2~3명)
+   버튼은 항상 3×2 타일(분유 모유 수면 / 소변 대변 체온) + 아래 넓은 특이사항.
+   타일은 너무 길쭉해지지 않게 가로:세로 비율을 묶고, 남는 높이는 특이사항 글과 타이머가 쓴다. */
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;overflow:hidden}
+.dark{--bg:#111215;--card:#1B1C21;--ink:#F1F2F4;--sub:#A4A8B1;--faint:#4B4E56;--line:#2A2C33;--well:#24262C;
+  --b1:#5F86F2;--b1-solid:#3D66D6;--b1-tint:#1C2538;--b1-ink:#A9C0FA;--b2:#E07848;--b2-solid:#B8521F;--b2-tint:#2F2019;--b2-ink:#F4AE8C;--del-ink:#FF7A7E;--lift:none}
+.scr{position:relative;width:100vw;height:100vh;display:flex;flex-direction:column}
+.top{height:52px;padding:0 24px;display:flex;align-items:center;font-size:15px;font-weight:600;color:var(--sub)}
+.grid{flex:1;min-height:0;padding:0 24px 16px;display:grid;gap:16px}
+.tab{height:64px;border-top:1px solid var(--line);background:var(--card);display:flex;justify-content:center;gap:96px;align-items:center}
+.tab div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--sub)}
+.tab div.on{color:var(--ink)}
+.tab svg{width:22px;height:22px}
+
+.card{background:var(--card);border-radius:24px;box-shadow:var(--lift);padding:20px;min-width:0;min-height:0;display:grid;gap:16px;overflow:hidden}
+.card.b1{--c:var(--b1);--cs:var(--b1-solid);--tint:var(--b1-tint);--cink:var(--b1-ink)}
+.card.b2{--c:var(--b2);--cs:var(--b2-solid);--tint:var(--b2-tint);--cink:var(--b2-ink)}
+/* 세로 칸 */
+.card.tall{grid-template-rows:auto auto 1fr}
+/* 가로 칸 */
+.card.wide{grid-template-columns:var(--side) 1fr;grid-template-rows:1fr;gap:20px}
+.side{display:flex;flex-direction:column;gap:16px;min-height:0}
+
+.who{display:flex;align-items:center;gap:14px;min-width:0}
+.ph{flex:none;width:var(--ph,56px);height:var(--ph,56px);border-radius:50%;background:var(--tint);color:var(--c);display:grid;place-items:center}
+.ph svg{width:40%;height:40%}
+.nm{min-width:0}
+.nm b{display:block;font-size:var(--nmz,24px);font-weight:700;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
+.nm span{font-size:13px;font-weight:600;color:var(--sub);white-space:nowrap}
+.nm span em{font-style:normal;color:var(--cink);margin-right:6px}
+.wide .who{flex-direction:column;align-items:flex-start;gap:14px}
+.mor{margin-left:auto;align-self:flex-start;flex:none;width:40px;height:40px;border-radius:50%;background:var(--well);display:grid;place-items:center;color:var(--ink)}
+.mor svg{width:20px;height:20px}
+.wide .mor{position:absolute;right:0;top:0}
+.wide .side{position:relative}
+
+/* 진행 중 */
+.lives{display:flex;flex-direction:column;gap:8px}
+.wide .lives{flex:1;justify-content:flex-end}
+.now{border-radius:16px;background:var(--tint);padding:12px 12px 12px 16px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 12px}
+.now .lab{font-size:13px;font-weight:600;color:var(--cink);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.now .lab i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.now .val{font-size:var(--tz,30px);font-weight:700;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.now .bt{display:flex;gap:8px}
+.now .bt span{height:40px;padding:0 16px;border-radius:12px;background:var(--card);font-size:14px;font-weight:600;display:grid;place-items:center;white-space:nowrap}
+.now .bt span.p{background:var(--cs);color:#fff}
+.now .ask{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--cink)}
+.now .ask + .bt{grid-column:1/-1}
+.now .ask + .bt span{flex:1}
+.cmp .now{grid-template-columns:1fr}
+.cmp .now .bt{grid-column:1}
+.cmp .now .bt span{flex:1}
+.cmp .now .bt span.x{flex:1.6}
+
+/* 버튼판 */
+.pad{min-height:0;display:grid;align-content:center}
+.tiles{display:grid;grid-template-columns:repeat(var(--tc),1fr);grid-auto-rows:var(--th);gap:var(--g,10px)}
+.t{border-radius:20px;background:var(--well);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--tg,8px);min-width:0;padding:6px}
+.t svg{width:var(--iz,30px);height:var(--iz,30px)}
+.t b{font-size:var(--lz,15px);font-weight:600;white-space:nowrap}
+.t small{font-size:12px;font-weight:600;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.t small.hot{color:var(--del-ink)}
+.t.memo{justify-content:center}
+.t.memo p{font-size:13px;font-weight:500;line-height:1.45;color:var(--sub);text-align:center;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--nl,2);max-width:100%;padding:0 4px}
+.t.on{background:var(--cs);color:#fff}
+.t.on small{color:rgba(255,255,255,.85)}
+.note{border-radius:20px;background:var(--well);padding:14px 16px;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.note .h{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+.note .h svg{width:20px;height:20px;color:var(--cink)}
+.note .h time{margin-left:auto;font-size:13px;color:var(--sub)}
+.note p{font-size:15px;line-height:1.55;color:var(--ink);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--nl,2)}
+.note.empty p{color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="scr" id="scr"></div>
+<script type="module">
+import { icon } from '../app/js/ui/icons.js';
+const q = new URLSearchParams(location.search);
+const N = +(q.get('n') || 2), busy = q.has('busy');
+if (q.has('dark')) document.body.classList.add('dark');
+const W = innerWidth, H = innerHeight;
+
+const KG = [['5.24','12월 18일'],['4.91','12월 18일'],['5.60','12월 15일'],['5.02','12월 15일']];
+const BABIES = [
+  { n: '하준', c: 'b1', live: [{ it: '수면', at: '21:05', v: '35:00', bt: ['수정', '종료'] }], temp: '37.2', tt: '19:30',
+    memo: '밤에 기침 3번, 열 37.5도. 1시간 뒤 37.2도로 내려감. 분유는 평소만큼 먹음', mt: '어제 21:40',
+    last: { 분유: '2시간 전', 모유: '어제', 수면: '', 소변: '40분 전', 대변: '5시간 전' } },
+  { n: '서아', c: 'b2', live: [{ it: '분유', at: '20:25', v: '1:15:00', ask: true }], temp: '38.4', tt: '20:50',
+    memo: '오른쪽 볼에 작은 발진. 소아과 예약 월요일 10시', mt: '오늘 18:10',
+    last: { 분유: '', 모유: '3시간 전', 수면: '1시간 전', 소변: '25분 전', 대변: '어제' } },
+  { n: '지안', c: 'b1', live: [], temp: '36.8', tt: '08:10', memo: '', mt: '',
+    last: { 분유: '1시간 전', 모유: '어제', 수면: '2시간 전', 소변: '30분 전', 대변: '4시간 전' } },
+  { n: '지우', c: 'b2', live: [], temp: '37.0', tt: '07:40', memo: '예방접종 다음 주 화요일', mt: '12월 18일',
+    last: { 분유: '50분 전', 모유: '어제', 수면: '3시간 전', 소변: '15분 전', 대변: '6시간 전' } },
+];
+BABIES.forEach((b, i) => { b.kg = KG[i][0]; b.kt = KG[i][1]; });
+if (busy) BABIES.forEach((b) => { b.live = [{ it: '분유', at: '20:25', v: '1:15:00', ask: true }, { it: '수면', at: '21:05', v: '35:00', bt: ['수정', '종료'] }]; });
+
+/* ── 배치 고르기: 칸 수(c×r) 후보마다 칸 크기 → 칸 모양 → 타일 크기를 셈해 타일이 가장 크고 반듯한 것 ── */
+const AW = W - 48, AH = H - 52 - 64 - 16, GAP = 16;
+function tileFor(cw, ch, shape, b) {
+  const pad = 20;
+  let bw, bh, side = 0;
+  if (shape === 'wide') { side = Math.min(320, Math.max(220, (cw - pad * 2) * 0.36)); bw = cw - pad * 2 - side - 20; bh = ch - pad * 2; }
+  else { bw = cw - pad * 2; bh = ch - pad * 2 - 56 - 16 - (b.live.length ? livesH(b, bw) + 16 : 0); }
+  const g = bw < 300 ? 8 : 10;
+  let pick = null;
+  for (const tc of [4, 2]) {                       // 8개 타일: 4×2 또는 2×4
+    const tr = 8 / tc, colW = (bw - g * (tc - 1)) / tc, rowH = (bh - g * (tr - 1)) / tr;
+    const th = Math.min(rowH, colW * 1.1);          // 세로로 길쭉하지 않게
+    const tw = Math.min(colW, th * 1.6);            // 가로로 납작하지 않게
+    const s = Math.min(th, tw);
+    if (!pick || s > pick.s) pick = { tc, colW, tw, th, s };
+  }
+  return { side, bw, bh, g, ...pick };
+}
+function livesH(b, bw) {
+  if (!b.live.length) return 0;
+  return b.live.reduce((s, l) => s + (l.ask ? (bw < 320 ? 150 : 112) : (bw < 320 ? 112 : 66)), 0) + (b.live.length - 1) * 8;
+}
+let best = null;
+for (let c = 1; c <= N; c++) {
+  const r = Math.ceil(N / c);
+  if (c * r - N >= c) continue;
+  const cw = (AW - GAP * (c - 1)) / c, ch = (AH - GAP * (r - 1)) / r;
+  const shape = cw / ch > 1.15 ? 'wide' : 'tall';
+  const worst = Math.min(...BABIES.slice(0, N).map((b) => tileFor(cw, ch, shape, b).s));
+  const score = worst;
+  if (!best || score > best.score) best = { c, r, cw, ch, shape, score };
+}
+
+/* ── 그리기 ── */
+const scr = document.getElementById('scr');
+const ICON = { 분유: 'bottle', 모유: 'breast', 수면: 'moon', 소변: 'drop', 대변: 'poo', 체온: 'temp', 체중: 'scale', 특이사항: 'note' };
+const nowHTML = (l) => `<div class="now"><div><div class="lab"><i></i>${l.it} <span>${l.at} 시작</span></div><div class="val">${l.v}</div></div>` +
+  (l.ask ? `<div class="ask">아직 진행 중?</div><div class="bt"><span class="p x">지금 종료</span><span class="x">종료 시간 선택</span><span>계속</span></div>`
+         : `<div class="bt">${l.bt.map((t, i) => `<span class="${i ? 'p' : ''}">${t}</span>`).join('')}</div>`) + '</div>';
+const SCALE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16.5" rx="4"/><path d="M8.5 9.5a5 5 0 0 1 7 0"/><path d="m12 11.5 1.5-2"/></svg>';
+const ic = (k) => k === '체중' ? SCALE : icon(ICON[k], 1.8);
+const tileHTML = (b, k, big) => {
+  const on = b.live.some((l) => l.it === k);
+  if (k === '특이사항') return `<div class="t memo">${ic(k)}<b>${k}</b>${big ? `<p>${b.memo ? b.mt + ' · ' + b.memo : '기록 없음'}</p>` : ''}</div>`;
+  let sub = k === '체온' ? `${b.temp}도 · ${b.tt}` : k === '체중' ? `${b.kg}kg · ${b.kt}` : (on ? '진행 중' : b.last[k]);
+  const hot = k === '체온' && +b.temp >= 38;
+  return `<div class="t${on ? ' on' : ''}">${ic(k)}<b>${k}</b>${big && sub ? `<small class="${hot ? 'hot' : ''}">${sub}</small>` : ''}</div>`;
+};
+scr.innerHTML = `<div class="top">12월 20일 일요일</div><div class="grid" style="grid-template-columns:repeat(${best.c},1fr);grid-template-rows:repeat(${best.r},1fr)"></div>
+<div class="tab"><div class="on">${icon('home', 2.2)}홈</div><div>${icon('today')}오늘</div><div>${icon('stats')}통계</div><div>${icon('gear')}설정</div></div>`;
+const grid = scr.querySelector('.grid');
+BABIES.slice(0, N).forEach((b) => {
+  const t = tileFor(best.cw, best.ch, best.shape, b);
+  const big = t.th >= 104 && t.tw >= 96;                 // 크면 타일에 '마지막 기록' 한 줄
+  const iz = Math.round(Math.max(26, Math.min(44, t.th * 0.3)));
+  const lz = t.tw < 90 ? 13 : t.th > 140 ? 17 : 15;
+  const cmp = (best.shape === 'tall' ? t.bw : (best.cw - 40 - t.bw - 20)) < 320;
+  const card = document.createElement('div');
+  card.className = `card ${b.c} ${best.shape}${cmp ? ' cmp' : ''}`;
+  card.style.cssText = `--tc:${t.tc};--th:${Math.floor(t.th)}px;--g:${t.g}px;--iz:${iz}px;--lz:${lz}px;--side:${Math.round(t.side)}px;` +
+    `--ph:${best.shape === 'wide' ? (t.side > 260 ? 96 : 72) : 56}px;--nmz:${best.shape === 'wide' ? 30 : 24}px;` +
+    `--tz:${best.shape === 'wide' ? 40 : (t.bw > 400 ? 36 : 28)}px`;
+  const who = `<div class="who"><div class="ph">${icon('image', 1.8)}</div><div class="nm"><b>${b.n}</b><span><em>D+49</em>백일까지 51일</span></div><div class="mor">${icon('more')}</div></div>`;
+  const lives = `<div class="lives">${b.live.map(nowHTML).join('')}</div>`;
+  const tiles = `<div class="tiles" style="width:${Math.floor(t.tw * t.tc + t.g * (t.tc - 1))}px;justify-self:center">${['분유', '모유', '수면', '소변', '대변', '체온', '체중', '특이사항'].map((k) => tileHTML(b, k, big)).join('')}</div>`;
+  const note = ''; const _n = `<div class="note${b.memo ? '' : ' empty'}"><div class="h">${icon('note', 1.8)}특이사항${b.mt ? `<time>${b.mt}</time>` : ''}</div><p>${b.memo || '기록 없음'}</p></div>`;
+  card.innerHTML = best.shape === 'wide'
+    ? `<div class="side">${who}${lives}</div><div class="pad">${tiles}${note}</div>`
+    : `${who}${b.live.length ? lives : ''}<div class="pad">${tiles}${note}</div>`;
+  if (best.shape === 'tall' && !b.live.length) card.style.gridTemplateRows = 'auto 1fr';
+  grid.append(card);
+  const mp = card.querySelector('.t.memo p');
+  if (mp) mp.style.setProperty('--nl', Math.max(1, Math.min(4, Math.floor((t.th - 12 - iz - 8 - 22 - 8) / 19))));
+});
+document.title = `${N}명 ${W}x${H} ${best.c}x${best.r} ${best.shape}`;
+</script>
+</body>
+</html>
