@@ -1,10 +1,10 @@
 // 서비스 워커: 앱 파일과 글꼴은 저장해 둔 것을 먼저 쓰고(없으면 받아서 저장), 다른 출처(앱스 스크립트)와 POST는 건드리지 않는다.
 // 앱 파일을 고친 뒤에는 `npm run sw:version`으로 VERSION을 새로 계산해야 휴대폰이 새로 받는다(안 하면 tests/unit/sw-version.test.mjs가 실패).
-const VERSION = 'todak-c39edbf058';
+const VERSION = 'todak-61723e3eb2';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'fonts/pretendard/pretendard.css',
   'css/tokens.css', 'css/app.css', 'css/motion.css', 'css/tablet.css',
-  'js/main.js', 'js/shell.js', 'js/auth.js', 'js/screens/login.js', 'js/screens/setup.js', 'js/screens/home.js', 'js/screens/home/common.js', 'js/screens/home/card.js', 'js/screens/home/actions.js', 'js/screens/home/sheets.js', 'js/screens/home/memo.js', 'js/screens/home/temp.js', 'js/screens/home/buttons.js', 'js/screens/home/weight.js', 'js/screens/home/more.js', 'js/screens/today.js', 'js/screens/dial.js', 'js/screens/stats.js', 'js/screens/stats-data.js', 'js/screens/rings.js', 'js/screens/chart.js', 'js/screens/timeline.js', 'js/screens/record-edit.js', 'js/screens/settings.js', 'js/screens/settings/sheets.js', 'js/screens/baby-edit.js', 'js/screens/siri.js', 'js/photo.js', 'img/login.jpg', 'js/api.js', 'js/store.js', 'js/outbox.js', 'js/sync.js', 'js/time.js', 'js/rules.js', 'js/stats.js',
+  'js/main.js', 'js/shell.js', 'js/auth.js', 'js/screens/login.js', 'js/screens/setup.js', 'js/screens/home.js', 'js/screens/home/common.js', 'js/screens/home/card.js', 'js/screens/home/actions.js', 'js/screens/home/sheets.js', 'js/screens/home/memo.js', 'js/screens/home/temp.js', 'js/screens/home/buttons.js', 'js/screens/home/layout.js', 'js/screens/home/tablet.js', 'js/screens/home/weight.js', 'js/screens/home/more.js', 'js/screens/today.js', 'js/screens/dial.js', 'js/screens/stats.js', 'js/screens/stats-data.js', 'js/screens/rings.js', 'js/screens/chart.js', 'js/screens/timeline.js', 'js/screens/record-edit.js', 'js/screens/settings.js', 'js/screens/settings/sheets.js', 'js/screens/baby-edit.js', 'js/screens/siri.js', 'js/photo.js', 'img/login.jpg', 'js/api.js', 'js/store.js', 'js/outbox.js', 'js/sync.js', 'js/time.js', 'js/rules.js', 'js/stats.js',
   'js/ui/dom.js', 'js/ui/icons.js', 'js/ui/sheet.js', 'js/ui/toast.js', 'js/ui/wheel.js', 'js/ui/ruler.js', 'js/ui/seg.js', 'js/ui/swipe.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];

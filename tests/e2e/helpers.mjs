@@ -72,7 +72,7 @@ export async function openPhone(browser, srv, { k, width = 375, height = 760, sc
   page.on('pageerror', (e) => errors.push(String(e)));
   if (clock !== undefined) await page.clock.install({ time: clock });
   await page.goto(`${srv.url}/#s=${encodeURIComponent(srv.execUrl)}`);
-  await page.waitForSelector('[data-view="home"] .baby');
+  await page.waitForSelector('[data-view="home"] :is(.baby,.tcard)');
   return { ctx, page, errors };
 }
 

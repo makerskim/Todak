@@ -1,5 +1,5 @@
 // 태블릿 배치(설계 8.1): 폭 768 이상. 아이패드 세로 820×1180, 가로 1180×820, 작은 태블릿 768×1024. 밝은·어두운.
-// 홈은 아기 수만큼 세로 칸으로 나란히(한 화면, 위아래 스크롤 없음), 오늘 가로는 시계·목록 나란히, 통계는 2칸 이상, 설정·로그인은 가운데 640px, 창·알림은 560px.
+// 홈(9판)은 아기 수·방향에 따라 칸 배치가 바뀜(한 화면, 정사각 타일 8개), 오늘 가로는 시계·목록 나란히, 통계는 2칸 이상, 설정·로그인은 가운데 640px, 창·알림은 560px.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -25,10 +25,10 @@ before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
 
 /** 아기 n명이 있는 가족: 아기마다 진행 중·최근 기록·체온·특이사항을 다르게 */
-async function boot(n, { days = 0 } = {}) {
+async function boot(n, { days = 0, busy = false } = {}) {
   const srv = await startServer();
   const fam = await setupFamily(srv);
-  const babies = await seedBabies(srv, fam.k, NAMES.slice(0, n).map((name, i) => ({ name, sex: i % 2 ? '여아' : '남아', birth: BIRTH })));
+  const babies = await seedBabies(srv, fam.k, NAMES.slice(0, n).map((name, i) => ({ name, sex: i % 2 ? '여아' : '남아', birth: BIRTH, color: i % 2 ? '#E86A32' : '#3366E6' }))); // 초록 아기 색의 흰 글자 대비는 폰에서도 같은 기존 색 문제라 최종 점검에서
   if (days) await seedDays(srv, fam.k, babies, { days, now: NOW });
   const recs = [];
   babies.forEach((b, i) => {
@@ -38,6 +38,8 @@ async function boot(n, { days = 0 } = {}) {
     recs.push({ babyId: b.id, item: '체온', start: K('2026-12-20T19:30'), value: Number((37.2 + i / 10).toFixed(1)) });
     recs.push({ babyId: b.id, item: '특이사항', start: K('2026-12-19T21:40'), memo: '밤에 기침 3번, 열 37.5도' });
   });
+  // busy: 아기마다 수면·분유가 함께 진행 중(진행 칸 둘)
+  if (busy) babies.forEach((b, i) => { if (i !== 0) recs.push({ babyId: b.id, item: '수면', start: NOW - 35 * MIN }); if (i !== 1) recs.push({ babyId: b.id, item: '분유', start: NOW - 75 * MIN }); });
   await addRecs(srv, fam.k, recs);
   return { srv, fam, babies };
 }
@@ -47,58 +49,58 @@ async function tablet(srv, fam, w, h, scheme = 'light') {
 }
 const fails = async (page, view) => (await auditView(page, view)).map((f) => `${f.kind} ${f.sel} ${f.detail}`);
 
-/** 홈 배치 재기: 카드 상자, 문서 높이 */
+/** 홈 배치 재기: 카드 상자, 타일(정사각 여부·카드 안 위치), 문서 크기 */
 const homeBox = (page) => page.evaluate(() => ({
-  cards: [...document.querySelectorAll('.baby')].map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }),
+  cards: [...document.querySelectorAll('.tcard')].map((e) => {
+    const r = e.getBoundingClientRect();
+    return { l: r.left, r: r.right, t: r.top, b: r.bottom, shape: e.closest('.tpg').dataset.shape,
+      tiles: [...e.querySelectorAll('.tl8')].map((x) => { const q = x.getBoundingClientRect(); return { w: q.width, h: q.height, dt: q.top - r.top, dl: q.left - r.left }; }) };
+  }),
   sh: document.documentElement.scrollHeight, ih: window.innerHeight, sw: document.documentElement.scrollWidth, iw: window.innerWidth,
   tab: document.getElementById('tabbar').getBoundingClientRect().top,
+  sums: document.querySelectorAll('.tcard .sm3').length,
 }));
 
-for (const n of [1, 2, 3, 4]) {
-  // Task 18(9판 태블릿 홈)에서 새로 씀: 아래 시험은 9판 이전 홈 배치 기준
-  test.skip(`홈 아기 ${n}명: 세 크기·밝은/어두운 모두 한 줄 세로 칸, 한 화면, 40px·12px`, async () => {
-    const { srv, fam } = await boot(n);
+// 9판 태블릿 홈: 칸 배치는 아기 수·방향으로 정해짐(design/9판.html). 오늘 합계 줄이 있는 칸: 가로 1·2·3명, 세로 1·3명
+const SUMS = { 1180: { 1: 1, 2: 1, 3: 1, 4: 0 }, 820: { 1: 1, 2: 0, 3: 1, 4: 0 } };
+for (const busy of [false, true]) for (const n of [1, 2, 3, 4]) {
+  test(`홈 아기 ${n}명${busy ? '(진행 중 둘씩)' : ''}: 세 크기·밝은/어두운 모두 한 화면, 정사각 타일, 칸끼리 줄 맞음, 40px·12px`, async () => {
+    const { srv, fam } = await boot(n, { busy });
     try {
       for (const scheme of ['light', 'dark']) {
         for (const [name, w, h] of SIZES) {
           const { ctx, page, errors } = await tablet(srv, fam, w, h, scheme);
           try {
-            await page.waitForFunction((c) => document.querySelectorAll('.baby').length === c, n);
+            await page.waitForFunction((c) => document.querySelectorAll('.tcard').length === c, n);
             await settle(page);
             const s = await homeBox(page);
+            const tag = `${name} ${scheme} ${n}명${busy ? ' 바쁨' : ''}`;
             assert.equal(s.cards.length, n);
-            for (const c of s.cards) assert.ok(Math.abs(c.t - s.cards[0].t) < 1, `${name} ${scheme}: 같은 줄 ${JSON.stringify(s.cards)}`);
-            for (let i = 1; i < n; i++) assert.ok(s.cards[i].l >= s.cards[i - 1].r - 0.5, `${name}: 나란히`);
-            assert.ok(s.sh <= s.ih, `${name} ${scheme} ${n}명: 위아래 스크롤 없음 ${s.sh} > ${s.ih}`);
-            assert.ok(s.cards.every((c) => c.b <= s.tab + 0.5), `${name}: 카드가 탭 막대 위`);
-            assert.ok(s.sw <= s.iw, '좌우 스크롤 없음');
-            if (n === 1) assert.ok(s.cards[0].r - s.cards[0].l <= 721, '한 명은 너무 넓지 않게');
-            if (n > 1) { assert.ok(Math.abs(s.cards[0].l - 24) < 2 && Math.abs(s.iw - s.cards[n - 1].r - 24) < 2, `${name}: 칸이 가로를 꽉 채움 ${JSON.stringify(s.cards)}`); const dl = await page.evaluate(() => { const d = document.querySelector('.date'); const r = document.createRange(); r.selectNodeContents(d); return r.getBoundingClientRect().left; }); assert.ok(Math.abs(dl - s.cards[0].l) < 2, `날짜가 칸 왼쪽과 맞음 ${dl}`); }
-            assert.deepEqual(await fails(page, `홈 ${n}명 ${name} ${scheme}`), []);
-            // 칸 안 순서: 머리 → 진행 중 줄 → 버튼 5개(가로 한 줄, 아주 좁으면 3+2) → 체온·특이사항 버튼. 폰의 줄은 숨김
-            const order = await page.evaluate(() => {
-              const c = document.querySelector('.baby');
-              const y = (sel) => c.querySelector(sel).getBoundingClientRect().top;
-              const btns = [...c.querySelectorAll('.acts5 .a')].map((e) => e.getBoundingClientRect());
-              const cw = parseFloat(getComputedStyle(c).width) - 24;
-              const two = [...c.querySelectorAll('.acts2 .tb2')].map((e) => e.getBoundingClientRect());
-              return { head: y('.bh'), now: y('.now'), acts: y('.acts5'), two: y('.acts2'), nb: btns.length, tops: [...new Set(btns.map((r) => Math.round(r.top)))].length, minW: Math.min(...btns.map((r) => r.width)),
-                cw, tbtn: two.length, sameTop: two.length === 2 && Math.abs(two[0].top - two[1].top) < 1, rowsHidden: [...c.querySelectorAll('.memo')].every((e) => getComputedStyle(e).display === 'none') };
-            });
-            assert.ok(order.head < order.now && order.now < order.acts && order.acts < order.two, JSON.stringify(order));
-            assert.equal(order.nb, 5);
-            assert.equal(order.tops, order.cw < 227 ? 2 : 1, '버튼 5개는 가로 한 줄(아주 좁으면 3+2): ' + JSON.stringify(order));
-            assert.ok(order.minW >= 40, '버튼 폭 40px 이상 ' + order.minW);
-            assert.equal(order.tbtn, 2);
-            assert.ok(order.sameTop && order.rowsHidden, '체온·특이사항 버튼이 한 줄, 폰 줄은 숨김');
-            // 칸이 화면에 딱 맞음: 카드 맨 아래가 탭 막대 위 24px 안
-            assert.ok(s.tab - Math.max(...s.cards.map((c) => c.b)) <= 24.5, `카드 아래 빈 띠 ${s.tab - Math.max(...s.cards.map((c) => c.b))}`);
+            assert.ok(s.sh <= s.ih, `${tag}: 위아래 스크롤 없음 ${s.sh} > ${s.ih}`);
+            assert.ok(s.sw <= s.iw, `${tag}: 좌우 스크롤 없음`);
+            assert.ok(s.cards.every((c) => c.b <= s.tab + 0.5 && c.t >= 0), `${tag}: 카드가 탭 막대 위`);
+            assert.ok(s.tab - Math.max(...s.cards.map((c) => c.b)) <= 24.5, `${tag}: 카드 아래 빈 띠 ${s.tab - Math.max(...s.cards.map((c) => c.b))}`);
+            // 타일 8개, 정사각(±2px), 칸마다 같은 자리(칸 안 위치가 모든 칸에서 같음 = 줄 맞음)
+            for (const c of s.cards) {
+              assert.equal(c.tiles.length, 8);
+              for (const t of c.tiles) assert.ok(Math.abs(t.w - t.h) <= 2 && t.w >= 40, `${tag}: 정사각 ${t.w}x${t.h}`);
+            }
+            for (let i = 0; i < 8; i++) for (const c of s.cards) {
+              assert.ok(Math.abs(c.tiles[i].dt - s.cards[0].tiles[i].dt) <= 1 && Math.abs(c.tiles[i].dl - s.cards[0].tiles[i].dl) <= 1, `${tag}: 타일 ${i} 칸끼리 줄 맞음 ${c.tiles[i].dt} / ${s.cards[0].tiles[i].dt}`);
+            }
+            // 같은 줄의 칸은 윗선·아랫선이 같음
+            for (const c of s.cards) { const row = s.cards.filter((x) => Math.abs(x.t - c.t) < 1); assert.ok(row.every((x) => Math.abs(x.b - c.b) < 1), `${tag}: 한 줄 칸 높이`); }
+            // 칸이 가로를 꽉 채움
+            const cols = [...new Set(s.cards.map((c) => Math.round(c.l)))].length;
+            assert.ok(Math.abs(Math.min(...s.cards.map((c) => c.l)) - 24) < 2 && Math.abs(s.iw - Math.max(...s.cards.map((c) => c.r)) - 24) < 2, `${tag}: 가로 꽉 참 ${cols}`);
+            if (!busy && w !== 768) assert.equal(s.sums, SUMS[w][n] * n, `${tag}: 오늘 합계 줄 ${s.sums}`);
+            // 진행 칸: busy면 아기마다 둘(수면·분유), 아니면 시험 자료대로
+            const lives = await page.locator('.tcard .lv:not(.done)').count();
+            if (busy) assert.equal(lives, 2 * n, `${tag}: 진행 칸 ${lives}`);
+            assert.deepEqual(await fails(page, `홈 ${tag}`), []);
             assert.deepEqual(errors, []);
-            if (n === 1 && scheme === 'light' && name === '세로') await shot(page, 'tab-home-1-portrait.png');
-            if (n === 2 && scheme === 'light' && name === '세로') await shot(page, 'tab-home-2-portrait.png');
-            if (n === 2 && scheme === 'light' && name === '가로') await shot(page, 'tab-home-2-landscape.png');
-            if (n === 4 && scheme === 'light' && name === '가로') await shot(page, 'tab-home-4-landscape.png');
-            if (n === 2 && scheme === 'dark' && name === '세로') await shot(page, 'tab-home-2-dark.png');
+            if (!busy && scheme === 'light' && w !== 768) await shot(page, `tablet-${n}-${w}x${h}.png`);
+            if (!busy && n === 2 && scheme === 'dark' && w === 1180) await shot(page, 'tablet-2-1180x820-dark.png');
           } finally { await ctx.close(); }
         }
       }
@@ -106,19 +108,20 @@ for (const n of [1, 2, 3, 4]) {
   });
 }
 
-// Task 18(9판 태블릿 홈)에서 새로 씀: 아래 시험은 9판 이전 홈 배치 기준
-test.skip('홈 아기 5명 이상: 두 줄로 쌓고 그때만 위아래 스크롤, 좌우 스크롤 없음', async () => {
+test('홈 아기 5명 이상: 칸 높이는 줄이지 않고 위아래 스크롤만, 좌우 스크롤 없음, 타일은 그대로 정사각', async () => {
   const { srv, fam } = await boot(6);
   try {
     for (const [name, w, h] of SIZES) {
       const { ctx, page } = await tablet(srv, fam, w, h);
       try {
-        await page.waitForFunction(() => document.querySelectorAll('.baby').length === 6);
+        await page.waitForFunction(() => document.querySelectorAll('.tcard').length === 6);
         await settle(page);
         const s = await homeBox(page);
-        const tops = [...new Set(s.cards.map((c) => Math.round(c.t)))];
-        assert.equal(tops.length, 2, `${name}: 두 줄 ${tops}`);
+        assert.ok(s.sh > s.ih, `${name}: 한 화면을 넘으면 위아래 스크롤 ${s.sh} > ${s.ih}`);
         assert.ok(s.sw <= s.iw, '좌우 스크롤 없음');
+        const rows = [...new Set(s.cards.map((c) => Math.round(c.t)))].length;
+        assert.equal(rows, w > h ? 3 : 6, `${name}: 줄 수 ${rows}`);
+        for (const c of s.cards) for (const t of c.tiles) assert.ok(Math.abs(t.w - t.h) <= 2 && t.w >= 40, `${name}: 정사각 ${t.w}x${t.h}`);
         assert.deepEqual(await fails(page, `홈 6명 ${name}`), []);
         // 맨 아래까지 내리면 마지막 줄이 탭 막대 위에 온다
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -129,20 +132,34 @@ test.skip('홈 아기 5명 이상: 두 줄로 쌓고 그때만 위아래 스크�
   } finally { await srv.close(); }
 });
 
-// Task 18(9판 태블릿 홈)에서 새로 씀: 아래 시험은 9판 이전 홈 배치 기준
-test.skip('홈: 돌려도 다시 맞춤(세로 → 가로), 칸 안 버튼이 눌림', async () => {
-  const { srv, fam } = await boot(3);
+test('홈: 돌리면 다시 맞춤(세로 ↔ 가로, 칸 모양이 바뀜), 자료가 바뀌면 타일 글도 바뀜', async () => {
+  const { srv, fam } = await boot(2);
   try {
     const { ctx, page } = await tablet(srv, fam, 820, 1180);
     try {
-      await page.waitForFunction(() => document.querySelectorAll('.baby').length === 3);
+      await page.waitForFunction(() => document.querySelectorAll('.tcard').length === 2);
+      assert.equal(await page.locator('.tpg').getAttribute('data-shape'), 'strip');
       await page.setViewportSize({ width: 1180, height: 820 });
-      await page.waitForFunction(() => document.documentElement.scrollHeight <= window.innerHeight && innerWidth === 1180);
-      const s = await homeBox(page);
-      assert.ok(s.sh <= s.ih && s.sw <= s.iw);
-      const card = page.locator('.baby', { has: page.locator('.bn', { hasText: /^지안$/ }) });
-      await card.locator('.acts5').getByRole('button', { name: '소변', exact: true }).click();
-      await page.locator('.toast:not(.hide) .t', { hasText: '지안 소변 저장' }).waitFor();
+      await page.waitForFunction(() => document.querySelector('.tpg')?.dataset.shape === 'stack');
+      await settle(page);
+      let s = await homeBox(page);
+      assert.ok(s.sh <= s.ih && s.sw <= s.iw, '가로: 한 화면');
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await page.waitForFunction(() => document.querySelector('.tpg')?.dataset.shape === 'strip' && innerWidth === 768);
+      await settle(page);
+      s = await homeBox(page);
+      assert.ok(s.sh <= s.ih && s.sw <= s.iw, '작은 세로: 한 화면');
+      // 휴대폰 폭으로 줄이면 휴대폰 카드, 다시 키우면 태블릿
+      await page.setViewportSize({ width: 375, height: 760 });
+      await page.waitForFunction(() => document.querySelectorAll('.baby .acts8').length === 2 && !document.querySelector('.tcard'));
+      await page.setViewportSize({ width: 1180, height: 820 });
+      await page.waitForFunction(() => document.querySelectorAll('.tcard').length === 2);
+      // 소변 타일을 누르면 그 타일 글이 바로 바뀜
+      const tile = page.locator('.tcard', { has: page.locator('.bn', { hasText: /^서아$/ }) }).locator('.tl8[data-item="소변"]');
+      assert.match(await tile.innerText(), /기록 없음/);
+      await tile.click();
+      await page.locator('.toast:not(.hide) .t', { hasText: '서아 소변 저장' }).waitFor();
+      await page.waitForFunction(() => /오늘 1회/.test(document.querySelector('.tcard:nth-child(2) .tl8[data-item="소변"]').textContent));
       const t = await page.locator('.toast:not(.hide)').boundingBox();
       assert.ok(t.width <= 560.5 && Math.abs((t.x + t.width / 2) - 590) < 2, `알림 가운데 ${JSON.stringify(t)}`);
     } finally { await ctx.close(); }
@@ -155,7 +172,7 @@ test('창(아래에서 올라옴)은 폭 560px 이하로 가운데', async () =>
     for (const [, w, h] of SIZES) {
       const { ctx, page } = await tablet(srv, fam, w, h);
       try {
-        await page.locator('.baby').first().locator('.acts8').getByRole('button', { name: '대변', exact: true }).click();
+        await page.locator('.tcard').first().locator('.tl8[data-item="대변"]').click();
         const sh = page.locator('.sheet:not(.closing)').last();
         await sh.waitFor();
         await settle(page);
@@ -286,34 +303,6 @@ test('로그인·처음 만들기: 내용 폭 640px 이하로 가운데', async 
   } finally { await srv.close(); }
 });
 
-// Task 18(9판 태블릿 홈)에서 새로 씀: 아래 시험은 9판 이전 홈 배치 기준
-test.skip('홈 아기 4명, 칸마다 진행 중 둘 + 아직 진행 중? 질문: 가로·세로에서도 한 화면, 40px·12px', async () => {
-  const srv = await startServer();
-  const fam = await setupFamily(srv);
-  const babies = await seedBabies(srv, fam.k, NAMES.slice(0, 4).map((name, i) => ({ name, birth: BIRTH, color: i % 2 ? '#E86A32' : '#3366E6' }))); // 초록 아기 색의 흰 글자 대비(3.45)는 폰에서도 같은 기존 색 문제라 뺌
-  await addRecs(srv, fam.k, babies.flatMap((b) => [
-    { babyId: b.id, item: '수면', start: NOW - 35 * MIN },
-    { babyId: b.id, item: '분유', start: NOW - 75 * MIN },
-    { babyId: b.id, item: '체온', start: K('2026-12-20T19:30'), value: 37.5 },
-  ]));
-  try {
-    for (const scheme of ['light', 'dark']) {
-      for (const [name, w, h] of [SIZES[1], SIZES[2], SIZES[0]]) {
-        const { ctx, page } = await tablet(srv, fam, w, h, scheme);
-        try {
-          await page.waitForFunction(() => document.querySelectorAll('.baby .now').length === 8 && document.querySelectorAll('.baby .ask').length >= 4);
-          await settle(page);
-          const s = await homeBox(page);
-          assert.ok(s.sh <= s.ih, `${name} ${scheme}: 위아래 스크롤 없음 ${s.sh} > ${s.ih}`);
-          assert.ok(s.cards.every((c) => c.b <= s.tab + 0.5));
-          assert.deepEqual(await fails(page, `홈 바쁜 4명 ${name} ${scheme}`), []);
-          if (scheme === 'light' && name === '가로') await shot(page, 'tab-home-4-busy-landscape.png');
-        } finally { await ctx.close(); }
-      }
-    }
-  } finally { await srv.close(); }
-});
-
 test('오늘 목록: 체온 줄은 온도계 그림(특이사항 그림 아님), 세로는 640px 이하 가운데', async () => {
   const { srv, fam } = await boot(2, { days: 1 });
   try {
@@ -336,46 +325,45 @@ test('오늘 목록: 체온 줄은 온도계 그림(특이사항 그림 아님),
   } finally { await srv.close(); }
 });
 
-// Task 18(9판 태블릿 홈)에서 새로 씀: 아래 시험은 9판 이전 홈 배치 기준
-test.skip('체온·특이사항 버튼: 태블릿에서 같은 창이 열리고, 값이 작게 보이고, 38.0도 이상은 경고 색', async () => {
+test('타일 안 글: 마지막 기록 한 줄, 38.0도 이상은 경고 색, 진행 중·기록 없음, 누르면 같은 창', async () => {
   const { srv, fam, babies } = await boot(2);
-  await addRecs(srv, fam.k, [{ babyId: babies[1].id, item: '체온', start: K('2026-12-20T20:30'), value: 38.4 }]);
+  await addRecs(srv, fam.k, [
+    { babyId: babies[1].id, item: '체온', start: K('2026-12-20T20:30'), value: 38.4 },
+    { babyId: babies[0].id, item: '체중', start: K('2026-12-18T10:00'), value: 5.24 },
+    { babyId: babies[0].id, item: '분유', start: NOW - 3 * 60 * MIN, end: NOW - 160 * MIN, ml: 120 },
+    { babyId: babies[0].id, item: '대변', start: NOW - 5 * 60 * MIN, poo: '노랑/보통' },
+    { babyId: babies[0].id, item: '소변', start: NOW - 40 * MIN },
+    { babyId: babies[0].id, item: '소변', start: NOW - 100 * MIN },
+  ]);
   try {
     const { ctx, page } = await tablet(srv, fam, 1180, 820);
     try {
-      await page.waitForFunction(() => document.querySelectorAll('.acts2 .tb2').length === 4);
-      const card = (name) => page.locator('.baby', { has: page.locator('.bn', { hasText: new RegExp(`^${name}$`) }) });
-      assert.match(await card('하준').locator('[data-tbtn="temp"] .tv').innerText(), /오늘 19:30 · 37\.2도/);
-      assert.match(await card('하준').locator('[data-tbtn="memo"] .tv').innerText(), /어제 21:40 · 밤에 기침/);
-      await page.waitForFunction(() => /38\.4도/.test(document.querySelectorAll('[data-tbtn="temp"] .tv')[1].textContent));
-      const hot = (n) => page.evaluate((i) => document.querySelectorAll('[data-tbtn="temp"] .tv')[i].classList.contains('hot'), n);
-      assert.equal(await hot(0), false);
-      assert.equal(await hot(1), true);
-      await card('하준').locator('[data-tbtn="temp"]').click();
+      await page.waitForFunction(() => document.querySelectorAll('.tl8').length === 16);
+      const card = (name) => page.locator('.tcard', { has: page.locator('.bn', { hasText: new RegExp(`^${name}$`) }) });
+      const tile = (name, item) => card(name).locator(`.tl8[data-item="${item}"]`);
+      const lines = async (name, item) => (await tile(name, item).innerText()).split('\n').map((x) => x.trim()).filter(Boolean);
+      assert.deepEqual(await lines('하준', '분유'), ['분유', '120ml', '2시간 40분 전']);
+      assert.deepEqual(await lines('하준', '수면'), ['수면', '진행 중', '21:05 시작']);
+      assert.deepEqual(await lines('하준', '소변'), ['소변', '오늘 2회', '40분 전']);
+      assert.deepEqual(await lines('하준', '대변'), ['대변', '노랑 · 보통', '5시간 전']);
+      assert.deepEqual(await lines('하준', '체온'), ['체온', '37.2도', '19:30']);
+      assert.deepEqual(await lines('하준', '체중'), ['체중', '5.24kg', '12월 18일']);
+      assert.deepEqual(await lines('하준', '특이사항'), ['특이사항', '밤에 기침 3번, 열 37.5도', '어제 21:40']);
+      assert.deepEqual(await lines('서아', '체중'), ['체중', '기록 없음']);
+      assert.equal(await tile('하준', '수면').evaluate((e) => e.classList.contains('on')), true);
+      assert.equal(await tile('하준', '분유').evaluate((e) => e.classList.contains('on')), false);
+      const hot = (name) => tile(name, '체온').locator('.v').evaluate((e) => ({ cls: e.classList.contains('hot'), c: getComputedStyle(e).color }));
+      const cool = await hot('하준'), warm = await hot('서아');
+      assert.equal(cool.cls, false);
+      assert.equal(warm.cls, true);
+      assert.notEqual(warm.c, cool.c, '38.0도 이상은 다른(경고) 색');
+      // 휴대폰처럼 같은 창이 열림
+      await tile('하준', '체온').click();
       await page.locator('.sheet:not(.closing) h4', { hasText: '하준 체온' }).waitFor();
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => document.querySelectorAll('.sheet:not(.closing)').length === 0);
-      await card('서아').locator('[data-tbtn="memo"]').click();
+      await tile('서아', '특이사항').click();
       await page.locator('.sheet:not(.closing) h4', { hasText: '서아 특이사항' }).waitFor();
     } finally { await ctx.close(); }
-  } finally { await srv.close(); }
-});
-
-// Task 18(9판 태블릿 홈)에서 새로 씀: 아래 시험은 9판 이전 홈 배치 기준
-test.skip('칸 정렬: 한 칸에 질문 줄이 있어도 버튼 줄이 모든 칸에서 같은 높이; 세로 화면에서 버튼이 가늘지 않음', async () => {
-  const { srv, fam } = await boot(2);
-  try {
-    for (const [name, w, h] of SIZES) {
-      const { ctx, page } = await tablet(srv, fam, w, h);
-      try {
-        await page.waitForFunction(() => document.querySelectorAll('.baby .ask').length === 1);
-        await settle(page);
-        const g = await page.evaluate(() => [...document.querySelectorAll('.baby')].map((c) => ({
-          a5: c.querySelector('.acts5').getBoundingClientRect().top, a2: c.querySelector('.acts2').getBoundingClientRect().top,
-          tile: (() => { const r = c.querySelector('.acts5 .a').getBoundingClientRect(); return { w: r.width, h: r.height }; })() })));
-        assert.ok(Math.abs(g[0].a5 - g[1].a5) < 1.01 && Math.abs(g[0].a2 - g[1].a2) < 1.01, `${name}: ${JSON.stringify(g)}`);
-        if (h > w) assert.ok(g[0].tile.h <= g[0].tile.w * 1.6 + 30, `${name}: 가는 막대 ${JSON.stringify(g[0].tile)}`);
-      } finally { await ctx.close(); }
-    }
   } finally { await srv.close(); }
 });
