@@ -409,6 +409,64 @@ test('dateTitle', ()=>assert.equal(T.dateTitle(K('2026-12-20T03:12')),'12월 20�
 - [ ] **Step 2: FAIL → Step 3: 구현 → Step 4: PASS(전체 시험 포함)**
 - [ ] **Step 5: 커밋** `"태블릿 배치"`
 
+### Task 17: 9판 홈 — 버튼 8개 · 체중 · 진행 칸 (설계 14.1~14.3)
+
+**Files:**
+- Create: `app/js/screens/home/buttons.js` (버튼 정의 목록: id, 이름, 아이콘, 종류 time/once/value/memo — Task 21이 설정으로 바꿀 수 있게 한 곳에), `app/js/screens/home/weight.js`
+- Modify: `home/card.js`, `home/actions.js`, `home/sheets.js`, `home/more.js`(키몸무게 → 키), `home/temp.js`, `home/memo.js`, `ui/icons.js`(체중 아이콘 — 시안 design/9판.html), `css/app.css`, `screens/record-edit.js`, `screens/timeline.js`
+- Test: `tests/e2e/home.test.mjs`, 필요한 unit
+
+- 시안: `design/9판.html` `?s=phone-home`, `?s=phone-weight`(+`&g`) — 모양·글·간격 그대로.
+- [ ] **Step 1: 시험** — 카드 버튼 8개 순서·4×2(두 줄 각 4개 같은 top), 버튼 안 아이콘+이름, 체온·특이사항 줄 없음(휴대폰); 체온·특이사항 버튼이 기존 창을 엶; 체중: 처음 3.50kg(지난번 있으면 그 값), [kg|g] 바꾸면 눈금·숫자 단위 바뀜(기기에 기억), 5.24 저장 → 알림 "하준 체중 5.24kg 저장"[취소], 시트 항목 체중 value 5.24, g 단위면 알림 "5240g"; 더보기에 "키"(cm) 있고 "키몸무게" 없음, 예전 키몸무게 기록은 오늘 목록에 그대로; 진행 칸: 시작 → 큰 타이머 + [종료]만(수정·계속·묻기 없음), 16시간 넘어도 묻지 않음, 종료 → "수면 21:05 – 22:40 · 1시간 35분" + [수정](분유는 양도), 진행 없으면 가장 최근 기록 + [수정], 기록 없으면 "기록 없음", 둘 진행 중이면 둘 다 [종료]; 보기 권한은 [종료]/[수정]/버튼 막힘; 폭 320 넘침 없음, 밝은/어두운.
+- [ ] **Step 2: FAIL → Step 3: 구현 → Step 4: PASS** (`npm test && npm run test:e2e`, `npm run sw:version`)
+- [ ] **Step 5: 커밋** `"9판 홈: 버튼 8개 · 체중 · 진행 칸"`
+
+### Task 18: 9판 태블릿 홈 (설계 14.1, 8.1)
+
+**Files:**
+- Modify: `app/css/tablet.css`, `app/js/screens/home.js`(배치 고르기), `home/card.js`(타일 안 마지막 기록 줄)
+- Test: `tests/e2e/tablet.test.mjs`
+
+- 시안: `design/9판.html` `?s=tablet&n=1..4` (창 크기가 가로/세로를 정함) — 배치 고르기 규칙·타일 크기·오늘 합계 줄·큰 타이머 그대로 옮김. 지금 tablet.css의 홈 부분(세로 쌓기·fitLives)은 이것으로 바꿈; 오늘·통계·설정·창 폭 규칙은 그대로 둠.
+- [ ] **Step 1: 시험** — 1~4명 × 1180×820·820×1180·768×1024: 세로 스크롤 없음, 좌우 없음, 타일 정사각(가로세로 차 ≤ 2px), 타일 줄 높이 카드끼리 같음, 타일 안 마지막 기록 줄(분유 "120ml"·"1시간 전", 체온 38.0 이상 경고 색, 진행 중 "진행 중"), 누르는 곳 40·글자 12 이상, 5명 이상은 세로 스크롤만; 휴대폰 시험 그대로 통과; 밝은/어두운.
+- [ ] **Step 2: FAIL → Step 3: 구현 → Step 4: PASS(전체)**
+- [ ] **Step 5: 커밋** `"9판 태블릿 홈"`
+
+### Task 19: 9판 오늘 (설계 14.4)
+
+**Files:**
+- Modify: `app/js/screens/today.js`, `dial.js`, `timeline.js`, `css/app.css`(+ tablet.css 오늘 부분 맞춤)
+- Test: `tests/e2e/today.test.mjs`
+
+- 시안: `design/9판.html` `?s=phone-today`, `?s=phone-list`, `?s=phone-delete`. [그래프|목록] 바꾸기, 두 화면은 따로.
+- [ ] **Step 1: 시험** — 다이얼에 수유(분유·모유·유축수유)·수면만, 소변 등 점 없음; 목록 줄 = 이름·항목·시작·종료·내용 칸이 줄마다 같은 x에 맞음, 한 번 기록 종료 "–", 진행 중 "진행 중"; 줄을 오른→왼으로 밀면 [수정][삭제], [수정] → 수정 창, [삭제] → 확인 창 "하준 수면 21:05 삭제?" [취소][삭제] → 삭제 후 알림·[취소] 되살림; 아기 칩 거르기 유지; 태블릿 가로는 왼쪽 그래프·오른쪽 목록 유지; 밝은/어두운, 320.
+- [ ] **Step 2: FAIL → Step 3: 구현 → Step 4: PASS(전체)**
+- [ ] **Step 5: 커밋** `"9판 오늘"`
+
+### Task 20: 9판 통계 (설계 14.5)
+
+**Files:**
+- Modify: `app/js/screens/stats.js`, `stats-data.js`, `app/js/stats.js`(계산), `chart.js`, `rings.js`, `css/app.css`
+- Test: `tests/unit/stats.test.mjs`, `tests/e2e/stats.test.mjs`
+
+- 시안: `design/9판.html` `?s=phone-stats-graph`, `?s=phone-stats-list`, `?s=phone-range`.
+- [ ] **Step 1: 시험** — 기간 칸 1주·1개월·3개월·6개월·1년·기간(하루 없음), 누르면 배경이 미끄러짐(움직임 줄이기 설정이면 바로); 기간 → 시작·끝 날짜 창 → [적용] → 머리 날짜 "11.22 – 12.21", 끝 < 시작이면 [적용] 꺼짐, 1년 넘으면 막음; 카드 수유량·수면·소변·대변·체온·체중(설계 14.5 숫자, 단위 테스트로 평균·최대·밤잠 최장·38.0 이상 횟수·체중 늘어난 양·하루 평균 증가 g 확인, 기록 없으면 "기록 없음"); 그래프 화면엔 숫자 표 없음, 목록 화면엔 그래프 없음; 출생 전 날짜 자르기(R27) 유지; 밝은/어두운, 320.
+- [ ] **Step 2: FAIL → Step 3: 구현 → Step 4: PASS(전체)**
+- [ ] **Step 5: 커밋** `"9판 통계"`
+
+### Task 21: 버튼 설정 · 새 버튼 (설계 14.6)
+
+**Files:**
+- Create: `app/js/screens/settings/buttons.js`
+- Modify: `home/buttons.js`(설정에서 읽음), 홈·오늘·통계(그 외 카드)·record-edit, `gas/src/records.gs` 또는 설정 저장 부분, `gas/src/siri.gs`(새 버튼 이름 인식), `npm run build:gas`
+- Test: unit(gas), `tests/e2e/settings.test.mjs`, `home.test.mjs`
+
+- 시안: `design/9판.html` `?s=phone-buttons`, `?s=phone-add-button`, `?s=phone-add-button-num`.
+- 저장: 시트 설정 탭 키 "버튼" = JSON `[{id,name,icon,kind:'time'|'once'|'value'|'memo',unit?,step?,on:true,base?:true}]`, 관리자만 저장(settings.save), 모든 기기는 받아오기로 같음. 기본 8개는 base:true(숨기기만, 지우기 없음). 새 버튼 기록 항목 = 버튼 이름.
+- [ ] **Step 1: 시험** — 순서 끌어 바꾸기 → 홈 버튼 순서 바뀜(다른 기기도 받아오기 후); 끄기 → 홈에서 숨김(태블릿 타일도); "터미타임" 시간 버튼 추가 → 홈에 생김 → 시작/종료 → 오늘 목록·시트에 "터미타임"; 숫자 버튼(단위 "ml", 간격 10) → 눈금 창; 한 번 버튼 → 바로 기록; 이름 6자 넘으면 [추가] 꺼짐, 같은 이름 막음; 보기·기록 권한은 설정 읽기만; 통계 "그 외" 카드(횟수·총 시간); 시리 "하준 터미타임 시작" → 기록; 버튼 9개 이상이면 홈 4개씩 다음 줄(휴대폰·태블릿).
+- [ ] **Step 2: FAIL → Step 3: 구현 → Step 4: PASS(전체)**
+- [ ] **Step 5: 커밋** `"버튼 설정"`
+
 ### Task 16: 사용 안내 · 올리기 · 시리 단축어
 
 **Files:**
