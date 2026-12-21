@@ -195,3 +195,10 @@ test('기록이 없으면 모든 통계가 0·null, NaN 없음', () => {
   assert.equal(JSON.stringify(all).includes('null') || JSON.stringify(all).includes('NaN'), false);
   assert.equal(S.feedStats([], 'b1', from, to).maxMl, 0);
 });
+
+test('weightStats: 키몸무게(예전 기록)의 값도 체중으로, 숫자 글자도 허용, 값 없는 것은 제외', () => {
+  const from = K('2026-11-22T00:00'), to = from + 30 * DAY;
+  const r = [rec('키몸무게', from + 3600e3, null, { value: '4.50' }), rec('체중', from + 10 * DAY, null, { value: 4.8 }), rec('키몸무게', from + 11 * DAY, null, { value: '' }), rec('키', from + 12 * DAY, null, { value: 55 })];
+  assert.deepEqual(S.weightStats(r, 'b1', from, to), { count: 2, first: 4.5, last: 4.8, gain: 300, perDay: 30 });
+  assert.deepEqual(S.valueDays(r, 'b1', '체중', from, to).map((p) => p.value), [4.5, 4.8]);
+});

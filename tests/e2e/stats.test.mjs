@@ -62,6 +62,15 @@ const card = (page, key) => page.locator(`[data-card="${key}"]`);
 const rv = (page, key, i = 0) => card(page, key).locator('.rv > div').nth(i);
 const cnt = (page, key, i = 0) => rv(page, key, i).locator('.v .cnt').first();
 const text = (page) => view(page).innerText();
+// 상태로 기다림: 값 세어 올리기 끝(data-ready) + 끝없지 않은 움직임(창 올라옴, 고리 그림, 떠오름)이 모두 끝남
+const settled = async (page) => {
+  await page.waitForSelector('[data-view="stats"] .sbody[data-ready="1"]');
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getComputedTiming().iterations === Infinity));
+};
+const sheetUp = async (page) => {
+  await page.waitForSelector('.rangesheet .cal');
+  await page.waitForFunction(() => { const s = document.querySelector('.sheet:not(.closing)'); return !!s && s.getAnimations({ subtree: true }).every((a) => a.playState !== 'running'); });
+};
 async function until(fn, ms = 8000) {
   const t = Date.now();
   let last;
@@ -193,7 +202,8 @@ test('기간 칸: 1주·3개월(태어난 날부터)·6개월·1년(주별), 머
   assert.equal(await card(page, 'feed').locator('svg.chart polyline').first().evaluate((e) => e.getAttribute('points').trim().split(/\s+/).length), 49);
   await period(page, '6개월');
   assert.equal(await page.locator('.pline .pc').innerText(), '지난 6개월 대비');
-  assert.equal(await card(page, 'feed').locator('.cap').innerText(), '추세 · 7일 평균'); // 183일 이하는 7일 평균
+  assert.equal(await card(page, 'feed').locator('.cap').innerText(), '추세 · 주 평균'); // 92일 넘으면 주별
+  assert.equal(await card(page, 'feed').locator('svg.chart polyline').first().evaluate((e) => e.getAttribute('points').trim().split(/\s+/).length), 7, '태어난 49일 → 주 7점');
   await period(page, '1년');
   const y = rng('1y');
   assert.equal(await page.locator('.pline .pr').innerText(), `11.2 – 12.20`);
@@ -350,12 +360,12 @@ for (const width of [320, 375]) {
   test(`폭 ${width}: 좌우 스크롤 없음, 글자 12px 이상, 누르는 곳 40px 이상 (그래프·목록·기간·아기·기간 창)`, async () => {
     const { page } = await phone({ width });
     await goStats(page);
-    for (const p of ['1주', '1개월', '3개월', '6개월', '1년']) { await period(page, p); await page.waitForTimeout(80); await noHScroll(page); }
+    for (const p of ['1주', '1개월', '3개월', '6개월', '1년']) { await period(page, p); await settled(page); await noHScroll(page); }
     for (const mode of ['목록', '그래프']) {
       await view(page).locator('.top .seg button', { hasText: mode }).click();
       for (const p of ['1개월', '1년']) { await period(page, p); await who(page, '서아'); await noHScroll(page); await who(page, '비교'); await noHScroll(page); }
     }
-    await page.waitForTimeout(300);
+    await settled(page);
     const small = await page.evaluate(() => {
       const out = [];
       for (const e of document.querySelectorAll('[data-view="stats"] *')) {
@@ -369,8 +379,7 @@ for (const width of [320, 375]) {
     assert.deepEqual(tiny, []);
     // 기간 창
     await period(page, '기간');
-    await page.waitForSelector('.rangesheet .cal');
-    await page.waitForTimeout(700);
+    await sheetUp(page);
     await noHScroll(page);
     const tiny2 = await page.evaluate(() => [...document.querySelectorAll('.rangesheet button:not(:disabled)')].filter((b) => b.getBoundingClientRect().height < 40 || b.getBoundingClientRect().width < 40).map((b) => b.textContent));
     assert.deepEqual(tiny2, []);
@@ -384,15 +393,15 @@ test('밝게·어둡게: 글자 색 대비·겹침·크기 검사(그래프·목
     for (const width of [375, 320]) {
       const { page } = await phone({ scheme, width });
       await goStats(page);
-      await page.waitForTimeout(1500);
+      await settled(page);
       let f = await auditView(page, `통계 그래프 ${scheme} ${width}`);
       assert.deepEqual(f, []);
       await view(page).locator('.top .seg button', { hasText: '목록' }).click();
+      await settled(page);
       f = await auditView(page, `통계 목록 ${scheme} ${width}`);
       assert.deepEqual(f, []);
       await period(page, '기간');
-      await page.waitForSelector('.rangesheet .cal');
-      await page.waitForTimeout(700);
+      await sheetUp(page);
       f = await auditView(page, `통계 기간 창 ${scheme} ${width}`);
       assert.deepEqual(f, []);
     }
@@ -403,7 +412,7 @@ test('화면 찍기(375 밝게·어둡게 그래프·목록, 기간 창, 320 그
   for (const [width, scheme, mode] of [[375, 'light', '그래프'], [375, 'dark', '그래프'], [375, 'light', '목록'], [375, 'dark', '목록'], [320, 'light', '그래프']]) {
     const { page, ctx } = await phone({ width, scheme });
     await goStats(page, mode === '목록' ? '목록' : null);
-    await page.waitForTimeout(2000);
+    await settled(page);
     await page.screenshot({ path: `${SHOTS}stats-${mode === '목록' ? 'list' : 'graph'}-${width}-${scheme}.png`, fullPage: true });
     await ctx.close();
   }

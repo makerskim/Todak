@@ -9,6 +9,8 @@ const r1 = (x) => Math.round(x * 10) / 10;
 // 하루는 없음(오늘 화면에 있음). 'custom' = 기간 선택
 export const PERIODS = [['1w', '1주'], ['1m', '1개월'], ['3m', '3개월'], ['6m', '6개월'], ['1y', '1년'], ['custom', '기간']];
 const PREV_LABEL = { '1w': '지난 1주', '1m': '지난 1개월', '3m': '지난 3개월', '6m': '지난 6개월', '1y': '지난 1년' };
+/** 추세선을 주별로 묶는 기준: 기간이 92일 넘으면(6개월·1년·긴 직접 선택). 1주·1개월·3개월(91일)은 7일 평균 */
+export const isWeekly = (range) => range.to - range.from > 92 * DAY;
 export const dot = (ms) => { const p = kstParts(ms); return `${String(p.m).padStart(2, '0')}.${String(p.d).padStart(2, '0')}`; };
 const dotShort = (ms) => { const p = kstParts(ms); return `${p.m}.${p.d}`; };
 /** "11.22 – 12.21" (해가 다르면 앞에 해: "2025.12.22 – 12.21") */
@@ -32,7 +34,7 @@ export const vs = (cur, prev) => ({ cur, prev, ...change(cur, prev) });
 export function buildStats({ records, babies, period, custom, now, night }) {
   const range = periodRange(period, now, custom);
   const { from, to, prevFrom, prevTo } = range;
-  const weekly = to - from > 183 * DAY;
+  const weekly = isWeekly(range);
   const minFrom = Math.min(prevFrom, from) - DAY; // 하루 전에 시작해 넘어오는 수면까지
   const ids = new Set(babies.map((b) => b.id));
   const by = new Map(babies.map((b) => [b.id, []]));

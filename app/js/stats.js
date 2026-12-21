@@ -120,8 +120,11 @@ export function diaperStats(records, babyId, from, to) {
   };
 }
 
+const WEIGHT_ITEMS = ['체중', '키몸무게']; // 예전 키몸무게의 값도 kg 체중(홈과 같게)
+const num = (v) => (v === null || v === undefined || v === '' ? NaN : Number(v));
 const valued = (records, babyId, item, from, to) => live(records, babyId)
-  .filter((r) => r.item === item && inRange(r, from, to) && typeof r.value === 'number' && Number.isFinite(r.value))
+  .filter((r) => (item === '체중' ? WEIGHT_ITEMS.includes(r.item) : r.item === item) && inRange(r, from, to) && Number.isFinite(num(r.value)))
+  .map((r) => (typeof r.value === 'number' ? r : { ...r, value: num(r.value) }))
   .sort((a, b) => a.start - b.start);
 
 /** 체온(도): 기간 최고·최저·마지막, 38.0 이상 횟수(소수 첫째 자리로 반올림한 값으로 셈). 기록 없으면 null. */

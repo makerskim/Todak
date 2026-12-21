@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildStats, rangeLabel, compareLabel, vs } from '../../app/js/screens/stats-data.js';
+import { buildStats, rangeLabel, compareLabel, vs, isWeekly } from '../../app/js/screens/stats-data.js';
 import { periodRange, feedStats } from '../../app/js/stats.js';
 
 const DAY = 86400e3, MIN = 60e3;
@@ -98,4 +98,33 @@ test('아기가 늦게 태어나면 기간 선택 시작도 태어난 날로 잘
   assert.equal(m.labelFrom, t0 - 4 * DAY);
   assert.equal(m.rows[0].feed[0].dailyMl, 600);
   assert.equal(m.rows[0].feed[0].maxMl, 600);
+});
+
+test('추세선: 3개월(91일)까지는 7일 평균, 6개월(182일)부터 주별 묶음, 직접 고른 기간은 92일 넘으면 주별', () => {
+  const records = many(200);
+  const m3 = buildStats({ records, babies, period: '3m', now: NOW });
+  assert.equal(m3.rows[0].trend.feed.length, 91);
+  assert.equal(isWeekly(m3.range), false);
+  const m6 = buildStats({ records, babies, period: '6m', now: NOW });
+  assert.equal(isWeekly(m6.range), true);
+  assert.equal(m6.rows[0].trend.feed.length, Math.ceil(182 / 7)); // 26주
+  const t0 = Math.floor((NOW + 9 * 3600e3) / DAY) * DAY - 9 * 3600e3;
+  const c92 = buildStats({ records, babies, period: 'custom', custom: { from: t0 - 91 * DAY, to: t0 }, now: NOW });
+  assert.equal(c92.range.to - c92.range.from, 92 * DAY);
+  assert.equal(c92.rows[0].trend.feed.length, 92);
+  const c93 = buildStats({ records, babies, period: 'custom', custom: { from: t0 - 92 * DAY, to: t0 }, now: NOW });
+  assert.equal(c93.rows[0].trend.feed.length, Math.ceil(93 / 7));
+});
+
+test('예전 키몸무게 기록의 값(kg, 문자열이어도)도 체중 카드에 셈', () => {
+  const t0 = Math.floor((NOW + 9 * 3600e3) / DAY) * DAY - 9 * 3600e3;
+  const records = [
+    { id: 'o1', babyId: 'a', item: '키몸무게', start: t0 - 10 * DAY + 3600e3, end: null, value: '4.50', memo: '52cm', deleted: false },
+    { id: 'n1', babyId: 'a', item: '체중', start: t0 + 3600e3, end: null, value: 4.7, deleted: false },
+  ];
+  const m = buildStats({ records, babies, period: '1m', now: NOW });
+  assert.equal(m.rows[0].has.weight, true);
+  assert.deepEqual({ first: m.rows[0].weight.first, last: m.rows[0].weight.last, gain: m.rows[0].weight.gain }, { first: 4.5, last: 4.7, gain: 200 });
+  assert.equal(m.rows[0].trend.weight.length, 2);
+  assert.equal(m.rows[1].has.weight, false);
 });
