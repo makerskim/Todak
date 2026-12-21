@@ -17,6 +17,8 @@ setMoreExtras((baby) => (canEdit() ? [{ label: '지난 기록 추가', run: () =
 
 let root = null, unsub = null, timer = null, queued = false, dirty = false, lastMin = 0, down = false;
 let day = 0, mode = 0, filter = null, swiped = null; // mode 0 그래프, 1 목록
+const wideQ = window.matchMedia('(min-width:768px) and (orientation:landscape)'); // 가로 태블릿: 시계와 목록을 나란히
+const onWide = () => { if (root && parts) render(true); };
 let parts = null; // 한 번 만든 머리(날짜 줄, 고르기 칸)
 
 const on = { open: (r) => openRecordEdit(r), del: (r) => confirmDelete(r, null) };
@@ -63,27 +65,44 @@ function render(replay = false) {
   title.textContent = dateTitle(day);
   next.disabled = day >= dayStart(now);
   prev.disabled = false;
+  const both = wideQ.matches;
   parts.sg.set(mode);
+  parts.topbar.classList.toggle('both', both);
+  parts.body.classList.toggle('two', both);
   syncAdd();
   const babies = visibleBabies();
   const records = store.list();
-  if (mode === 0) {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('id', 'dial'); svg.setAttribute('viewBox', '0 0 300 300'); svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', `${dateTitle(day)} 24시간 시계`);
-    drawDial(svg, { babies, records, day, now });
-    body.replaceChildren(h('div', { class: 'dialcard' }, svg, legend(babies)), summary(babies, records, day, now));
+  if (both) {
+    if (filter && !babies.some((b) => b.id === filter)) filter = null;
+    const ids = new Set(babies.filter((b) => !filter || b.id === filter).map((b) => b.id));
+    body.replaceChildren(
+      h('div', { class: 'tcol', 'data-col': 'dial' }, dialPane(babies, records, now)),
+      h('div', { class: 'tcol', 'data-col': 'list' }, filterChips(babies), timeline(dayRecords(records, ids, day, now), babyById, now, canEdit() ? on : null, swiped)));
+  } else if (mode === 0) {
+    body.replaceChildren(...dialPane(babies, records, now));
   } else {
     if (filter && !babies.some((b) => b.id === filter)) filter = null;
-    const chips = h('div', { class: 'filt' },
-      h('button', { type: 'button', class: 'tap' + (filter === null ? ' sel' : ''), 'aria-pressed': String(filter === null), onclick: () => setFilter(null) }, '전체'),
-      babies.map((b) => h('button', { type: 'button', class: 'tap' + (filter === b.id ? ' sel' : ''), 'aria-pressed': String(filter === b.id), onclick: () => setFilter(b.id) },
-        h('i', { style: babyVars(b) + ';background:var(--c)' }), b.name)));
+    const chips = filterChips(babies);
     const ids = new Set(babies.filter((b) => !filter || b.id === filter).map((b) => b.id));
     const recs = dayRecords(records, ids, day, now);
     body.replaceChildren(chips, timeline(recs, babyById, now, canEdit() ? on : null, swiped));
   }
   if (replay) playScreen();
+}
+
+function dialPane(babies, records, now) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('id', 'dial'); svg.setAttribute('viewBox', '0 0 300 300'); svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `${dateTitle(day)} 24시간 시계`);
+  drawDial(svg, { babies, records, day, now });
+  return [h('div', { class: 'dialcard' }, svg, legend(babies)), summary(babies, records, day, now)];
+}
+
+function filterChips(babies) {
+  return h('div', { class: 'filt' },
+    h('button', { type: 'button', class: 'tap' + (filter === null ? ' sel' : ''), 'aria-pressed': String(filter === null), onclick: () => setFilter(null) }, '전체'),
+    babies.map((b) => h('button', { type: 'button', class: 'tap' + (filter === b.id ? ' sel' : ''), 'aria-pressed': String(filter === b.id), onclick: () => setFilter(b.id) },
+      h('i', { style: babyVars(b) + ';background:var(--c)' }), b.name)));
 }
 
 function setFilter(id) { filter = id; swiped = null; render(true); }
@@ -108,6 +127,7 @@ registerScreen('today', {
     window.addEventListener('pointerup', pu); window.addEventListener('pointercancel', pu);
     el._off = () => { window.removeEventListener('pointerup', pu); window.removeEventListener('pointercancel', pu); };
     unsub = store.subscribe(schedule);
+    wideQ.addEventListener('change', onWide);
     timer = setInterval(() => { if (Math.floor(Date.now() / MIN) !== lastMin) render(); else if (dirty && !sheetOpen() && !down) render(); }, 1000);
     render();
   },
@@ -115,6 +135,7 @@ registerScreen('today', {
     unsub?.(); unsub = null;
     clearInterval(timer); timer = null;
     root?._off?.();
+    wideQ.removeEventListener('change', onWide);
     setAddedHook(null);
     root = null; parts = null;
   },

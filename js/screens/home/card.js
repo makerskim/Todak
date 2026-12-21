@@ -25,7 +25,8 @@ export function babyCard(baby, ctx) {
       h('div', {}, h('div', { class: 'bn' }, baby.name),
         h('div', { class: 'bsub' }, h('b', { class: 'num' }, `D+${dPlus(baby.birth, now)}`), h('span', { class: 'num' + (cel ? ' cel' : '') }, ms))),
       editable ? h('button', { type: 'button', class: 'ibtn tap', 'aria-label': '더보기', html: icon('more'), onclick: () => on.more(baby) }) : null),
-    live.length ? live.map((r) => liveRow(baby, r, ctx)) : idleRow(baby, now),
+    // 진행 중 줄(여럿 가능)은 한 덩어리로: 태블릿에서 칸마다 줄 높이를 맞추기 위함
+    h('div', { class: 'lives' }, live.length ? live.map((r) => liveRow(baby, r, ctx)) : idleRow(baby, now)),
     editable ? h('div', { class: 'acts5' }, ACTS.map(([item, ic]) => h('button', {
       type: 'button', class: 'a tap' + (live.some((r) => r.item === item) ? ' on' : ''), 'data-item': item,
       onclick: () => on.tap(baby, item),
