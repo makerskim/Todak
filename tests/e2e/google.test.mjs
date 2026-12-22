@@ -26,7 +26,7 @@ test('구글 클라이언트 ID가 비어 있으면 구글 버튼 없이 시트 
   const { ctx, page, errors } = await phone();
   try {
     await page.goto(srv.url + '/');
-    await btn(page, '새 기록').click();
+    await page.evaluate(() => import('./js/shell.js').then((m) => m.showView('setup')));
     await page.getByLabel('시트 주소').waitFor();
     assert.equal(await page.getByText('구글로 시트 만들기').count(), 0);
     assert.deepEqual(errors, []);
@@ -41,7 +41,7 @@ test('구글로 시트 만들기: 구글 연결 → 시트·서버 → 허용(�
     fresh.setNeedAllow(true);
     const calls = await mockGoogle(ctx, { replies: happy(execUrl) });
     await page.goto(fresh.url + '/');
-    await btn(page, '새 기록').click();
+    await page.evaluate(() => import('./js/shell.js').then((m) => m.showView('setup')));
     const go = btn(page, '구글로 시트 만들기');
     await go.waitFor();
     assert.equal(await current(page), '1\n구글 연결');
@@ -101,7 +101,7 @@ test('Apps Script API 스위치가 꺼져 있으면 스위치 켜기 → 다시 
     const replies = { ...happy(execUrl), [`POST ${SCRIPT}`]: () => (off ? API_OFF : { body: { scriptId: 'script-t' } }) };
     const calls = await mockGoogle(ctx, { replies });
     await page.goto(fresh.url + '/');
-    await btn(page, '새 기록').click();
+    await page.evaluate(() => import('./js/shell.js').then((m) => m.showView('setup')));
     await btn(page, '구글로 시트 만들기').click();
     await page.getByText('스위치 켜기 필요').waitFor();
     assert.match(await current(page), /시트·서버 만들기/);
@@ -118,7 +118,7 @@ test('Apps Script API 스위치가 꺼져 있으면 스위치 켜기 → 다시 
     // 앱을 껐다 켜도 이어서(허용 단계부터, 구글에 다시 보내지 않음)
     const n = calls.length;
     await page.reload();
-    await btn(page, '새 기록').click();
+    await page.evaluate(() => import('./js/shell.js').then((m) => m.showView('setup')));
     await page.locator('.gsteps li[aria-current=step]', { hasText: '구글로 시작' }).waitFor();
     assert.equal(calls.length, n);
     assert.deepEqual(errors, []);
@@ -135,7 +135,7 @@ test('처음부터 다시: 남은 진행 상황(지워진 시트)으로 막혀�
     const calls = await mockGoogle(ctx, { replies });
     await ctx.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('bl.gsetup', JSON.stringify({ spreadsheetId: 'stale-sheet' })); } });
     await page.goto(fresh.url + '/');
-    await btn(page, '새 기록').click();
+    await page.evaluate(() => import('./js/shell.js').then((m) => m.showView('setup')));
     await btn(page, '처음부터 다시').waitFor(); // 진행 상황이 남아 있으면 첫 화면에도
     await btn(page, '구글로 시트 만들기').click();
     await page.getByText('구글 연결 필요').waitFor();
@@ -172,7 +172,7 @@ test('구글 창을 닫거나 거절하면 "구글 연결 필요" + 다시 시�
     await ctx.route('https://accounts.google.com/gsi/client', (r) => r.fulfill({ contentType: 'text/javascript',
       body: `window.google={accounts:{oauth2:{initTokenClient(c){return{requestAccessToken(){setTimeout(()=>c.error_callback({type:'popup_closed'}),0)}}}}}};` }));
     await page.goto(fresh.url + '/');
-    await btn(page, '새 기록').click();
+    await page.evaluate(() => import('./js/shell.js').then((m) => m.showView('setup')));
     await btn(page, '구글로 시트 만들기').click();
     await page.getByText('구글 연결 필요').waitFor();
     await btn(page, '다시 시도').waitFor();

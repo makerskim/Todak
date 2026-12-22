@@ -456,7 +456,7 @@ test('로그아웃(보낼 것 없음)은 바로, 다른 기록으로 바꾸기�
   assert.equal(await lsGet(b.page, 'bl.key'), null);
   assert.equal(await lsGet(b.page, 'bl.endpoint'), null);
   assert.equal(new URL(b.page.url()).hash, '');
-  await btn(b.page, '새 기록').click();
+  await b.page.evaluate(() => import('./js/shell.js').then((m) => m.showView('setup')));
   await b.page.getByLabel('시트 주소').waitFor();
   assert.equal(await lsGet(b.page, 'bl.endpoint'), null);
 });

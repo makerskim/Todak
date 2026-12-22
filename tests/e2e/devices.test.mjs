@@ -104,7 +104,7 @@ async function newRecordGoogle(ctx, page, srv, A) {
   await page.waitForSelector('[data-view="login"] [data-login=google]');
   assert.equal(await page.locator('[data-view="login"] [data-login=kakao]').count(), 0);
   await A.check(page, '로그인');
-  await btn(page, '새 기록').click();
+  await page.evaluate(() => import('./js/shell.js').then((m) => m.showView('setup')));
   await btn(page, '구글로 시트 만들기').waitFor();
   await A.check(page, '새 기록 구글');
   await btn(page, '구글로 시트 만들기').click();
@@ -306,7 +306,7 @@ for (const size of SIZES) {
             const p2 = await c2.newPage();
             p2.on('pageerror', (e) => errors.push(String(e)));
             await p2.goto(fresh.url + '/');
-            await btn(p2, '새 기록').click();
+            await p2.evaluate(() => import('./js/shell.js').then((m) => m.showView('setup')));
             await btn(p2, '시트 주소 직접 입력').click();
             await p2.getByLabel('시트 주소').fill(fresh.execUrl);
             await A.check(p2, '새 기록 주소 입력');

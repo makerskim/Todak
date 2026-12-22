@@ -191,3 +191,21 @@
 .pf .pcam{width:clamp(44px,calc(var(--pz) * .28),54px);height:clamp(44px,calc(var(--pz) * .28),54px)}
 .pf .pcam svg{width:50%;height:50%}
 .cin.side>.colR{justify-content:center}
+/* ── 진행·최근 칸(두 줄, 휴대폰과 같은 배치): 1줄 항목 + 값, 2줄 언제, 버튼 오른쪽 가운데 ── */
+.tcard .lv.r2{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:16px;text-align:left}
+.tcard .lv.r2.lvh{padding:20px 24px 20px 28px}
+.tcard .lv.r2 .l{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.tcard .lv.r2 .lh{display:flex;align-items:baseline;gap:.45em;white-space:nowrap;font-weight:700;color:var(--ink);line-height:1.2;letter-spacing:-.01em;min-width:0;max-width:100%}
+.tcard .lv.r2.lvh .lh{font-size:clamp(22px,calc(var(--tz) * .7),40px)}
+.tcard .lv.r2.inline .lh{font-size:clamp(17px,calc(var(--tz) * .62),24px)}
+.tcard .lv.r2 .lh i{align-self:center;flex:none}
+.tcard .lv.r2 .lh .it{flex:none;color:var(--ink)}
+.tcard .lv.r2:not(.done) .lh .it{color:var(--cink)}
+.tcard .lv.r2 .lh .tm:not(.idle){font-size:1em;font-weight:700;line-height:1.2;letter-spacing:-.01em;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tcard .lv.r2:not(.done) .lh .tm:not(.idle){font-size:1.3em;letter-spacing:-.02em}
+.tcard .lv.r2 .lh .tm.hot{color:var(--del-ink)}
+.tcard .lv.r2 .lh .tm.txt{display:block;font-size:.85em;font-weight:600;-webkit-line-clamp:unset;line-clamp:unset}
+.tcard .lv.r2 .when{font-size:15px;font-weight:500;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.3}
+.tcard .lv.r2.lvh .when{font-size:clamp(16px,calc(var(--tz) * .38),22px)}
+.tcard .lv.r2 .btn{flex:none;align-self:center}
+.tcard .lv.r2.lvh .btn{min-width:112px}

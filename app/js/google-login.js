@@ -54,7 +54,7 @@ export async function googleSignIn({ invite, pick, token: given } = {}) {
   try {
     res = await login();
   } catch (e) {
-    if (e && e.err === 'google') forgetToken();
+    if (e && e.err === 'google') { forgetToken(); throw new ApiError('google_server'); }
     if (!e || e.err !== 'bad_action') throw e;
     // 구글 로그인을 모르는 옛 서버: 막 업데이트했으면 새 버전이 퍼질 때까지 잠깐 기다려 한 번 더
     if (!updated) throw new ApiError('old_server');

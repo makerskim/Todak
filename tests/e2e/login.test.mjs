@@ -51,7 +51,7 @@ test('주소가 잘못되면 안내, 이미 만들어진 기록이 아니면 처
   const { ctx, page } = await phone();
   try {
     await page.goto(srv.url + '/');
-    await page.getByRole('button', { name: '새 기록', exact: true }).click();
+    await page.evaluate(() => import('./js/shell.js').then((m) => m.showView('setup')));
     await noHScroll(page);
     await page.getByLabel('시트 주소').fill('abc');
     await btn(page, '카카오로 시작').click();
@@ -68,7 +68,7 @@ test('처음 사람: 시트 주소 → 카카오 → 바로 아기 추가, 관�
   try {
     srv.setKakaoUser({ id: 1001, nickname: '엄마' });
     await page.goto(srv.url + '/');
-    await page.getByRole('button', { name: '새 기록', exact: true }).click();
+    await page.evaluate(() => import('./js/shell.js').then((m) => m.showView('setup')));
     assert.equal(await page.locator('.tabbar button:visible').count(), 0);
     await page.getByLabel('시트 주소').fill(srv.execUrl);
     await btn(page, '카카오로 시작').click();
@@ -103,7 +103,7 @@ test('이미 만들어진 기록에 새 기록으로 들어가면 안내', async
   const { ctx, page } = await phone();
   try {
     await page.goto(srv.url + '/');
-    await page.getByRole('button', { name: '새 기록', exact: true }).click();
+    await page.evaluate(() => import('./js/shell.js').then((m) => m.showView('setup')));
     await page.getByLabel('시트 주소').fill(srv.execUrl);
     await btn(page, '카카오로 시작').click();
     await page.getByText('이미 있는 기록').waitFor();

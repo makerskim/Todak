@@ -300,7 +300,7 @@ test('로그인·처음 만들기: 내용 폭 640px 이하로 가운데', async 
           assert.ok(g.r - g.l <= 640 && Math.abs(g.l - (g.w - g.r)) < 2, `${name} ${JSON.stringify(g)}`);
           await noHScroll(page);
           assert.deepEqual(await fails(page, `로그인 ${name} ${scheme}`), []);
-          await page.getByRole('button', { name: '새 기록', exact: true }).click();
+          await page.evaluate(() => import('./js/shell.js').then((m) => m.showView('setup')));
           await page.waitForSelector('[data-view="setup"] .login');
           const s = await page.evaluate(() => { const b = document.querySelector('[data-view="setup"] .login').getBoundingClientRect(); return { l: b.left, r: b.right, w: innerWidth }; });
           assert.ok(s.r - s.l <= 640 && Math.abs(s.l - (s.w - s.r)) < 2, `${name} ${JSON.stringify(s)}`);

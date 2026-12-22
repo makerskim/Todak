@@ -28,13 +28,14 @@ async function phone(width = 390, { token, records } = {}) {
 const btn = (page, name) => page.getByRole('button', { name, exact: true });
 const lsState = async (page) => JSON.parse(await page.evaluate(() => localStorage.getItem('bl.state')) || '{}');
 
-test('첫 화면(초대 없음, 기록 주소 없음): 구글로 시작만, 초대 안내 한 줄', async () => {
+test('첫 화면(초대 없음): 구글로 시작만, 초대 안내·새 기록·시트 주소 링크 없음', async () => {
   const { ctx, page, errors } = await phone(390);
   try {
     await page.goto(srv.url + '/');
     await page.locator('[data-login=google]').waitFor();
     assert.equal(await page.locator('[data-login=kakao]').count(), 0);
-    await page.getByText('초대받았으면 받은 초대 링크 열기').waitFor();
+    assert.equal(await page.locator('.lhint, .lnks').count(), 0);
+    await page.getByText('기록은 내 구글 드라이브에').waitFor();
     await noHScroll(page);
     await shot(page, 'login-google-390.png');
     assert.deepEqual(errors, []);

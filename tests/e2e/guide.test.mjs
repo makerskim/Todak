@@ -77,7 +77,7 @@ test('새 기록 → 방법 보기가 시작 안내를 연다, 안의 링크(서
     await mockGoogle(ctx);
     const page = await ctx.newPage();
     await page.goto(srv.url + '/');
-    await page.getByRole('button', { name: '새 기록', exact: true }).click();
+    await page.evaluate(() => import('./js/shell.js').then((m) => m.showView('setup')));
     const [popup] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('link', { name: '방법 보기' }).click()]);
     await popup.waitForLoadState();
     assert.match(popup.url(), /\/guide\/start\.html$/);

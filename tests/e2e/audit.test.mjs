@@ -259,7 +259,7 @@ async function loginViews(ctxOpts, srv, fam, A) {
     await top(page).locator('.msg').waitFor();
     await A.check(page, '로그인 연결 코드 창');
     await closeAll(page);
-    await page.getByRole('button', { name: '새 기록', exact: true }).click();
+    await page.evaluate(() => import('./js/shell.js').then((m) => m.showView('setup')));
     await page.getByLabel('시트 주소').waitFor();
     await A.check(page, '처음 시작 주소');
     // 가족이 아닌 사람 → 안내 글
