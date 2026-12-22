@@ -188,5 +188,6 @@
 .strip .lv.done .lh,.strip .lv.done .tm:not(.idle):not(.txt){font-size:19px}
 .strip .lv:not(.done) .lh{font-size:17px}
 .lv.done .tm small{margin-left:.5em;font-weight:500}
-.pf .pcam{width:clamp(36px,calc(var(--pz) * .26),48px);height:clamp(36px,calc(var(--pz) * .26),48px)}
+.pf .pcam{width:clamp(44px,calc(var(--pz) * .28),54px);height:clamp(44px,calc(var(--pz) * .28),54px)}
 .pf .pcam svg{width:50%;height:50%}
+.cin.side>.colR{justify-content:center}

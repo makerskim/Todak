@@ -12,6 +12,7 @@ const LIVE_MIN = 56; // 진행 칸 한 줄의 가장 낮은 높이(누르는 곳
 export const TILE_MIN = 64;
 // 넓은 컴퓨터 화면: 타일은 이보다 크지 않게, 진행 칸(가운데 큰 글)은 이 높이 안에서. 남는 폭·높이는 비워 가운데 정렬
 export const TILE_MAX = 180;
+const SIDE_MIN = 230; // side 모양 왼쪽 칸 최소 폭(사진·이름·진행 칸 글자가 안 잘리게)
 const HERO_MAX = 320;
 const MAX_W = 1680;    // 칸 격자 전체 폭 상한
 const LIVE_CAP = 120;  // 진행·최근 기록 칸 높이 상한(남는 높이는 프로필로)
@@ -85,6 +86,7 @@ export function plan(n, W, H, o = {}) {
   } else if (shape === 'side') {
     if (ih < 200) g = 8;
     t = Math.min(TILE_MAX, fit(9999, ih - (showSum ? sumH + ig : 0)));
+    t = Math.min(t, Math.floor((iw - ig - SIDE_MIN - 3 * g) / 4)); // 왼쪽(사진·진행 칸) 폭은 최소 SIDE_MIN
     const R = 4 * t + 3 * g; sw = iw - R - ig; cwid = iw;
     leftMode = sw >= 560 ? 'wide' : 'tall';
     if (leftMode === 'tall') prof = Math.max(56, Math.min(96, Math.floor((ih - ig) * 0.4), ih - ig - liveMin));
