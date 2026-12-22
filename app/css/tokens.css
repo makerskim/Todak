@@ -1,0 +1,30 @@
+/* 토닥 디자인 토큰 (design/시안.src.html :root 그대로)
+   글꼴: 프리텐다드 하나 (500 본문 · 600 라벨 · 700 제목·숫자)
+   글자 크기: 12 · 13 · 15 · 17 · 20 · 24 · 30 · 56
+   간격: 4 · 8 · 12 · 16 · 20 · 24 · 32
+   모서리: 12 칩 · 16 버튼 · 24 카드 · 32 시트
+   색: 아기 구분(파랑·주황)과 '지금'(빨강)만 색을 쓴다 */
+:root{
+  --bg:#F4F5F7; --card:#FFFFFF; --ink:#191B20; --sub:#6B707A; --faint:#C3C6CC; --line:#ECEDF0; --well:#F4F5F7;
+  --b1:#3366E6; --b1-solid:#3366E6; --b1-tint:#EBF0FD; --b1-ink:#2450C2;
+  --b2:#E86A32; --b2-solid:#B8521F; --b2-tint:#FDF0E9; --b2-ink:#B4481A;
+  /* 고를 수 있는 다른 아기 색(초록·분홍·갈색): 흰 글자·진한 글자 모두 4.5:1 이상 */
+  --b3:#1F9D6B; --b3-solid:#177A53; --b3-tint:#E4F3ED; --b3-ink:#146B49;
+  --b4:#C2458A; --b4-solid:#C2458A; --b4-tint:#F8E9F1; --b4-ink:#A03D75;
+  --b5:#8A6A3D; --b5-solid:#8A6A3D; --b5-tint:#F1EDE8; --b5-ink:#735A37;
+  --now:#E5484D; --del:#D93036; --del-ink:#D93036; --up:#16794A;
+  --sans:"Pretendard",-apple-system,"Apple SD Gothic Neo",sans-serif;
+  --lift:0 1px 2px rgba(25,27,32,.04),0 4px 16px -6px rgba(25,27,32,.08);
+}
+/* 시안의 .dark 클래스 → 휴대폰의 어두운 모드 */
+@media (prefers-color-scheme:dark){
+:root{
+  --bg:#111215; --card:#1B1C21; --ink:#F1F2F4; --sub:#A4A8B1; --faint:#4B4E56; --line:#2A2C33; --well:#24262C;
+  --b1:#5F86F2; --b1-solid:#3D66D6; --b1-tint:#1C2538; --b1-ink:#A9C0FA;
+  --b2:#E07848; --b2-solid:#B8521F; --b2-tint:#2F2019; --b2-ink:#F4AE8C;
+  --b3:#1F9D6B; --b3-solid:#177A53; --b3-tint:#1B2B2A; --b3-ink:#5CC79A;
+  --b4:#C2458A; --b4-solid:#C2458A; --b4-tint:#2F212E; --b4-ink:#E58BBE;
+  --b5:#8A6A3D; --b5-solid:#8A6A3D; --b5-tint:#282524; --b5-ink:#C9A777;
+  --now:#FF6B6F; --del-ink:#FF7A7E; --up:#5FD394; --lift:none;
+}
+}

@@ -1,0 +1,3 @@
+시안용 견본 사진 (Unsplash License: 무료 사용 가능, 출처 표기 의무 없음)
+login.jpg  images.unsplash.com/photo-1555252333-9f8e92e65df9 (로그인 화면 위쪽)
+아기 프로필은 견본 사진 없이 빈 그림. 실제 앱에서도 가족이 사진을 넣기 전까지 빈 그림.

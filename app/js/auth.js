@@ -1,0 +1,154 @@
+// 카카오 로그인 · 처음 시작 · 초대 참여 · 연결 코드. 화면은 screens/login.js, setup.js.
+import { call, setEndpoint, setKey, getEndpoint } from './api.js';
+import * as store from './store.js';
+import * as sync from './sync.js';
+import * as outbox from './outbox.js';
+import * as shell from './shell.js';
+import { h } from './ui/dom.js';
+
+const PENDING = 'bl.pending';
+const ENDPOINT = 'bl.endpoint';
+const ls = () => (typeof localStorage !== 'undefined' ? localStorage : null);
+
+/** 주소 뒤 #s=스크립트주소&i=초대코드 */
+export function readHash() {
+  const p = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const out = {};
+  if (p.get('s')) out.s = p.get('s');
+  if (p.get('i')) out.i = p.get('i');
+  return out;
+}
+
+/** 시작할 때: 주소 뒤 s, 없으면 저장된 주소를 쓴다. 쓸 주소를 돌려줌(없으면 ''). */
+export function initEndpoint() {
+  const url = readHash().s || (ls() && ls().getItem(ENDPOINT)) || '';
+  if (url) setEndpoint(url);
+  return url;
+}
+
+export const redirectUri = () => location.origin + location.pathname;
+
+/** 시트 주소 모양 확인: https:// 또는 시험용 http://127.0.0.1 */
+export function validAddress(s) {
+  return /^https:\/\/[^\s/]+\/\S*$/.test(s) || /^http:\/\/127\.0\.0\.1(:\d+)?(\/\S*)?$/.test(s);
+}
+
+/** 주소가 config에 답하는지 확인. 답하면 config, 아니면 null. 성공해도 저장은 로그인이 끝난 뒤. */
+export async function checkAddress(url) {
+  if (!validAddress(url)) return null;
+  const before = getEndpoint();
+  setEndpoint(url);
+  try { const cfg = await call('config'); ls().setItem(ENDPOINT, url); return cfg; } catch (e) { setEndpoint(before); return null; }
+}
+
+const randomState = () => Array.from(globalThis.crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+
+/** 카카오로 보냄. 돌아오면 주소 뒤(#)가 사라지므로 {s, i, step, state}를 먼저 저장. step: 'login' | 'setup' */
+export async function startKakao({ invite, step = 'login' } = {}) {
+  const s = getEndpoint();
+  const cfg = await call('config');
+  const state = randomState();
+  ls().setItem(PENDING, JSON.stringify({ s, i: invite || undefined, step, state }));
+  const u = new URL(cfg.authorizeUrl);
+  u.searchParams.set('client_id', cfg.kakaoKey);
+  u.searchParams.set('redirect_uri', redirectUri());
+  u.searchParams.set('response_type', 'code');
+  u.searchParams.set('state', state);
+  location.assign(u.toString());
+}
+
+/** 카카오에서 돌아왔는지 확인. 맞으면 {code, pending}, 아니면 null. 어느 쪽이든 주소에서 code·state는 지움. */
+export function finishKakao() {
+  const q = new URLSearchParams(location.search);
+  const code = q.get('code'), state = q.get('state');
+  if (code === null && state === null) return null;
+  q.delete('code'); q.delete('state');
+  const search = q.toString();
+  history.replaceState(null, '', location.pathname + (search ? '?' + search : '') + location.hash);
+  let pending = null;
+  try { pending = JSON.parse(ls().getItem(PENDING) || 'null'); } catch (e) { /* 깨진 값은 없는 것으로 */ }
+  ls().removeItem(PENDING);
+  if (!code || !pending || !pending.state || pending.state !== state || !pending.s) return null;
+  setEndpoint(pending.s);
+  return { code, pending };
+}
+
+let stopSync = null;
+
+/** 로그인·처음 시작·연결 코드가 끝난 뒤 공통: 열쇠 저장, 사본 받기, 받아오기 시작, 화면 정하기 */
+export async function afterLogin(res, { showCode = false } = {}) {
+  const exec = getEndpoint();
+  try { ls().setItem(ENDPOINT, exec); } catch (e) { store.saveFailed(e); }
+  setKey(res.k);
+  store.clearSaved(); // 다른 사람의 사본이 남아 있지 않게
+  store.reset();
+  store.merge(await call('pull', { since: 0 }));
+  if (stopSync) stopSync();
+  stopSync = sync.start();
+  outbox.flush();
+  location.hash = '#s=' + encodeURIComponent(exec);
+  shell.start();
+  if (showCode && !isStandalone()) connectCode().then(showConnectLine).catch(() => {});
+  return res.me;
+}
+
+/**
+ * 나가기: 열쇠·사본·보낼 목록을 지우고 로그인 화면으로. 받아오기도 멈춤.
+ * keepEndpoint(기본 true)면 시트 주소는 남겨 같은 기록으로 다시 로그인, false면 주소와 주소 뒤(#)도 지워 "새 기록"부터.
+ */
+export function logout({ keepEndpoint = true } = {}) {
+  if (stopSync) { stopSync(); stopSync = null; }
+  outbox.reset();
+  setKey(null);
+  const s = ls();
+  store.clearSaved();
+  if (s) { s.removeItem('bl.outbox'); s.removeItem('bl.buttonsq'); s.removeItem(PENDING); if (!keepEndpoint) s.removeItem(ENDPOINT); }
+  store.reset();
+  if (!keepEndpoint) {
+    setEndpoint('');
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  shell.start();
+}
+
+/** 이미 열쇠가 있는 채로 켠 앱: 받아오기 시작 */
+export function resume() {
+  if (stopSync) return;
+  stopSync = sync.start();
+  outbox.flush();
+}
+
+export async function completeSetup(code, recordName) {
+  const res = await call('setup', { code, redirect: redirectUri(), recordName });
+  return afterLogin(res, { showCode: true });
+}
+
+export async function completeLogin(code, invite) {
+  const res = await call('login', { code, redirect: redirectUri(), ...(invite ? { invite } : {}) });
+  return afterLogin(res, { showCode: true });
+}
+
+export const invitePeek = (invite) => call('invite.peek', { invite });
+
+/** 로그인한 쪽(사파리)에서 6자리 코드를 받음 */
+export async function connectCode() {
+  return (await call('connect.create')).code;
+}
+
+/** 홈 화면 앱에서 코드를 넣음: 같은 사람의 새 기기 열쇠 */
+export async function useConnectCode(code) {
+  const res = await call('connect.use', { code: String(code).trim() });
+  return afterLogin(res);
+}
+
+export const isStandalone = () => navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches);
+
+// 사파리에서 로그인한 직후, 홈 화면 앱에 넣을 코드를 작은 줄로 보임(5분 뒤 또는 닫으면 사라짐)
+function showConnectLine(code) {
+  document.querySelector('.ccline')?.remove();
+  const line = h('div', { class: 'ccline', role: 'status' },
+    h('span', {}, '홈 화면 앱 연결 코드'), h('b', {}, code),
+    h('button', { type: 'button', 'aria-label': '닫기', onclick: () => line.remove() }, '닫기'));
+  document.body.append(line);
+  setTimeout(() => line.remove(), 5 * 60 * 1000);
+}

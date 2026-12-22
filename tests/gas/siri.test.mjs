@@ -1,0 +1,203 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeGoogle } from './fake-google.mjs';
+import { loadGas } from './load.mjs';
+import { KAKAO, post, setupAdmin } from './helpers.mjs';
+
+const T0 = Date.UTC(2026, 11, 20, 3, 0, 0);
+const MIN = 60000;
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const BABY = { sex: '남아', birth: Date.UTC(2026, 10, 1, 15), color: '#3366E6' };
+
+function setup() {
+  const g = makeGoogle({ now: () => T0, kakao: KAKAO });
+  const gas = loadGas(g.globals);
+  const admin = setupAdmin(g, gas);
+  const baby = (name, extra = {}) => post(gas, { a: 'baby.save', k: admin.key, baby: { ...BABY, name, ...extra } }).json.baby;
+  const hajun = baby('하준');
+  const sia = baby('서아', { sex: '여아' });
+  const siriKey = post(gas, { a: 'siri.key', k: admin.key }).json.siriKey;
+  const say = (text, key = siriKey) => {
+    const out = gas.doPost({ postData: { contents: JSON.stringify({ siri: key, say: text }) } });
+    return { text: out.getContent(), mime: out.getMimeType() };
+  };
+  const recs = () => plain(gas.readAll('기록'));
+  return { g, gas, admin, hajun, sia, siriKey, say, recs, baby };
+}
+
+test('parseSay: 띄어쓰기 무시, 앞뒤 공백, 모르는 이름·항목은 null', () => {
+  const { gas, hajun, sia } = setup();
+  const babies = [hajun, sia];
+  const p = (t) => plain(gas.parseSay(t, babies));
+  assert.deepEqual([p('하준대변').baby.id, p('하준대변').item], [hajun.id, '대변']);
+  assert.equal(p(' 하준 대변 ').item, '대변');
+  assert.equal(p('하 준 수 면').baby.id, hajun.id);
+  assert.equal(p('서아 모유').baby.id, sia.id);
+  for (const t of ['민준 대변', '하준 목욕', '하준', '', '대변', '하준 대변 두번']) assert.equal(gas.parseSay(t, babies), null, t);
+});
+
+test('parseSay: 숨긴 아기 제외, 이름이 서로 앞부분이면 긴 이름 우선', () => {
+  const { gas, hajun } = setup();
+  const hidden = { ...hajun, hidden: true };
+  assert.equal(gas.parseSay('하준 대변', [hidden]), null);
+  const a = { id: 'b1', name: '하', hidden: false };
+  const b = { id: 'b2', name: '하준', hidden: false };
+  assert.equal(gas.parseSay('하준 대변', [a, b]).baby.id, 'b2');
+  assert.equal(gas.parseSay('하수면', [a, b]).baby.id, 'b1');
+});
+
+test('시리: 일반 글자로 대답한다(JSON 아님)', () => {
+  const { say } = setup();
+  const r = say('하준 대변');
+  assert.equal(r.text, '하준 대변 저장');
+  assert.notEqual(r.mime, 'JSON');
+});
+
+test('시리: 소변·대변은 한 번 기록, 기록한사람은 이름(시리), 바뀐시각 찍힘', () => {
+  const { say, recs, admin, gas } = setup();
+  assert.equal(say(' 하준 소변 ').text, '하준 소변 저장');
+  assert.equal(say('하준대변').text, '하준 대변 저장');
+  const r = recs();
+  assert.equal(r.length, 2);
+  assert.deepEqual(r.map((x) => x['기록한사람']), ['엄마(시리)', '엄마(시리)']);
+  assert.equal(r[0]['시작'], T0); assert.equal(r[0]['종료'], T0); assert.equal(r[0]['바뀐시각'], T0);
+  const pull = post(gas, { a: 'pull', k: admin.key, since: T0 - 1000 }).json;
+  assert.equal(pull.records.length, 2);
+});
+
+test('시리: 수면 시작 → 종료(걸린 시간), 모유와 자동 종료', () => {
+  const { g, say, recs } = setup();
+  assert.equal(say('하준 수면').text, '하준 수면 시작');
+  g.setNow(T0 + 80 * MIN);
+  assert.equal(say('하준 수면').text, '하준 수면 종료, 1시간 20분');
+  assert.equal(recs()[0]['종료'], T0 + 80 * MIN);
+  g.setNow(T0 + 100 * MIN);
+  assert.equal(say('서아 수면').text, '서아 수면 시작');
+  g.setNow(T0 + 110 * MIN);
+  assert.equal(say('서아 모유').text, '서아 모유 시작');
+  const sleep = recs().find((r) => r['아기id'] && r['항목'] === '수면' && r['종료'] !== null && r['시작'] === T0 + 100 * MIN);
+  assert.equal(sleep['종료'], T0 + 110 * MIN);
+  g.setNow(T0 + 125 * MIN);
+  assert.equal(say('서아 모유').text, '서아 모유 종료, 15분');
+});
+
+test('시리: 다른 사람이 2분 안에 이미 시작한 수면은 그대로 두고 시작으로 대답', () => {
+  const { gas, say, recs, hajun } = setup();
+  gas.upsert('기록', { id: 'p1', 아기id: hajun.id, 항목: '수면', 시작: T0 - 30000, 종료: null, 기록한사람: '아빠', 만든시각: T0, 바뀐시각: T0, 삭제됨: false });
+  assert.equal(say('하준 수면').text, '하준 수면 시작');
+  assert.equal(recs().length, 1);
+  assert.equal(recs()[0]['종료'], null);
+});
+
+test('시리로 2분 안에 시작한 내 수면은 앱에서 바로 끝낼 수 있다(남의 것만 2분 보호)', () => {
+  const { g, gas, say, recs, hajun, admin } = setup();
+  assert.equal(say('하준 수면').text, '하준 수면 시작');
+  g.setNow(T0 + 30000);
+  const r = post(gas, { a: 'ops', k: admin.key, ops: [{ opId: 'o1', t: 'toggle', babyId: hajun.id, item: '수면', at: T0 + 30000, newId: 'n1' }] }).json;
+  assert.equal(r.results[0].ok, true);
+  assert.equal(recs().length, 1);
+  assert.equal(recs()[0]['종료'], T0 + 30000);
+  // 반대로 앱에서 시작한 내 수면도 시리로 2분 안에 끝낼 수 있다
+  g.setNow(T0 + 60000);
+  post(gas, { a: 'ops', k: admin.key, ops: [{ opId: 'o2', t: 'toggle', babyId: hajun.id, item: '수면', at: T0 + 60000, newId: 'n2' }] });
+  g.setNow(T0 + 90000);
+  assert.equal(say('하준 수면').text, '하준 수면 종료, 1분');
+  assert.equal(recs().find((x) => x.id === 'n2')['종료'], T0 + 90000);
+});
+
+test('시리: 분유는 지난번 양으로 저장, 지난 양이 없으면 기록 안 함', () => {
+  const { g, gas, say, recs, hajun } = setup();
+  assert.equal(say('하준 분유').text, '앱에서 양 입력 필요');
+  assert.equal(recs().length, 0);
+  gas.upsert('기록', { id: 'm1', 아기id: hajun.id, 항목: '분유', 시작: T0 - 5 * 3600e3, 종료: T0 - 5 * 3600e3 + 10 * MIN, 양ml: 100, 만든시각: T0, 바뀐시각: T0, 삭제됨: false });
+  gas.upsert('기록', { id: 'm2', 아기id: hajun.id, 항목: '분유', 시작: T0 - 2 * 3600e3, 종료: T0 - 2 * 3600e3 + 10 * MIN, 양ml: 120, 만든시각: T0, 바뀐시각: T0, 삭제됨: false });
+  gas.upsert('기록', { id: 'm3', 아기id: hajun.id, 항목: '분유', 시작: T0 - 3600e3, 종료: null, 만든시각: T0, 바뀐시각: T0, 삭제됨: false });
+  gas.upsert('기록', { id: 'm4', 아기id: hajun.id, 항목: '분유', 시작: T0 - 1800e3, 종료: T0 - 1700e3, 양ml: 200, 만든시각: T0, 바뀐시각: T0, 삭제됨: true });
+  g.setNow(T0);
+  assert.equal(say('하준 분유').text, '하준 분유 120ml 저장');
+  const added = recs().filter((r) => !['m1', 'm2', 'm3', 'm4'].includes(r.id));
+  assert.equal(added.length, 1);
+  assert.deepEqual([added[0]['시작'], added[0]['종료'], added[0]['양ml'], added[0]['기록한사람']], [T0, T0, 120, '엄마(시리)']);
+});
+
+test('시리: 이름·항목 모르면 대답만, 기록 없음', () => {
+  const { say, recs } = setup();
+  assert.equal(say('민준 대변').text, '이름이나 항목 확인 필요');
+  assert.equal(say('하준 목욕').text, '이름이나 항목 확인 필요');
+  assert.equal(recs().length, 0);
+});
+
+test('시리: 열쇠 문제 — 모름·빈 값·내보냄은 열쇠 확인 필요', () => {
+  const s = setup();
+  assert.equal(s.say('하준 대변', 'nope').text, '열쇠 확인 필요');
+  assert.equal(s.say('하준 대변', '').text, '열쇠 확인 필요');
+  const mom = post(s.gas, { a: 'pull', k: s.admin.key, since: 0 }).json.me;
+  const inv = post(s.gas, { a: 'invite.create', k: s.admin.key, role: '기록' }).json.code;
+  const dadKey = post(s.gas, { a: 'login', code: 'code-dad', redirect: 'x', invite: inv }).json.k;
+  const dadSiri = post(s.gas, { a: 'siri.key', k: dadKey }).json.siriKey;
+  assert.equal(s.say('하준 소변', dadSiri).text, '하준 소변 저장');
+  assert.equal(s.recs()[0]['기록한사람'], '아빠(시리)');
+  post(s.gas, { a: 'family.update', k: s.admin.key, id: 'kakao:1002', removed: true });
+  assert.equal(s.say('하준 소변', dadSiri).text, '열쇠 확인 필요');
+  assert.equal(s.recs().length, 1);
+  assert.ok(mom);
+});
+
+test('시리: 보기 권한은 권한 확인 필요(기록 안 함)', () => {
+  const s = setup();
+  const inv = post(s.gas, { a: 'invite.create', k: s.admin.key, role: '기록' }).json.code;
+  const gmaKey = post(s.gas, { a: 'login', code: 'code-gma', redirect: 'x', invite: inv }).json.k;
+  const gmaSiri = post(s.gas, { a: 'siri.key', k: gmaKey }).json.siriKey;
+  post(s.gas, { a: 'family.update', k: s.admin.key, id: 'kakao:1003', role: '보기' });
+  assert.equal(s.say('하준 소변', gmaSiri).text, '권한 확인 필요');
+  assert.equal(s.recs().length, 0);
+});
+
+test('시리: 잠금이 바쁘면 저장 실패', () => {
+  const s = setup();
+  s.g.lock.held = true; // 다른 요청이 잠금을 쥐고 있음
+  assert.equal(s.say('하준 대변').text, '저장 실패');
+  s.g.lock.held = false;
+  assert.equal(s.recs().length, 0);
+});
+
+test('durText_: 시간/분 문구', () => {
+  const { gas } = setup();
+  assert.deepEqual([40, 60, 96, 0.2].map((m) => gas.durText_(m)), ['40분', '1시간', '1시간 36분', '1분']);
+});
+
+// 설정에서 더한 버튼(설계 14.6): 시간 버튼은 "하준 터미타임 시작/종료"(또는 이름만 = 번갈아), 한 번 버튼은 바로 기록. 숫자·숨김·모르는 말은 거절.
+const BASE8 = [['분유', 'bottle', 'time'], ['모유', 'breast', 'time'], ['수면', 'moon', 'time'], ['소변', 'drop', 'once'], ['대변', 'poo', 'once'], ['체온', 'temp', 'value'], ['체중', 'scale', 'value'], ['특이사항', 'note', 'memo']]
+  .map(([n, icon, kind]) => ({ id: n, name: n, icon, kind, on: true, base: true }));
+function withCustom() {
+  const s = setup();
+  const r = post(s.gas, { a: 'settings.save', k: s.admin.key, settings: { buttons: [...BASE8,
+    { id: 'c1', name: '터미타임', icon: 'blocks', kind: 'time', on: true },
+    { id: 'c2', name: '목욕', icon: 'bath', kind: 'once', on: true },
+    { id: 'c3', name: '이유식', icon: 'bowl', kind: 'value', unit: 'g', step: 10, on: true },
+    { id: 'c4', name: '책', icon: 'book', kind: 'once', on: false }] } }).json;
+  assert.equal(r.ok, true, JSON.stringify(r));
+  return s;
+}
+
+test('시리 새 버튼: 하준 터미타임 시작 → 종료(걸린 시간), 띄어쓰기 없어도 됨, 기록 항목은 버튼 이름', () => {
+  const { g, say, recs } = withCustom();
+  assert.equal(say('하준 터미타임 시작').text, '하준 터미타임 시작');
+  assert.equal(say('하준 터미타임 시작').text, '하준 터미타임 이미 진행 중', '두 번 시작해도 하나');
+  g.setNow(T0 + 20 * MIN);
+  assert.equal(say('하준터미타임종료').text, '하준 터미타임 종료, 20분');
+  assert.equal(say('하준 터미타임 종료').text, '하준 터미타임 진행 중 아님');
+  const r = recs();
+  assert.equal(r.length, 1);
+  assert.deepEqual([r[0]['항목'], r[0]['시작'], r[0]['종료'], r[0]['기록한사람']], ['터미타임', T0, T0 + 20 * MIN, '엄마(시리)']);
+  g.setNow(T0 + 30 * MIN);
+  assert.equal(say('서아 터미타임').text, '서아 터미타임 시작', '이름만 말하면 번갈아');
+});
+
+test('시리 새 버튼: 한 번 버튼은 바로 기록, 숫자·숨긴 버튼·모르는 말은 거절', () => {
+  const { say, recs } = withCustom();
+  assert.equal(say('하준 목욕').text, '하준 목욕 저장');
+  assert.equal(recs()[0]['항목'], '목욕');
+  for (const t of ['하준 이유식', '하준 책', '하준 수영', '하준 목욕 시작', '하준 소변 시작']) assert.equal(say(t).text, '이름이나 항목 확인 필요', t);
+  assert.equal(recs().length, 1);
+});

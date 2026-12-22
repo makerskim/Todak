@@ -1,0 +1,140 @@
+/* 태블릿(폭 768px 이상, 설계 8.1). 휴대폰(768 미만)은 이 파일의 영향을 받지 않음. 색·글꼴·문구는 그대로, 배치만 넓게. */
+@media (min-width:768px){
+/* 아래 탭 막대 / 알림 / 창: 가운데 */
+.tabbar{grid-template-columns:repeat(4,minmax(0,160px));justify-content:center}
+.sheet{left:0;right:0;margin-inline:auto;width:min(560px,calc(100% - 16px))}
+.sheet.dlg{width:min(360px,calc(100% - 64px))}
+.toast{left:0;right:0;margin-inline:auto;width:min(560px,calc(100% - 24px))}
+
+/* 설정·아기·시리·로그인·처음 만들기: 가운데, 최대 640px */
+.view[data-view=settings]>.pg,.view[data-view=baby-edit]>.pg,.view[data-view=siri]>.pg{width:100%;max-width:640px;margin-inline:auto}
+.view[data-view=login]>.login,.view[data-view=invite]>.login,.view[data-view=setup]>.login{width:100%;max-width:640px;margin-inline:auto}
+.view[data-view=today]>.pg,.view[data-view=stats]>.pg{width:100%;max-width:640px;margin-inline:auto}
+.view[data-view=stats]>.pg{max-width:1200px}
+
+/* 홈(9판 태블릿): 숫자는 home/layout.js가 정해 CSS 변수로 내려줌. 시안 design/9판.html 의 태블릿 규칙 */
+.view[data-view=home]>.tpg{max-width:none;padding:0;display:flex;flex-direction:column;flex:none;width:100%;overflow:hidden}
+.view[data-view=home]>.tpg.scrolls{overflow:visible}
+.ttop{height:56px;flex:none;padding:0 var(--op);display:flex;align-items:center;gap:12px}
+.ttop b{font-size:20px;font-weight:700;letter-spacing:-.02em}
+.tgrid{flex:1;min-height:0;padding:0 var(--op) var(--ob);display:grid;gap:var(--cg)}
+.tcard{background:var(--card);border-radius:24px;box-shadow:var(--lift);padding:var(--cp);min-width:0;min-height:0;display:flex;justify-content:center;overflow:hidden}
+.cin{width:100%;max-width:var(--cw);min-height:0;display:flex;flex-direction:column;gap:var(--ig)}
+/* 프로필 */
+.pf{display:flex;align-items:center;gap:12px;min-width:0;flex:none;position:relative}
+.pf .ava{width:var(--pz);height:var(--pz)}
+.pf .ava .ph0 svg{width:42%;height:42%}
+.pf .bn{font-size:var(--nz);white-space:nowrap}
+.pf .bsub{font-size:13px}
+.pf .ibtn{margin-left:auto;background:var(--well);box-shadow:none;width:40px;height:40px;align-self:flex-start}
+.tcard.live .pf .ava{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--c);animation:ring 2s ease-in-out infinite}
+.pf.big{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:16px;padding:4px 0}
+.pf.big .ibtn{position:absolute;right:0;top:0}
+.pf.big .bn{font-size:30px}
+.pf.big .bsub{font-size:15px;margin-top:6px}
+/* 진행 중 · 최근 기록 칸(진행 중이 여럿이면 .lvw 안에 위아래로) */
+.lvw{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--lvg,8px)}
+.lv{border-radius:20px;background:var(--tint);min-height:0;min-width:0;position:relative}
+.lv.done{background:var(--well)}
+.lv .lh{font-size:15px;font-weight:600;color:var(--cink);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.lv .lh i{width:8px;height:8px;border-radius:50%;background:var(--c);animation:pulse 1.6s ease-out infinite}
+.lv .lh span{color:color-mix(in srgb,var(--sub) 70%,var(--ink));font-weight:500}
+.lv.done .lh{color:var(--ink)}
+.lv .tm{font-size:var(--tz);font-weight:700;letter-spacing:-.03em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lv .tm small{font-size:calc(var(--tz) * .4);font-weight:600;color:var(--sub);margin-left:4px;letter-spacing:0}
+.lv .tm.hot{color:var(--del-ink)}
+.lv .tm.idle{font-size:20px;color:var(--sub);letter-spacing:-.02em}
+.lv .tm.txt{font-size:calc(var(--tz) * .5);font-weight:600;line-height:1.3;letter-spacing:0;white-space:normal;max-width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.lv .sub{font-size:15px;font-weight:500;color:var(--sub);white-space:nowrap}
+.lv .bt{display:flex;gap:8px}
+.lv .btn{height:52px;min-width:136px;padding:0 24px;border-radius:16px;display:grid;place-items:center;font-size:17px;font-weight:700;white-space:nowrap;cursor:pointer;transition:transform .15s}
+.lv .btn:active{transform:scale(.95)}
+.lv .btn.solid{background:var(--cs);color:#fff}
+.lv .btn.ghost{background:var(--card);color:var(--ink);font-weight:600}
+.lv .btn:disabled{opacity:.45;cursor:default}
+.lv.lvh{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:var(--hg,16px);padding:20px}
+.lv.lvh .tm{margin:4px 0}
+.lv.inline{flex:1;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 20px}
+.lv.inline .l{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.lv.inline .lh{font-size:13px}
+.lv.inline .btn{height:48px;min-width:96px;font-size:16px}
+.lv.inline .sub{font-size:13px}
+.lv.inline .tm small{font-size:14px}
+.lv.inline .tm{font-size:var(--tz)}
+.lv.inline.cp{padding:4px 8px 4px 16px}
+.lv.inline.cp .l{gap:2px}
+.lv.inline.cp .btn{height:40px;min-width:80px;padding:0 16px}
+.lvs .lv.lvh .btn{height:44px;font-size:16px}
+.lvs .lv.lvh{padding:12px 16px}
+.cmpct .strip{gap:8px}
+.cmpct .lv.inline{padding:10px 10px 10px 14px;gap:8px}
+.cmpct .lv.inline.cp{padding:4px 8px 4px 12px}
+.cmpct .lv.inline .btn{min-width:72px;height:44px;padding:0 14px}
+.cmpct .lv.inline.cp .btn{height:40px}
+.cmpct .pf{gap:10px}
+/* 오늘 합계 */
+.sm3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--g);flex:none}
+.sm3 div{border-radius:16px;background:var(--well);padding:10px 12px;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;height:var(--sh,64px)}
+.sm3 small{font-size:12px;font-weight:600;color:var(--sub);white-space:nowrap}
+.sm3 b{font-size:17px;font-weight:700;white-space:nowrap;letter-spacing:-.02em}
+.sm3 b em{font-style:normal;font-size:12px;font-weight:600;color:var(--sub);margin-left:3px;letter-spacing:0}
+.sm3.col{grid-template-columns:1fr;flex:1}
+.sm3.col div{height:auto;padding:16px 20px;gap:6px}
+.sm3.col small,.sm3.tall small{font-size:13px}
+.sm3.col b,.sm3.tall b{font-size:30px}
+.sm3.col b em,.sm3.tall b em{font-size:15px}
+.sm3.tall div{height:112px;padding:16px 20px;gap:6px}
+.sm3.rows{grid-template-columns:1fr;flex:1;gap:0;background:var(--well);border-radius:16px;padding:4px 14px}
+.sm3.rows div{height:auto;flex-direction:row;justify-content:space-between;align-items:center;background:none;border-radius:0;padding:0;border-bottom:1px solid var(--line)}
+.sm3.rows div:last-child{border-bottom:0}
+.sm3.rows b{font-size:15px}
+.sm3.rows small{font-size:13px}
+/* 정사각 타일 */
+.tiles{display:grid;grid-template-columns:repeat(4,var(--t));grid-auto-rows:var(--t);gap:var(--g);flex:none;justify-content:center}
+.tl8{border-radius:var(--tr,20px);background:var(--well);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-width:0;padding:var(--tp,8px);cursor:pointer;transition:transform .15s ease}
+.tl8:active{transform:scale(.95)}
+.tl8 .ab{display:grid;place-items:center;flex:none}
+.tl8 svg{width:var(--iz);height:var(--iz);flex:none}
+.tl8 b{font-size:var(--lz);font-weight:600;white-space:nowrap;margin-top:var(--ig2,6px);line-height:1.25}
+.tl8 .v{font-size:var(--vz);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;margin-top:var(--vg,6px);line-height:1.3}
+.tl8 .w{font-size:var(--wz);font-weight:500;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.3}
+.tl8 .v.txt{font-weight:500}
+.tl8 .v.hot{color:var(--del-ink)}
+.tl8.on{background:var(--cs);color:#fff}
+.tl8.on .w{color:#fff}
+.tl8.on .v{color:#fff}
+.tl8 .v:empty,.tl8 .w:empty{display:none}
+/* 보기 권한: 아이콘·이름만 흐리게, 마지막 기록 글자(.v .w)는 그대로 읽히게 */
+.tl8:disabled{cursor:default}
+.tl8:disabled .ab,.tl8:disabled>b{opacity:.55}
+.tl8.on:disabled .ab,.tl8.on:disabled>b{opacity:.8}
+.tl8.bump{animation:bump .3s ease}
+/* 쪽 배치 */
+.cin.side{flex-direction:row}
+.cin.side>.colL{width:var(--sw);flex:none;display:flex;flex-direction:column;gap:var(--ig);min-height:0}
+.cin.side>.colR{flex:1;display:flex;flex-direction:column;gap:var(--ig);min-width:0;min-height:0}
+.cin.side>.colM{flex:1;display:flex;min-width:0}
+.cin.side>.tiles{align-self:center}
+.strip{display:flex;gap:var(--ig);flex:1;min-height:0}
+.strip .pf{width:var(--sw);flex:none}
+.strip .pf .ava{flex:none}
+.strip .more{align-self:center;background:var(--well);box-shadow:none;width:40px;height:40px;flex:none}
+
+/* 오늘: 가로 화면 = 왼쪽 시계·합계, 오른쪽 목록 */
+.dialcard svg{max-width:360px}
+@media (orientation:landscape){
+  .view[data-view=today]>.pg{max-width:1200px}
+  .tbody.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
+  .tbody.two>.tcol{min-width:0}
+  .tbody.two .filt{margin-top:0}
+  .tseg.both{display:none}
+}
+
+/* 통계: 카드 6장 = 2칸 × 3줄, 넓으면 3칸 × 2줄 */
+.sbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
+.sbody>.card{margin-bottom:0}
+.sbody>.card:only-child{grid-column:1/-1}
+}
+@media (min-width:1100px){
+.sbody{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

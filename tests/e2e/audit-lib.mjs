@@ -1,0 +1,255 @@
+// 전체 점검 도구: 화면 하나를 사용자 눈으로 검사해 실패 목록을 돌려줌(시안 때 audit5.js의 검사를 옮김).
+// 검사: 글자 12px 이상 · 글자 대비 4.5(큰 글자 3) · 누르는 곳 40px · 좌우 넘침 · 잘림 · 외톨이 줄 · 금지 문구.
+// 화면에 열린 창이 있으면 맨 위 창만(뒤는 어두워져 있음), 없으면 화면 + 탭 줄. 알림이 떠 있으면 알림도 검사.
+
+/** 움직임·글꼴이 끝나길 기다림(잠 자기 없이 상태로) */
+export async function settle(page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    for (let i = 0; i < 60; i++) {
+      const run = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity);
+      if (!run.length) break;
+      await Promise.all(run.map((a) => a.finished.catch(() => {})));
+    }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
+}
+
+/** 화면 하나 검사 → [{kind, sel, detail}] */
+export async function auditView(page, view) {
+  await settle(page);
+  const fails = await page.evaluate(auditInPage);
+  return fails.map((f) => ({ view, ...f }));
+}
+
+// 아래는 브라우저 안에서 실행됨(바깥 값을 쓰면 안 됨)
+function auditInPage() {
+  const out = [];
+  const add = (kind, el, detail) => out.push({ kind, sel: pathOf(el), detail: String(detail) });
+  const IW = window.innerWidth;
+
+  const pathOf = (el) => {
+    const parts = [];
+    let e = el;
+    for (let i = 0; e && e.nodeType === 1 && i < 4 && e !== document.body; i++, e = e.parentElement) {
+      let s = e.tagName.toLowerCase();
+      if (e.id) s += '#' + e.id;
+      const cls = [...e.classList].filter((c) => !/^(sel|on|off|show|hide|play)$/.test(c)).slice(0, 2);
+      if (cls.length) s += '.' + cls.join('.');
+      const da = [...e.attributes].find((a) => /^data-(view|row|baby-row|member|card|item|tab|key-row)$/.test(a.name));
+      if (da) s += `[${da.name}${da.value ? '=' + da.value.slice(0, 8) : ''}]`;
+      parts.unshift(s);
+      if (e.id === 'screen') break;
+    }
+    const t = (el.textContent || el.getAttribute?.('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 14);
+    return parts.join(' > ') + (t ? ` "${t}"` : '');
+  };
+
+  // ── 검사 범위
+  const sheets = [...document.querySelectorAll('.sheet:not(.closing)')];
+  const roots = [];
+  if (sheets.length) roots.push(sheets[sheets.length - 1]);
+  else { const s = document.getElementById('screen'); if (s) roots.push(s); const t = document.getElementById('tabbar'); if (t && !t.hidden) roots.push(t); }
+  for (const t of document.querySelectorAll('.toast:not(.hide)')) roots.push(t);
+  const inScope = (e) => roots.some((r) => r === e || r.contains(e));
+  const all = [];
+  for (const r of roots) { all.push(r); all.push(...r.querySelectorAll('*')); }
+
+  const visible = (e) => {
+    const cs = getComputedStyle(e);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    for (let a = e; a && a !== document.documentElement; a = a.parentElement) {
+      const c = getComputedStyle(a);
+      if (c.display === 'none' || parseFloat(c.opacity) === 0) return false;
+    }
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const isSvgPart = (e) => !!e.closest('svg') && e.tagName.toLowerCase() !== 'svg';
+  const ownText = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+
+  // ── 색 계산
+  const parse = (c) => {
+    const m = c.match(/[\d.]+/g);
+    if (!m) return [0, 0, 0, 0];
+    const v = m.map(Number);
+    if (/color\(/.test(c)) return [v[0] * 255, v[1] * 255, v[2] * 255, v[3] === undefined ? 1 : v[3]];
+    return [v[0], v[1], v[2], v[3] === undefined ? 1 : v[3]];
+  };
+  const over = (top, under) => {
+    const a = top[3] + under[3] * (1 - top[3]);
+    if (a === 0) return [0, 0, 0, 0];
+    return [0, 1, 2].map((i) => (top[i] * top[3] + under[i] * under[3] * (1 - top[3])) / a).concat(a);
+  };
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  // 뒤 색: 글자 요소에서 위로 올라가며 반투명 배경을 겹침. 그림·그라데이션을 만나면 null(알 수 없음)
+  const backdrop = (el) => {
+    const layers = [];
+    for (let e = el; e; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.backgroundImage !== 'none') return null;
+      const c = parse(cs.backgroundColor);
+      if (c[3] > 0) layers.push(c);
+      if (c[3] >= 0.999) break;
+    }
+    let acc = [255, 255, 255, 1];
+    const root = parse(getComputedStyle(document.documentElement).backgroundColor);
+    if (root[3] > 0) acc = over(root, acc);
+    const body = parse(getComputedStyle(document.body).backgroundColor);
+    if (body[3] > 0) acc = over(body, acc);
+    for (let i = layers.length - 1; i >= 0; i--) acc = over(layers[i], acc);
+    return acc;
+  };
+  const effOpacity = (el) => { let o = 1; for (let e = el; e && e !== document.documentElement; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
+  const disabled = (e) => !!e.closest('.off, [disabled], [aria-disabled="true"]');
+
+  // ── 1) 글자 크기 · 2) 대비
+  const checkText = (e, fs, color, bold, label) => {
+    if (fs < 11.95) add('글자작음', e, `${fs.toFixed(1)}px ${label}`);
+    // 시간 바퀴에서 선택 안 된 숫자는 시안대로 점점 흐려지는 그림이라 대비 검사에서 뺌(고른 숫자는 검사)
+    if (disabled(e) || e.closest('.scrim') || e.matches('.wheel .w8:not(.on)')) return;
+    let bg = backdrop(e);
+    // 고르기 칸의 고른 칸: 글자 뒤 판은 칸 틀의 ::before(움직이는 판)
+    const segBox = e.closest('.seg');
+    if (segBox && e.closest('.sel')) { const b = parse(getComputedStyle(segBox, '::before').backgroundColor); if (b[3] > 0) bg = over(b, backdrop(segBox) || [255, 255, 255, 1]); }
+    if (!bg) return;
+    const fg = parse(color);
+    fg[3] *= effOpacity(e);
+    const col = over(fg, bg);
+    const L1 = lum(col), L2 = lum(bg);
+    const cr = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    const big = fs >= 24 || (fs >= 18.66 && bold);
+    if (cr < (big ? 3 : 4.5) - 0.005) add('대비', e, `${cr.toFixed(2)}:1 (${big ? '큰 글자 3' : '4.5'}) ${label}`);
+  };
+  for (const e of all) {
+    if (e.tagName.toLowerCase() === 'svg' || isSvgPart(e)) {
+      if (e.tagName.toLowerCase() !== 'text' && e.tagName.toLowerCase() !== 'tspan') continue;
+      if (!visible(e) || !(e.textContent || '').trim()) continue;
+      const svg = e.ownerSVGElement;
+      const sc = svg.getBoundingClientRect().width / (svg.viewBox.baseVal.width || svg.getBoundingClientRect().width);
+      const cs = getComputedStyle(e);
+      const fs = parseFloat(cs.fontSize) * sc;
+      checkText(e, fs, cs.fill && cs.fill !== 'none' ? cs.fill : cs.color, +cs.fontWeight >= 700, `svg "${e.textContent.trim().slice(0, 8)}"`);
+      continue;
+    }
+    if (!ownText(e) || !visible(e)) continue;
+    if (['script', 'style', 'option'].includes(e.tagName.toLowerCase())) continue;
+    const cs = getComputedStyle(e);
+    checkText(e, parseFloat(cs.fontSize), cs.color, +cs.fontWeight >= 700, `"${e.textContent.trim().slice(0, 8)}"`);
+  }
+  for (const e of all) { // 입력 칸 안 글자·안내 글자
+    if (!['input', 'textarea'].includes(e.tagName.toLowerCase()) || !visible(e)) continue;
+    const cs = getComputedStyle(e);
+    if (parseFloat(cs.fontSize) < 11.95) add('글자작음', e, `${cs.fontSize} 입력`);
+  }
+
+  // ── 3) 누르는 곳 40px
+  const TAP = 'button, a[href], input:not([type=hidden]):not([type=file]), select, textarea, [role=button], [role=tab], [tabindex="0"], .tap, .it .fg';
+  const seen = new Set();
+  for (const e of all) {
+    if (!e.matches(TAP) || seen.has(e) || !visible(e) || getComputedStyle(e).pointerEvents === 'none') continue;
+    seen.add(e);
+    const r = e.getBoundingClientRect();
+    if (r.width < 39.5 || r.height < 39.5) add('누름작음', e, `${r.width.toFixed(1)}x${r.height.toFixed(1)}`);
+  }
+
+  // ── 4) 좌우 넘침
+  const de = document.documentElement;
+  if (de.scrollWidth > IW || document.body.scrollWidth > IW) add('좌우스크롤', document.body, `문서 ${de.scrollWidth}/${document.body.scrollWidth} > 창 ${IW}`);
+  for (const r of roots) if (r.scrollWidth > r.clientWidth + 1 && getComputedStyle(r).overflowX === 'visible' && r.clientWidth) add('좌우스크롤', r, `${r.scrollWidth} > ${r.clientWidth}`);
+  for (const e of all) {
+    if (!visible(e) || e.closest('.closing') || (e.closest('.it.swiped') && e.closest('.fg'))) continue; // 밀려 열린 줄은 일부러 옆으로 밀림
+    const r = e.getBoundingClientRect();
+    if (r.right > IW + 1 || r.left < -1) add('창밖', e, `left ${r.left.toFixed(1)} right ${r.right.toFixed(1)} (창 ${IW})`);
+  }
+
+  // ── 5) 잘림: 안 보이게 가리는 상자(overflow hidden)가 안의 글자·내용을 자름. 말줄임(text-overflow)과 굴러가는 상자는 제외
+  const clips = (cs) => /hidden|clip/.test(cs.overflowX) || /hidden|clip/.test(cs.overflowY);
+  for (const e of all) {
+    if (!visible(e) || isSvgPart(e) || e.tagName.toLowerCase() === 'svg') continue;
+    const cs = getComputedStyle(e);
+    if (!clips(cs) || cs.textOverflow === 'ellipsis' || /^(input|textarea)$/.test(e.tagName.toLowerCase())) continue; // 입력 칸은 긴 글이 안에서 밀려 보임
+    const xh = /hidden|clip/.test(cs.overflowX), yh = /hidden|clip/.test(cs.overflowY);
+    if (xh && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) add('잘림', e, `가로 ${e.scrollWidth} > ${e.clientWidth}`);
+    if (yh && e.scrollHeight > e.clientHeight + 1 && e.clientHeight) add('잘림', e, `세로 ${e.scrollHeight} > ${e.clientHeight}`);
+  }
+  // 글자 하나하나가 가리는 조상 상자 밖으로 나갔는지(굴러가는 상자 안은 제외)
+  const ellip = (e) => { for (let a = e; a; a = a.parentElement) if (getComputedStyle(a).textOverflow === 'ellipsis') return true; return false; };
+  for (const e of all) {
+    if (!ownText(e) || !visible(e) || isSvgPart(e) || ellip(e)) continue;
+    const rg = document.createRange(); rg.selectNodeContents(e);
+    const tr = rg.getBoundingClientRect();
+    for (let a = e.parentElement; a && inScope(a); a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (!clips(cs) || /auto|scroll/.test(cs.overflowY + cs.overflowX)) continue;
+      const ar = a.getBoundingClientRect();
+      if (tr.right > ar.right + 1 || tr.left < ar.left - 1 || tr.bottom > ar.bottom + 1 || tr.top < ar.top - 1) {
+        // 밀어서 열리는 줄(.fg 가 옆으로 밀림)과 아직 올라오는 중인 것은 제외
+        if (e.closest('.it.swiped') && e.closest('.fg')) continue;
+        add('잘림', e, `글자가 ${a.className || a.tagName} 밖으로 (${tr.left.toFixed(0)}~${tr.right.toFixed(0)} / ${ar.left.toFixed(0)}~${ar.right.toFixed(0)})`);
+        break;
+      }
+    }
+  }
+
+  // ── 6) 외톨이 줄(마지막 줄이 한 글자). 사용자가 쓴 글(메모)과 글 상자는 제외
+  const lines = (el) => {
+    const tops = [];
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) {
+      if (n.parentElement.closest('svg')) continue;
+      for (let i = 0; i < n.length; i++) {
+        if (!n.data[i].trim()) continue;
+        const rg = document.createRange(); rg.setStart(n, i); rg.setEnd(n, i + 1);
+        const rc = rg.getClientRects()[0];
+        if (!rc) continue;
+        let L = tops.find((t) => rc.top < t.b - 2 && rc.bottom > t.y + 2);
+        if (!L) { L = { y: rc.top, b: rc.bottom, c: 0 }; tops.push(L); }
+        L.y = Math.min(L.y, rc.top); L.b = Math.max(L.b, rc.bottom); L.c++;
+      }
+    }
+    return tops.sort((a, b) => a.y - b.y);
+  };
+  for (const e of all) {
+    if (!ownText(e) || !visible(e) || isSvgPart(e) || e.closest('.ni, textarea, [data-user], .wheel')) continue;
+    const L = lines(e);
+    if (L.length < 2) continue;
+    const br = e.querySelectorAll('br').length;
+    if (L.length <= br + 1) continue;
+    const last = L[L.length - 1];
+    if (last.c <= 1) add('외톨이줄', e, `${L.length}줄, 마지막 줄 ${last.c}자`);
+  }
+
+  // ── 7) 금지 문구: ~요 · ~했어요 · ~하기, 그리고 null/undefined/NaN
+  const OKYO = new Set(['필요', '중요', '주요', '수요', '개요', '요구', '요']);
+  const texts = [];
+  for (const r of roots) {
+    const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) {
+      const p = n.parentElement;
+      if (!p || p.closest('script,style,textarea,[data-user],.ni p,.ml2') || !n.textContent.trim() || !visible(p)) continue;
+      texts.push([p, n.textContent]);
+    }
+    for (const e of r.querySelectorAll('input[placeholder],textarea[placeholder]')) if (visible(e)) texts.push([e, e.getAttribute('placeholder')]);
+  }
+  for (const [el, t] of texts) {
+    for (const word of t.split(/[\s·,.!?()~:;/\-–]+/).filter(Boolean)) {
+      if ((/요$/.test(word) && !OKYO.has(word)) || /하기$/.test(word)) add('문구', el, `"${word}"`);
+      if (/^(null|undefined|NaN|\[object)/.test(word)) add('문구', el, `"${word}"`);
+    }
+  }
+  return out;
+}
+
+/** 실패 목록을 한 줄씩 보기 좋게 */
+export function fmt(fails) {
+  const groups = new Map();
+  for (const f of fails) {
+    const key = `${f.view}|${f.kind}|${f.sel.replace(/ "[^"]*"$/, '')}`;
+    const g = groups.get(key);
+    if (g) g.n++; else groups.set(key, { f, n: 1 });
+  }
+  return [...groups.values()].map(({ f, n }) => `[${f.view}] ${f.kind} ${f.sel} → ${f.detail}${n > 1 ? ` (같은 자리 ${n}곳)` : ''}`);
+}

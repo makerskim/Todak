@@ -1,0 +1,68 @@
+// 더보기(카드 머리의 … 버튼): 유축수유·유축(ml 눈금), 약, 키, 메모. 지난 기록 추가는 setMoreExtras로 붙음(Task 12).
+// 저장 모양: 약 memo(이름) / 키 value(cm) / 유축수유·유축 ml / 메모 memo.
+import * as sync from '../../sync.js';
+import { h } from '../../ui/dom.js';
+import { icon } from '../../ui/icons.js';
+import { toast } from '../../ui/toast.js';
+import { hm } from '../../time.js';
+import { mlSheet } from './sheets.js';
+import { head, sheet, button, lastMl } from './common.js';
+
+let extras = null;
+/** Task 12: setMoreExtras((baby) => [{label:'지난 기록 추가', run(){...}}]) — 더보기 창 끝에 줄을 더함 */
+export function setMoreExtras(fn) { extras = typeof fn === 'function' ? fn : null; }
+
+const ITEMS = ['유축수유', '유축', '약', '키', '메모'];
+
+export function openMore(baby) {
+  const now = Date.now();
+  const more = extras ? (extras(baby) || []) : [];
+  const row = (label, fn) => h('button', { type: 'button', class: 'f tap', onclick: () => { if (s.close(true)) setTimeout(fn, 200); } }, h('b', {}, label), h('span', { class: 'mc', html: icon('chev') }));
+  const s = sheet(baby, h('div', { class: 'more' }, head(baby, `${baby.name} 더보기`, hm(now)),
+    h('div', { class: 'fields' }, ITEMS.map((it) => row(it, () => OPEN[it](baby))), more.map((x) => row(x.label, () => x.run(baby))))));
+}
+
+export const saved = (baby, rec, title, sub) => toast(title, { sub, actions: [{ label: '취소', fn: () => { sync.deleteRecord(rec.id); toast(`${title.replace(/ 저장$/, '')} 취소`); } }] });
+
+function mlItem(baby, item) {
+  const now = Date.now();
+  const who = item === '유축' ? '' : `${baby.name} `;
+  mlSheet(baby, { title: `${who}${item}`, sub: item === '유축' ? `엄마 · ${hm(now)}` : hm(now), value: lastMl(baby.id, item), onSave: (ml) => {
+    const rec = sync.addRecord({ babyId: baby.id, item, start: now, ml });
+    saved(baby, rec, `${who}${item} ${ml}ml 저장`, hm(now));
+  } });
+}
+
+const num = (v) => { const s = String(v).trim().replace(',', '.'); return s === '' ? null : Number(s); };
+const inRange = (x, lo, hi) => x !== null && Number.isFinite(x) && x >= lo && x <= hi;
+
+/** 입력 창: fields [{label, placeholder, mode}] check(values) → 저장 가능?, save(values) */
+function formSheet(baby, item, fields, check, save) {
+  const now = Date.now();
+  const inputs = fields.map((f) => f.area
+    ? h('textarea', { class: 'memo-in', rows: '5', 'aria-label': f.label, placeholder: f.placeholder || '' })
+    : h('input', { class: 'inp', type: 'text', inputmode: f.mode || 'text', 'aria-label': f.label, placeholder: f.placeholder || '', autocomplete: 'off' }));
+  const vals = () => inputs.map((i) => i.value);
+  const cta = button('cta tap off', '저장', () => { if (!check(vals()) || !s.close(true)) return; save(vals(), now); });
+  const upd = () => cta.classList.toggle('off', !check(vals()));
+  inputs.forEach((i) => i.addEventListener('input', upd));
+  const body = fields.map((f, i) => (f.area ? inputs[i] : h('label', { class: 'fld' }, h('span', {}, f.label), inputs[i])));
+  const s = sheet(baby, h('div', { class: 'form' }, head(baby, `${baby.name} ${item}`, hm(now)), h('div', { class: 'fl2' }, body), cta));
+}
+
+const OPEN = {
+  '유축수유': (b) => mlItem(b, '유축수유'),
+  '유축': (b) => mlItem(b, '유축'),
+  '약': (b) => formSheet(b, '약', [{ label: '약 이름', placeholder: '예: 해열제' }],
+    ([n]) => !!n.trim(),
+    ([n], now) => { const memo = n.trim(); saved(b, sync.addRecord({ babyId: b.id, item: '약', start: now, memo }), `${b.name} 약 저장`, `${hm(now)} · ${memo}`); }),
+  '키': (b) => formSheet(b, '키', [{ label: '키', placeholder: 'cm', mode: 'decimal' }],
+    ([t]) => inRange(num(t), 20, 150),
+    ([t], now) => {
+      const T = Number(num(t).toFixed(1));
+      saved(b, sync.addRecord({ babyId: b.id, item: '키', start: now, value: T }), `${b.name} 키 ${T}cm 저장`, hm(now));
+    }),
+  '메모': (b) => formSheet(b, '메모', [{ label: '메모', area: true }],
+    ([m]) => !!m.trim(),
+    ([m], now) => { const memo = m.trim(); saved(b, sync.addRecord({ babyId: b.id, item: '메모', start: now, memo }), `${b.name} 메모 저장`, `${hm(now)} · ${memo.length > 12 ? memo.slice(0, 12) + '…' : memo}`); }),
+};

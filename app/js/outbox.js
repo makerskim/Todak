@@ -1,0 +1,210 @@
+// 보낼 목록. 휴대폰에 저장(bl.outbox)해 두고 인터넷이 되면 순서대로 보냄.
+import { call, ApiError, NetworkError } from './api.js';
+import * as store from './store.js';
+
+const KEY = 'bl.outbox';
+const BATCH = 20;
+const AUTO_END = { '모유': '수면', '수면': '모유' };
+const ls = () => (typeof localStorage !== 'undefined' ? localStorage : null);
+const uuid = () => globalThis.crypto.randomUUID();
+
+let queue = [];
+let running = null;
+let again = false;
+let failures = 0;
+let timer = null;
+let onNeedPull = null;
+let afterApply = null;
+let onDropped = null;
+let beforeSend = null;
+let held = null;
+
+// 보낼 목록 저장. 자리가 없으면 사본 쪽 자리를 비우고 한 번 더. 그래도 안 되면 알림(목록은 메모리에 있어 이번엔 보냄).
+function persist() {
+  const s = ls();
+  if (!s) return true;
+  const text = JSON.stringify(queue);
+  try { s.setItem(KEY, text); return true; } catch (e) {
+    if (store.makeRoom()) { try { s.setItem(KEY, text); return true; } catch { /* 아래 */ } }
+    store.saveFailed(e);
+    return false;
+  }
+}
+
+export function load() {
+  const s = ls();
+  try { queue = JSON.parse((s && s.getItem(KEY)) || '[]'); } catch (e) { queue = []; }
+  if (!Array.isArray(queue)) queue = [];
+}
+export function reset() {
+  queue = []; running = null; again = false; failures = 0;
+  if (timer) clearTimeout(timer);
+  timer = null;
+}
+export const size = () => queue.length;
+export const peek = () => queue.slice();
+export function setOnNeedPull(fn) { onNeedPull = fn; }
+export function setAfterApply(fn) { afterApply = fn; }
+/** 권한이 내려가 보낼 목록을 버렸을 때 부를 함수(n개) */
+export function setOnDropped(fn) { onDropped = fn; }
+/** 기록보다 먼저 보낼 것(새 버튼 목록): 다 보냈으면 true. 못 보냈으면 기록도 조금 뒤 다시(새 버튼 기록이 bad_item으로 지워지지 않게) */
+export function setBeforeSend(fn) { beforeSend = fn; }
+/** 아직 못 보낸 버튼 목록이 있는지: 있으면 bad_item 거절도 되돌리지 않고 다시 보냄 */
+export function setHeld(fn) { held = fn; }
+
+// undo = { remove: [id], restore: [rec] }: 서버가 거절하면 사본을 이 모양으로 되돌림(op와 함께 저장).
+export function enqueue(op, undo) {
+  const full = { ...op, opId: uuid() };
+  if (undo) full.undo = undo;
+  queue.push(full);
+  persist();
+  return full;
+}
+
+// 이 기록이 아직 못 보낸 op에 걸려 있는지(받아온 값으로 덮지 않기 위해)
+export function touches(rec) {
+  return queue.some((op) => {
+    if (op.t === 'toggle') {
+      if (op.newId === rec.id) return true;
+      return rec.end === null && !rec.deleted && op.babyId === rec.babyId && (op.item === rec.item || AUTO_END[op.item] === rec.item);
+    }
+    if (op.t === 'add') return op.rec.id === rec.id;
+    return op.id === rec.id;
+  });
+}
+
+// 내 임시 기록(from)이 서버에서 남의 기록(to)과 합쳐짐: 뒤의 op가 to를 가리키게.
+// 단, 내 임시 기록을 지우기·되살리기([취소] 등)는 버림 — 남이 시작한 기록을 지우지 않게.
+function remap(from, to) {
+  queue = queue.filter((op) => !((op.t === 'delete' || op.t === 'restore') && op.id === from));
+  for (const op of queue) {
+    if (op.undo) {
+      op.undo = { remove: (op.undo.remove || []).map((i) => (i === from ? to : i)), restore: (op.undo.restore || []).map((r) => (r.id === from ? { ...r, id: to } : r)) };
+    }
+    if (op.t === 'add' && op.rec.id === from) op.rec = { ...op.rec, id: to };
+    else if (op.t !== 'toggle' && op.t !== 'add' && op.id === from) op.id = to;
+  }
+}
+
+export const nextDelay = () => Math.min(60000, 2000 * 2 ** Math.max(0, failures - 1));
+export const retryPending = () => timer !== null;
+
+function scheduleRetry() {
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => { timer = null; flush().catch(() => {}); }, nextDelay());
+  if (timer && typeof timer.unref === 'function') timer.unref();
+}
+
+function applyResult(op, res) {
+  for (const e of res.ended || []) store.upsertLocal(e, true);
+  if (res.rec) {
+    if (op.t === 'toggle' && res.rec.id !== op.newId) {
+      store.removeLocal(op.newId);
+      remap(op.newId, res.rec.id);
+    }
+    store.upsertLocal(res.rec, true);
+  }
+}
+
+// 묶음은 최대 max개. 뒤의 op가 가리키는 임시 번호의 toggle이 있으면 거기서 끊어, 답을 받아 번호를 바로잡은 뒤 보냄.
+function cutBatch(max) {
+  const batch = queue.slice(0, max);
+  for (let i = 0; i < batch.length; i++) {
+    const op = batch[i];
+    if (op.t !== 'toggle') continue;
+    const used = queue.slice(i + 1).some((o) => (o.t === 'add' ? o.rec.id === op.newId : o.t !== 'toggle' && o.id === op.newId));
+    if (used) return batch.slice(0, i + 1);
+  }
+  return batch;
+}
+
+const refs = (op, ids) => (op.t === 'add' ? ids.includes(op.rec.id) : op.t !== 'toggle' && ids.includes(op.id));
+
+// 거절된 op: 사본을 되돌리고, 없어진 임시 기록을 가리키는 뒤의 op는 함께 버림
+function undoOp(op) {
+  const u = op.undo || {};
+  for (const id of u.remove || []) store.removeLocal(id);
+  for (const r of u.restore || []) store.upsertLocal(r);
+  if ((u.remove || []).length) queue = queue.filter((o) => o === op || !refs(o, u.remove));
+}
+
+// 못 보내는 것을 모두 되돌려 버림(사본을 보내기 전 모양으로)
+function dropAll() {
+  const dropped = queue.length;
+  for (const op of queue.slice().reverse()) {
+    const u = op.undo || {};
+    for (const id of u.remove || []) store.removeLocal(id);
+    for (const r of u.restore || []) store.upsertLocal(r);
+  }
+  queue = [];
+  persist();
+  if (dropped && onDropped) onDropped(dropped);
+}
+
+async function run(max) {
+  let needPull = false;
+  await store.whenLoaded(); // 답을 사본에 넣기 전에 저장된 기록부터 다 읽음
+  if (queue.length && beforeSend) {
+    let ok = false;
+    try { ok = await beforeSend(); } catch (e) { ok = false; }
+    if (!ok) { failures++; scheduleRetry(); return; }
+  }
+  while (queue.length) {
+    const batch = cutBatch(max);
+    let out;
+    try {
+      out = await call('ops', { ops: batch });
+    } catch (e) {
+      if (e instanceof ApiError && e.err === 'bad_key') { // 내보내졌거나 열쇠가 틀림 → 로그인 화면(main.js)
+        store.setStatus('auth');
+        return;
+      }
+      if (e instanceof ApiError && e.err === 'forbidden') { // 권한이 보기로 내려감: 로그아웃하지 않고 못 보낸 것을 되돌린 뒤 받아와 권한을 새로 고침
+        dropAll();
+        needPull = true;
+        break;
+      }
+      failures++;
+      scheduleRetry();
+      return;
+    }
+    failures = 0;
+    if (store.state.status === 'auth' || store.state.status === 'offline') store.setStatus('ok');
+    const byId = new Map((out.results || []).map((r) => [r.opId, r]));
+    const done = new Set();
+    let retry = false;
+    for (const op of batch) {
+      const res = byId.get(op.opId);
+      if (!res) { retry = true; continue; } // 답이 없으면 목록에 남겨 다시 보냄
+      if (!res.ok && res.err === 'server') { retry = true; continue; } // 일시 오류는 다시 보냄
+      if (!res.ok && res.err === 'bad_item' && held && held()) { retry = true; continue; } // 새 버튼이 아직 서버에 없음: 버튼 목록을 보낸 뒤 다시
+      done.add(op.opId);
+      if (res.ok) applyResult(op, res);
+      else { undoOp(op); needPull = true; } // 서버가 거절: 되돌리고 버린 뒤 받아와 바로잡음
+    }
+    queue = queue.filter((op) => !done.has(op.opId));
+    persist();
+    if (store.releaseHeld(touches)) store.changed();
+    if (afterApply) afterApply();
+    if (retry || !done.size) { failures++; scheduleRetry(); return; }
+  }
+  if (needPull && onNeedPull) Promise.resolve(onNeedPull()).catch(() => {});
+}
+
+// 한 번에 하나만 보냄. 보내는 중에 또 부르면 끝난 뒤 한 번 더.
+export function flush({ max = BATCH } = {}) {
+  if (timer) { clearTimeout(timer); timer = null; }
+  if (running) { again = true; return running; }
+  running = (async () => {
+    try {
+      do { again = false; await run(max); } while (again && queue.length && store.state.status !== 'auth');
+    } finally { running = null; }
+  })();
+  return running;
+}
+
+// 화면 동작이 부르는 가벼운 보내기(로그인 필요 상태에선 건너뜀)
+export function kick() {
+  if (store.state.status === 'auth') return Promise.resolve();
+  return flush().catch(() => {});
+}

@@ -1,0 +1,61 @@
+/* 시안의 움직임 (@keyframes와 그것을 쓰는 규칙). 동작 줄이기를 켜면 모두 끔. 화면 등장 움직임은 #screen.play 아래에서만 */
+@keyframes photoIn{from{opacity:0}to{opacity:1}}
+@keyframes kenburns{from{transform:scale(1.12)}to{transform:scale(1)}}
+.baby.live .bh .ava{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--c);animation:ring 2s ease-in-out infinite}
+@keyframes ring{50%{box-shadow:0 0 0 2px var(--card),0 0 0 6px color-mix(in srgb,var(--c) 35%,transparent)}}
+/* 움직이는 고르기 칸 */
+.seg{position:relative}
+.seg::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/var(--n,2));background:var(--ink);border-radius:10px;transform:translateX(calc(var(--i,0)*100%));transition:transform .4s cubic-bezier(.32,.72,0,1)}
+.seg>*{position:relative;cursor:pointer}
+.seg>.sel{background:none!important}
+/* 알림 남은 시간 줄 */
+.toast{overflow:hidden}
+.toast.show::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--card);opacity:.35;transform-origin:left;animation:countdown var(--tl,3s) linear forwards}
+@keyframes countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.play .tl .it{animation:rise .45s cubic-bezier(.32,.72,0,1) both}
+.sheet>*:not(.grab){animation:rise .5s cubic-bezier(.32,.72,0,1) both .12s}
+.play .sum .r,.play .card>*{animation:rise .5s cubic-bezier(.32,.72,0,1) both}
+.tabbar button{transition:transform .15s ease}.tabbar button:active{transform:scale(.88)}
+/* ── 움직임 ──
+   시트: 아래에서 올라옴 (iOS 곡선 .32,.72,0,1 / 0.5초), 배경은 0.3초 동안 어두워짐
+   알림: 살짝 튀며 올라옴 (.34,1.56,.64,1)
+   버튼: 누르면 0.94배로 눌림
+   그래프: 고리와 선이 그려지며 나타남
+   진행 중 점: 숨 쉬듯 깜빡임
+   휴대폰의 '동작 줄이기'를 켜면 모두 끔 */
+@keyframes sheetUp{from{transform:translateY(105%)}to{transform:none}}
+@keyframes sheetDown{from{transform:none}to{transform:translateY(105%)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes fadeOut{from{opacity:1}to{opacity:0}}
+@keyframes toastIn{from{opacity:0;transform:translateY(24px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateY(12px) scale(.97)}}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes pop{0%{opacity:0;transform:scale(.4)}70%{transform:scale(1.15)}100%{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 55%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
+@keyframes swipeHint{0%,15%{transform:none}45%,100%{transform:translateX(-144px)}}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(.9)}100%{transform:scale(1)}}
+.sheet{animation:sheetUp .5s cubic-bezier(.32,.72,0,1)}
+.scrim{animation:fadeIn .3s ease}
+.toast.show{animation:toastIn .45s cubic-bezier(.34,1.56,.64,1) both}
+.toast.hide{animation:toastOut .25s ease forwards}
+.sheet.dlg{animation:dlgIn .35s cubic-bezier(.34,1.56,.64,1)}
+@keyframes dlgIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+.sheet.closing{animation:sheetDown .35s cubic-bezier(.32,.72,0,1) forwards}
+.scrim.closing{animation:fadeOut .3s ease forwards}
+.play .dr{stroke-dasharray:1;animation:draw 1s cubic-bezier(.4,0,.2,1) both;animation-delay:var(--d,0s)}
+.play .pp{transform-box:fill-box;transform-origin:center;animation:pop .4s cubic-bezier(.34,1.56,.64,1) both;animation-delay:var(--d,0s)}
+.play .hero{animation:rise .6s cubic-bezier(.32,.72,0,1) both}
+.play .login h3,.play .login p,.play .login .kakao,.play .login .fine{animation:rise .6s cubic-bezier(.32,.72,0,1) both}
+.play .hero{animation-delay:.35s}.play .login h3{animation-delay:.45s}.play .login p{animation-delay:.52s}.play .login .kakao{animation-delay:.6s}.play .login .fine{animation-delay:.66s}
+.play .baby{animation:rise .5s cubic-bezier(.32,.72,0,1) both}.play .baby+.baby{animation-delay:.08s}
+.play .it.swiped .fg{animation:swipeHint 1.6s cubic-bezier(.32,.72,0,1) both .4s}
+.now .lab i{animation:pulse 1.6s ease-out infinite}
+.now.idle .lab i{animation:none}
+.a8,.pill,.cta,.chip,.kakao,.filt span,.seg>*{transition:transform .15s ease,background-color .25s ease,color .25s ease}
+.a8:active,.pill:active,.cta:active,.chip:active,.kakao:active,.filt span:active{transform:scale(.94)}
+.a8.bump{animation:bump .3s ease}
+.tap{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.sheet.closing{pointer-events:none}

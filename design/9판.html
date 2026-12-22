@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>토닥 9판 시안</title>
+<link rel="stylesheet" href="../app/fonts/pretendard/pretendard.css">
+<style>
+/* 토닥 9판 시안 — 8판(design/시안.src.html) 모양 그대로 + 14장(9판 변경) 화면
+   ?s=phone-home | phone-weight | phone-today | phone-list | phone-delete | phone-stats-graph | phone-stats-list
+      | phone-range | phone-buttons | phone-add-button(&kind=num) | tablet&n=1..4   (&dark 어두운 화면, &full 긴 화면 전체) */
+:root{
+  --bg:#F4F5F7; --card:#FFFFFF; --ink:#191B20; --sub:#6B707A; --faint:#C3C6CC; --line:#ECEDF0; --well:#F4F5F7;
+  --b1:#3366E6; --b1-solid:#3366E6; --b1-tint:#EBF0FD; --b1-ink:#2450C2;
+  --b2:#E86A32; --b2-solid:#B8521F; --b2-tint:#FDF0E9; --b2-ink:#B4481A;
+  --now:#E5484D; --del:#D93036; --up:#16794A;
+  --sans:"Pretendard",-apple-system,"Apple SD Gothic Neo",sans-serif;
+  --lift:0 1px 2px rgba(25,27,32,.04),0 4px 16px -6px rgba(25,27,32,.08);
+}
+.dark{
+  --bg:#111215; --card:#1B1C21; --ink:#F1F2F4; --sub:#A4A8B1; --faint:#4B4E56; --line:#2A2C33; --well:#24262C;
+  --b1:#5F86F2; --b1-solid:#3D66D6; --b1-tint:#1C2538; --b1-ink:#A9C0FA;
+  --b2:#E07848; --b2-solid:#B8521F; --b2-tint:#2F2019; --b2-ink:#F4AE8C;
+  --now:#FF6B6F; --up:#5FD394; --lift:none;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--sans);background:#E9EAED;color:#191B20;padding:56px 16px 96px;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.01em}
+p,.wrap{text-wrap:pretty}
+h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
+.num{font-variant-numeric:tabular-nums}
+.phone{position:relative;width:100%;height:812px;background:var(--bg);color:var(--ink);border-radius:48px;overflow:hidden;box-shadow:0 0 0 8px #0F1013,0 30px 60px -12px rgba(0,0,0,.25);display:flex;flex-direction:column;font-family:var(--sans)}
+.sb{height:48px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:6px 30px 0;font-size:15px;font-weight:600}
+.sb svg{width:46px;height:12px}
+.pg{flex:1;overflow:hidden;padding:0 16px;min-width:0}
+#home .pg,#night .pg{overflow-y:auto;scrollbar-width:none;padding-bottom:16px}#home .pg::-webkit-scrollbar,#night .pg::-webkit-scrollbar{display:none}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 4px 12px;min-height:60px}
+.top h3{font-weight:700;font-size:30px;line-height:1.25}
+.date{font-size:15px;font-weight:600;color:var(--sub);padding:8px 4px 16px}
+.ibtn{width:44px;height:44px;border-radius:50%;background:var(--card);display:grid;place-items:center;color:var(--ink);box-shadow:var(--lift);flex:none}
+.ibtn svg{width:20px;height:20px}
+
+/* 홈 아기 카드 */
+.baby{background:var(--card);border-radius:24px;padding:20px 16px;margin-bottom:12px;box-shadow:var(--lift)}
+.bh{display:flex;align-items:center;gap:12px}
+.ava{width:48px;height:48px;border-radius:50%;flex:none;overflow:hidden;background:var(--tint)}
+.ava svg{width:100%;height:100%;display:block}
+.ph0{display:grid;place-items:center;width:100%;height:100%;border-radius:inherit}
+.ava .ph0 svg{width:46%;height:46%;opacity:.75}
+.bn{font-weight:700;font-size:20px;line-height:1.2}
+.bsub{margin-top:4px;font-size:13px;color:var(--sub);font-weight:500;display:flex;gap:6px;align-items:center;white-space:nowrap}
+.bsub b{color:var(--cink);font-weight:700}
+.bh .ibtn{margin-left:auto;background:var(--well);box-shadow:none;width:40px;height:40px}
+
+.now{margin-top:20px;border-radius:16px;background:var(--tint);padding:10px 10px 10px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:64px}
+.now .l{min-width:0;flex:1 0 auto}
+.now .lab{font-size:13px;font-weight:600;color:var(--cink);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.now .lab i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.now .val{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
+.now .val small{font-size:13px;font-weight:500;color:var(--sub);margin-left:6px;letter-spacing:0}
+.now .bt{margin-left:auto;display:flex;gap:8px;flex:none}
+.pill{min-height:44px;min-width:56px;padding:0 16px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;white-space:nowrap}
+.pill.ghost{background:var(--card);color:var(--ink)}
+.pill.solid{background:var(--cs);color:#fff}
+.now.idle{background:var(--well)}
+.now.idle .lab{color:var(--sub)}
+.now.idle .val{font-size:17px}
+
+.acts5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:20px}
+.a{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.a .ab{width:100%;height:76px;border-radius:20px;background:var(--well);color:var(--ink);display:grid;place-items:center}
+.a .ab svg{width:28px;height:28px}
+.a span{font-size:13px;font-weight:600;color:var(--sub);white-space:nowrap}
+.a.on .ab{background:var(--cs);color:#fff}
+.a.on span{color:var(--cink)}
+
+.tabbar{height:84px;flex:none;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-top:10px}
+.tabbar div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:500;color:var(--sub)}
+.tabbar svg{width:24px;height:24px}
+.tabbar .on{color:var(--ink);font-weight:700}
+
+/* 시트 */
+.scrim{position:absolute;inset:0;background:rgba(17,18,21,.42)}
+.sheet{position:absolute;left:8px;right:8px;bottom:8px;background:var(--card);border-radius:32px;padding:12px 20px 24px}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 20px}
+.shh{display:flex;align-items:center;gap:12px}
+.shh .ava{width:40px;height:40px}
+.shh h4{font-weight:700;font-size:20px;line-height:1.25}
+.shh small{display:block;font-size:13px;color:var(--sub);font-weight:500;margin-top:2px}
+.cta{min-height:56px;border-radius:16px;background:var(--cs,var(--ink));color:#fff;font-size:17px;font-weight:700;display:grid;place-items:center}
+.cta.soft{background:var(--well);color:var(--ink);margin-top:8px;font-weight:600}
+.now+.now{margin-top:8px}
+.sl{font-size:13px;font-weight:600;color:var(--sub);margin:16px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips span{height:40px;padding:0 14px;border-radius:999px;background:var(--well);display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,color .2s}
+.chips span.sel{background:var(--ink);color:var(--card)}
+.chips i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}.row2 .cta{margin:0}
+.cta.off{opacity:.35;pointer-events:none}
+.trow .dlt.bad,.trow .dlt.bad .dv{color:var(--del);background:color-mix(in srgb,var(--del) 10%,var(--card))}
+.memo{margin-top:12px;min-height:48px;border-radius:14px;background:var(--well);display:flex;align-items:center;gap:10px;padding:0 12px;cursor:pointer}
+.memo .mi{width:28px;height:28px;border-radius:8px;background:var(--card);color:var(--cink);display:grid;place-items:center;flex:none}.memo .mi svg{width:17px;height:17px}
+.memo b{font-size:14px;font-weight:600;flex:none}
+.memo .ml2{flex:1;min-width:0;text-align:right;font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.memo .mc{width:16px;height:16px;color:var(--sub);flex:none;display:grid}.memo .mc svg{width:16px;height:16px}
+.memo-in{margin-top:16px;width:100%;box-sizing:border-box;border:0;border-radius:14px;background:var(--well);color:var(--ink);font:500 15px/1.5 inherit;font-family:inherit;padding:12px 14px;resize:none;outline:none}
+.memo-in:focus{box-shadow:inset 0 0 0 2px var(--c)}
+.nlist{max-height:340px;overflow-y:auto;margin-top:12px}
+.nd{font-size:13px;font-weight:600;color:var(--sub);margin:12px 0 4px}
+.ni{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ni .t{font-size:14px;font-weight:600;color:var(--sub);padding-top:2px}
+.ni p{margin:0;font-size:15px;line-height:1.45;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.ne{padding:24px 0;text-align:center;color:var(--sub)}
+.cta.del{background:none;color:var(--del);margin-top:4px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 16px;border-radius:12px;background:var(--well);font-size:15px;font-weight:600;display:inline-flex;align-items:center;white-space:nowrap}
+.chip.sel{background:var(--tint);color:var(--cink);box-shadow:inset 0 0 0 1.5px var(--c)}
+.chips.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:20px}
+.chips.four .chip{justify-content:center;padding:0}
+.feed{display:grid;grid-template-columns:60px minmax(0,1fr) 72px;gap:16px;align-items:center;margin:20px 0 24px}
+.feed .bt2{width:60px;height:214px;display:block}
+.ruler{position:relative;height:214px;width:72px;border-radius:16px;background:var(--well)}
+.ruler .rs{height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);touch-action:pan-y;cursor:ns-resize}
+.ruler .rs::-webkit-scrollbar{display:none}
+.ruler .pad{height:101px}
+.ruler .tk{height:12px;scroll-snap-align:center;position:relative}
+.ruler .tk::before{content:"";position:absolute;left:12px;top:50%;height:1.5px;width:10px;margin-top:-.75px;background:var(--faint);border-radius:1px}
+.ruler .tk.m::before{width:18px;height:2px;background:var(--ink)}
+.ruler .tk span{position:absolute;left:36px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:600;color:var(--sub)}
+.ruler .mark{position:absolute;left:6px;width:28px;top:50%;height:3px;margin-top:-1.5px;border-radius:2px;background:var(--c);pointer-events:none}
+.ruler .mark::before{content:"";position:absolute;left:-6px;top:50%;margin-top:-5px;border:5px solid transparent;border-left:6px solid var(--c)}
+.ruler .hint{position:absolute;left:0;right:0;bottom:-22px;font-size:12px;color:var(--sub);font-weight:500;text-align:center}
+@media (max-width:360px){.ml{font-size:44px}}
+.ml{font-size:56px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.ml small{font-size:20px;color:var(--sub);font-weight:600;margin-left:4px;letter-spacing:0}
+.kv{margin-top:16px;display:grid;grid-template-columns:auto auto;justify-content:start;gap:6px 12px;font-size:13px;font-weight:500;color:var(--sub)}
+.kv b{color:var(--ink);font-weight:700}
+.tbig{font-size:40px;font-weight:700;letter-spacing:-.03em;margin:24px 0 4px;display:flex;align-items:baseline;gap:12px}
+.tbig s{font-size:20px;color:var(--sub);font-weight:600}
+.tnote{font-size:13px;color:var(--sub);font-weight:500;margin-bottom:16px}
+.fields{background:var(--well);border-radius:16px;padding:0 16px;margin:20px 0 16px}
+.fields .f{display:flex;justify-content:space-between;align-items:center;min-height:52px;border-bottom:1px solid var(--line);font-size:15px;font-weight:500;color:var(--sub)}
+.fields .f:last-child{border-bottom:0}
+.fields .f b{color:var(--ink);font-weight:600}
+
+/* 오늘 */
+.dayrow{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:4px 0 12px}
+.dayrow b{text-align:center;font-weight:700;font-size:20px}
+.seg2{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:14px;padding:4px;margin-bottom:12px;box-shadow:var(--lift)}
+.seg2 span{min-height:40px;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--sub);border-radius:10px;white-space:nowrap}
+.seg2 span.sel{background:var(--ink);color:var(--card)}
+.seg2.sm{width:132px;margin:0;flex:none}
+.seg2.sm span{min-height:40px;font-size:13px}
+.dialcard{background:var(--card);border-radius:24px;padding:16px 16px 12px;box-shadow:var(--lift);margin-bottom:12px}
+.dialcard svg{display:block;width:100%;max-width:300px;margin:0 auto}
+.legend{display:flex;justify-content:center;gap:16px;font-size:12px;font-weight:600;color:var(--sub);margin-top:8px;white-space:nowrap;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:6px;vertical-align:-1px}
+.legend i.dot{width:8px;height:8px;background:var(--card);box-shadow:inset 0 0 0 2px var(--ink)}
+.sum{background:var(--card);border-radius:24px;padding:4px 16px;box-shadow:var(--lift)}
+.sum .r{display:grid;grid-template-columns:1fr 96px 96px;align-items:center;min-height:44px;border-bottom:1px solid var(--line);font-size:15px;font-weight:600}
+.sum .r:last-child{border-bottom:0}
+.sum .r span{color:var(--sub);font-weight:500}
+.sum .r b{text-align:right;font-weight:700;white-space:nowrap}
+.sum .r.h b{font-size:13px;font-weight:700}
+.sum .r.h b.c1{color:var(--b1-ink)}.sum .r.h b.c2{color:var(--b2-ink)}
+
+/* 목록 */
+.lg{font-size:13px;font-weight:600;color:var(--sub);margin:4px 8px 8px}
+.tl{background:var(--card);border-radius:24px;overflow:hidden;box-shadow:var(--lift)}
+.it{position:relative;border-bottom:1px solid var(--line)}
+.it:last-child{border-bottom:0}
+.it .fg{position:relative;background:var(--card);display:flex;align-items:center;gap:12px;min-height:58px;padding:0 16px 0 12px;box-shadow:inset 4px 0 0 var(--c);transition:transform .45s cubic-bezier(.32,.72,0,1)}
+.it .t{width:40px;font-size:13px;font-weight:600;color:var(--sub);flex:none}
+.it .ic{width:32px;height:32px;border-radius:10px;background:var(--tint);color:var(--cink);display:grid;place-items:center;flex:none}
+.it .ic svg{width:18px;height:18px}
+.filt{display:flex;gap:8px;margin:0 0 12px}
+.filt span{height:40px;padding:0 14px;border-radius:999px;background:var(--card);box-shadow:var(--lift);display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;white-space:nowrap}
+.filt span.sel{background:var(--ink);color:var(--card)}
+.filt i{width:8px;height:8px;border-radius:50%}
+.it .w{min-width:0}
+.it .w b{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;white-space:nowrap}
+.nt{font-size:12px;font-weight:700;color:var(--cink);background:var(--tint);padding:3px 8px;border-radius:999px}
+.it .w small{display:block;font-size:12px;color:var(--sub);font-weight:500;margin-top:1px;white-space:nowrap}
+.it .v{margin-left:auto;font-size:15px;font-weight:700;white-space:nowrap}
+.it .v small{font-size:12px;color:var(--sub);font-weight:500;margin-left:2px}
+.it.swiped .fg{transform:translateX(-144px)}
+.it .bk{position:absolute;right:0;top:0;bottom:0;display:flex}
+.it .bk span{width:72px;display:grid;place-items:center;font-size:15px;font-weight:600;color:#fff}
+.it .bk .e{background:#6B707A}.it .bk .d{background:var(--del)}
+
+/* 통계 */
+.segc{display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-radius:14px;padding:4px;margin-bottom:12px;box-shadow:var(--lift)}
+.segc span{min-height:40px;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--sub);border-radius:10px;white-space:nowrap}
+.segc span.sel{background:var(--ink);color:var(--card)}
+.card{background:var(--card);border-radius:24px;padding:16px 16px 4px;margin-bottom:12px;box-shadow:var(--lift)}
+.ch{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700}
+.ch svg{width:18px;height:18px}
+.ch small{margin-left:auto;font-size:12px;color:var(--sub);font-weight:500}
+.ringrow{display:grid;grid-template-columns:128px minmax(0,1fr);gap:16px;align-items:center;margin:12px 0 16px}
+.ringrow svg{width:128px;height:128px;display:block}
+.rv{display:flex;flex-direction:column;gap:12px}
+.rv .n{font-size:13px;font-weight:600;color:var(--cink);white-space:nowrap}
+.rv .v{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
+.rv .v small{font-size:13px;color:var(--sub);font-weight:600;margin-left:2px;letter-spacing:0}
+.rv .v em{font-style:normal;font-size:13px;color:var(--up);font-weight:700;margin-left:8px}
+.sub2{font-size:13px;font-weight:600;color:var(--sub);margin:0 0 4px}
+.mini{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:15px;gap:8px}
+.mini span{color:var(--sub);font-weight:500;white-space:nowrap}
+.mini b{font-weight:700;white-space:nowrap;text-align:right}
+.mini b em{display:block;font-style:normal;color:var(--sub);font-weight:500;font-size:12px;margin-top:2px}
+
+/* 목록형 설정 */
+.gl{font-size:13px;font-weight:600;color:var(--sub);margin:16px 8px 8px;display:flex;justify-content:space-between;align-items:center}
+.gl a{color:var(--b1-ink);font-weight:700;font-size:13px;min-height:40px;min-width:48px;justify-content:flex-end;margin:-8px 0;display:flex;align-items:center}
+.list{background:var(--card);border-radius:24px;padding:0 16px;box-shadow:var(--lift)}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;white-space:nowrap;border-bottom:1px solid var(--line);font-size:16px;font-weight:600}
+.row:last-child{border-bottom:0}
+.row .ava{width:36px;height:36px}
+.row .ri{width:36px;height:36px;border-radius:12px;background:var(--well);display:grid;place-items:center;flex:none}
+.row .ri svg{width:19px;height:19px}
+.row .v{margin-left:auto;font-size:14px;color:var(--sub);font-weight:500;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.row .v.strong{color:var(--ink);font-size:16px;font-weight:600}
+.row .v svg{width:16px;height:16px;color:var(--faint)}
+.tag{font-size:12px;font-weight:600;padding:6px 10px;border-radius:999px;background:var(--well);color:var(--ink);white-space:nowrap}
+.tag.own{background:var(--ink);color:var(--card)}
+.person{width:36px;height:36px;border-radius:50%;background:var(--well);display:grid;place-items:center;font-size:14px;font-weight:700;color:var(--sub);position:relative;flex:none}
+.mk{position:absolute;right:-3px;bottom:-3px;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--card);background:#FEE500}
+.mk svg{width:9px;height:9px}
+.fv{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fv small{font-size:12px;color:var(--sub);font-weight:500}
+.sex{margin-left:auto;display:grid;grid-template-columns:1fr 1fr;background:var(--well);border-radius:12px;padding:3px;width:132px}
+.sex span{min-height:40px;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--sub);border-radius:9px}
+.sex span.sel{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+
+/* 로그인 */
+.login{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 24px 28px;position:relative;z-index:1}
+.phone.lgn{background:radial-gradient(120% 60% at 0% 0%,var(--b1-tint) 0%,transparent 60%),radial-gradient(120% 60% at 100% 100%,var(--b2-tint) 0%,transparent 60%),var(--bg)}
+.hero{width:96px;height:96px;border-radius:28px;background:var(--card);display:grid;place-items:center;box-shadow:0 2px 4px rgba(25,27,32,.04),0 20px 40px -16px rgba(25,27,32,.25);margin-bottom:32px}
+.hero svg{width:66px;height:66px}
+.login h3{font-weight:700;font-size:32px;line-height:1.3;margin-bottom:12px}
+.login p{font-size:17px;line-height:1.55;color:var(--sub);font-weight:500;margin-bottom:32px}
+.feat{display:flex;gap:8px;margin-top:28px;flex-wrap:wrap;justify-content:center}
+.feat span{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:var(--card);font-size:14px;font-weight:600;box-shadow:var(--lift);white-space:nowrap}
+.feat svg{width:16px;height:16px}
+.grow{flex:1}
+.login .kakao,.login .fine{align-self:stretch}
+.kakao{min-height:56px;border-radius:16px;background:#FEE500;color:rgba(0,0,0,.85);font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+.kakao svg{width:20px;height:20px}
+.fine{font-size:12px;color:var(--sub);text-align:center;margin-top:16px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.fine svg{width:14px;height:14px}
+
+/* 프로필 */
+.ph{display:flex;align-items:center;gap:20px;padding:4px 4px 8px}
+.ph .big{width:96px;height:96px;position:relative;flex:none}
+.ph .big .ring{width:96px;height:96px;border-radius:50%;overflow:hidden}
+.ph .big .ring.empty{display:grid;place-items:center;background:var(--tint);color:var(--cink);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 25%,transparent)}
+.ph .big .ring.empty svg{width:36px;height:36px;opacity:.7}
+.ph .big .cam{position:absolute;right:-2px;bottom:-2px;width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--card);display:grid;place-items:center;box-shadow:0 0 0 3px var(--bg)}
+.ph .big .cam svg{width:17px;height:17px}
+.ph .D{font-size:40px;font-weight:700;letter-spacing:-.03em;color:var(--cink);line-height:1}
+.ph .Ds{font-size:13px;color:var(--sub);font-weight:500;margin-top:8px;line-height:1.55;white-space:nowrap}
+.sw{display:flex;gap:12px;margin-left:auto}
+.sw i{width:26px;height:26px;border-radius:50%;background:var(--s);display:block}
+.sw i.sel{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--s)}
+
+.toast{position:absolute;left:12px;right:12px;bottom:96px;background:var(--ink);color:var(--card);border-radius:20px;padding:12px 12px 12px 16px;display:flex;align-items:center;gap:8px;box-shadow:0 14px 30px -10px rgba(0,0,0,.5)}
+.toast{flex-wrap:wrap;row-gap:8px}
+.toast .t{font-size:15px;font-weight:600;line-height:1.35;flex:1 0 auto;white-space:nowrap}
+.toast .tb{display:flex;gap:8px;margin-left:auto}
+.toast .t small{display:block;font-size:12px;opacity:.7;font-weight:500;margin-top:2px}
+.toast .pill{min-width:56px;background:rgba(127,127,127,.2);color:inherit}
+/* 사진 (없으면 그라데이션이 대신 보임) */
+/*PHOTOS*/
+.ava{position:relative}
+.phimg{position:absolute;inset:0;background-size:cover;background-position:center;border-radius:inherit}
+.play .phimg{animation:photoIn 1s ease both}
+.lphoto{position:absolute;left:0;right:0;top:0;height:52%;background:linear-gradient(160deg,#9DB5F5 0%,#C9B8E8 50%,#F6B79A 100%);overflow:hidden}
+.lphoto .phimg{border-radius:0}
+.play .lphoto .phimg{animation:photoIn 1.2s ease both,kenburns 14s ease-out both}
+.lphoto::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.28) 0%,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 55%,var(--bg) 100%)}
+.phone.lgn .sb{position:relative;z-index:2;color:#fff}
+@keyframes photoIn{from{opacity:0}to{opacity:1}}
+@keyframes kenburns{from{transform:scale(1.12)}to{transform:scale(1)}}
+/* 시간 고르는 바퀴 */
+.wheel{position:relative;display:grid;grid-template-columns:1fr 20px 1fr;align-items:center;height:200px;margin:12px 0 20px}
+.wheel .band{position:absolute;left:0;right:0;top:80px;height:40px;background:var(--well);border-radius:12px}
+.wheel .col{position:relative;height:200px;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);cursor:ns-resize;touch-action:pan-y}
+.wheel .col::-webkit-scrollbar{display:none}
+.wheel .pd{height:80px}
+.wheel .w8{height:40px;display:grid;place-items:center;font-size:24px;font-weight:600;color:var(--sub);scroll-snap-align:center;font-variant-numeric:tabular-nums;transition:color .2s}
+.wheel .w8.on{color:var(--ink);font-weight:700}
+.wheel .colon{position:relative;text-align:center;font-size:24px;font-weight:700}
+.trow{display:flex;align-items:baseline;justify-content:space-between;margin-top:20px}
+.trow .big{font-size:40px;font-weight:700;letter-spacing:-.03em}
+.trow .dlt{font-size:15px;font-weight:600;color:var(--cink);background:var(--tint);padding:6px 12px;border-radius:999px;white-space:nowrap}
+.fields .f b.chev{display:flex;align-items:center;gap:4px}
+.fields .f b.chev svg{width:16px;height:16px;color:var(--faint)}
+.fields .f b.ro{color:var(--sub);font-weight:500}
+.now .since{font-weight:500;color:var(--cink);margin-left:6px}
+@media (max-width:360px){.now .pill{min-width:48px;padding:0 12px}.now{padding-left:12px}}
+/* 진행 중인 아기는 사진 테두리가 숨 쉼 */
+.baby.live .bh .ava{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--c);animation:ring 2s ease-in-out infinite}
+@keyframes ring{50%{box-shadow:0 0 0 2px var(--card),0 0 0 6px color-mix(in srgb,var(--c) 35%,transparent)}}
+/* 움직이는 고르기 칸 */
+.seg2,.segc{position:relative}
+.seg2::before,.segc::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/var(--n,2));background:var(--ink);border-radius:10px;transform:translateX(calc(var(--i,0)*100%));transition:transform .4s cubic-bezier(.32,.72,0,1)}
+.seg2 span,.segc span{position:relative;cursor:pointer}
+.seg2 span.sel,.segc span.sel{background:none!important}
+/* 알림 남은 시간 줄 */
+.toast{overflow:hidden}
+.toast.show::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--card);opacity:.35;transform-origin:left;animation:countdown var(--tl,3s) linear forwards}
+@keyframes countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.play .tl .it{animation:rise .45s cubic-bezier(.32,.72,0,1) both}
+.play .sheet>*:not(.grab){animation:rise .5s cubic-bezier(.32,.72,0,1) both .12s}
+.play .sum .r,.play .card>*{animation:rise .5s cubic-bezier(.32,.72,0,1) both}
+.tabbar div{transition:transform .15s ease}.tabbar div:active{transform:scale(.88)}
+/* ── 움직임 ──
+   시트: 아래에서 올라옴 (iOS 곡선 .32,.72,0,1 / 0.5초), 배경은 0.3초 동안 어두워짐
+   알림: 살짝 튀며 올라옴 (.34,1.56,.64,1)
+   버튼: 누르면 0.94배로 눌림
+   그래프: 고리와 선이 그려지며 나타남
+   진행 중 점: 숨 쉬듯 깜빡임
+   휴대폰의 '동작 줄이기'를 켜면 모두 끔 */
+@keyframes sheetUp{from{transform:translateY(105%)}to{transform:none}}
+@keyframes sheetDown{from{transform:none}to{transform:translateY(105%)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes fadeOut{from{opacity:1}to{opacity:0}}
+@keyframes toastIn{from{opacity:0;transform:translateY(24px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateY(12px) scale(.97)}}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes pop{0%{opacity:0;transform:scale(.4)}70%{transform:scale(1.15)}100%{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 55%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
+@keyframes swipeHint{0%,15%{transform:none}45%,100%{transform:translateX(-144px)}}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(.9)}100%{transform:scale(1)}}
+.play .sheet{animation:sheetUp .5s cubic-bezier(.32,.72,0,1) both}
+.play .scrim{animation:fadeIn .3s ease both}
+.play .toast,.toast.show{animation:toastIn .45s cubic-bezier(.34,1.56,.64,1) both}
+.toast.hide{animation:toastOut .25s ease forwards}
+.sheet.closing{animation:sheetDown .35s cubic-bezier(.32,.72,0,1) forwards}
+.scrim.closing{animation:fadeOut .3s ease forwards}
+.sheet.opening{animation:sheetUp .5s cubic-bezier(.32,.72,0,1) both}
+.scrim.opening{animation:fadeIn .3s ease both}
+.play .dr{stroke-dasharray:1;animation:draw 1s cubic-bezier(.4,0,.2,1) both;animation-delay:var(--d,0s)}
+.play .pp{transform-box:fill-box;transform-origin:center;animation:pop .4s cubic-bezier(.34,1.56,.64,1) both;animation-delay:var(--d,0s)}
+.play .hero{animation:rise .6s cubic-bezier(.32,.72,0,1) both}
+.play .login h3,.play .login p,.play .login .kakao,.play .login .fine{animation:rise .6s cubic-bezier(.32,.72,0,1) both}
+.play .hero{animation-delay:.35s}.play .login h3{animation-delay:.45s}.play .login p{animation-delay:.52s}.play .login .kakao{animation-delay:.6s}.play .login .fine{animation-delay:.66s}
+.play .baby{animation:rise .5s cubic-bezier(.32,.72,0,1) both}.play .baby+.baby{animation-delay:.08s}
+.play .it.swiped .fg{animation:swipeHint 1.6s cubic-bezier(.32,.72,0,1) both .4s}
+.now .lab i{animation:pulse 1.6s ease-out infinite}
+.now.idle .lab i{animation:none}
+.a .ab,.pill,.cta,.chip,.kakao,.filt span,.seg2 span,.segc span{transition:transform .15s ease,background-color .25s ease,color .25s ease}
+.a:active .ab,.pill:active,.cta:active,.chip:active,.kakao:active,.filt span:active{transform:scale(.94)}
+.a .ab.bump{animation:bump .3s ease}
+.tap{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+.replay{margin-left:8px;font:600 12px var(--sans);color:#4A4E57;background:#fff;border:0;border-radius:999px;padding:5px 10px;cursor:pointer;vertical-align:2px}
+.try{display:inline-block;margin-left:8px;font-size:12px;font-weight:700;color:#fff;background:#3366E6;border-radius:999px;padding:4px 10px;vertical-align:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* ───────── 9판 추가 ───────── */
+:root{--del-ink:#D93036;
+  --b3:#1F9D6B;--b3-solid:#17805A;--b3-tint:#E6F4EE;--b3-ink:#13704E;
+  --b4:#C2458A;--b4-solid:#A8336F;--b4-tint:#F9EAF2;--b4-ink:#9C2F67}
+.dark{--del-ink:#FF7A7E;
+  --b3:#3DBB88;--b3-solid:#17805A;--b3-tint:#15291F;--b3-ink:#8FDDB9;
+  --b4:#E06AA8;--b4-solid:#A8336F;--b4-tint:#2E1A25;--b4-ink:#F2A6CD}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{font-family:var(--sans);-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.01em}
+.phone{width:100vw;height:100vh;border-radius:0;box-shadow:none}
+.full .phone{height:auto;min-height:100vh}
+.full .pg{overflow:visible!important;flex:none}
+.pg{overflow-y:auto;scrollbar-width:none;padding-bottom:16px}.pg::-webkit-scrollbar{display:none}
+.hot{color:var(--del-ink)!important}
+
+/* 홈 · 휴대폰 */
+.date{padding:4px 4px 12px}
+.baby{padding:16px}
+.baby .now{margin-top:16px;min-height:72px}
+.now .val.big{font-size:30px;line-height:1.15}
+.now.done{background:var(--well)}
+.now.done .lab{color:var(--ink)}
+.now.done .lab .since{color:var(--sub)}
+.now.done .val{font-size:24px}
+.now .bt .pill{min-width:72px}
+.acts8{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.a8{height:60px;border-radius:16px;background:var(--well);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600;white-space:nowrap;transition:transform .15s ease}
+.a8 svg{width:24px;height:24px}
+.a8.on{background:var(--cs);color:#fff}
+.a8:active{transform:scale(.94)}
+
+/* 체중 창 */
+.shh .ws{margin-left:auto}
+.seg2.unit{width:112px;margin:0 0 0 auto;background:var(--well);box-shadow:none;--n:2}
+.seg2.unit span{min-height:40px;font-size:14px}
+.seg2.unit::before{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg2.unit span.sel{color:var(--ink)}
+.feed.temp{grid-template-columns:minmax(0,1fr) 72px}
+.wt .kv b em{font-style:normal;color:var(--up)}
+
+/* 오늘 · 목록 (이름 · 항목 · 시작 · 종료 · 내용) */
+.filt{align-items:center}
+.filt .add{margin-left:auto;width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}
+.filt .add svg{width:20px;height:20px}
+.c5{display:grid;grid-template-columns:34px 86px 38px 38px minmax(0,1fr);column-gap:6px;align-items:center}
+.lh5{font-size:12px;font-weight:600;color:var(--sub);padding:0 14px 8px 18px}
+.lh5 span:last-child{text-align:right}
+.it .fg.c5{display:grid;min-height:56px;padding:0 14px 0 18px}
+.c5 .nm{font-size:14px;font-weight:700;color:var(--cink);white-space:nowrap}
+.c5 .itm{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:600;white-space:nowrap;min-width:0}
+.c5 .itm .ic{width:24px;height:24px;border-radius:8px;background:var(--tint);color:var(--cink);display:grid;place-items:center;flex:none}
+.c5 .itm .ic svg{width:15px;height:15px}
+.c5 .tt{font-size:13px;font-weight:600;white-space:nowrap}
+.c5 .tt.no{color:var(--faint);text-align:center}
+.c5 .ct{text-align:right;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.c5 .ct.txt{font-weight:500;color:var(--sub);font-size:13px}
+.c5 .ct.live{color:var(--now)}
+.c5 .ct.live i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--now);margin-right:5px;vertical-align:2px;animation:blinkdot 1.6s ease-in-out infinite}
+@keyframes blinkdot{50%{opacity:.3}}
+.it .bk span{cursor:pointer}
+.it .fg{cursor:grab;touch-action:pan-y}
+
+/* 삭제 확인 */
+.dlgwrap{position:absolute;inset:0;display:grid;place-items:center;padding:0 32px}
+.dlg{width:100%;background:var(--card);border-radius:24px;padding:24px 20px 20px;text-align:center;box-shadow:0 24px 48px -12px rgba(0,0,0,.35)}
+.play .dlg{animation:pop2 .35s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes pop2{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+.dlg .di{width:48px;height:48px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;background:var(--tint);color:var(--cink)}
+.dlg .di svg{width:24px;height:24px}
+.dlg h4{font-size:20px;font-weight:700;line-height:1.3}
+.dlg p{font-size:13px;color:var(--sub);font-weight:500;margin-top:6px}
+.dlg .row2{margin-top:20px}
+.cta.red{background:var(--del);color:#fff}
+.cta.gray{background:var(--well);color:var(--ink);font-weight:600}
+
+/* 통계 */
+.segc.six{grid-template-columns:repeat(6,minmax(0,1fr));--n:6}
+.segc.six span{font-size:14px;gap:3px;display:flex;align-items:center;justify-content:center}
+.segc.six span svg{width:14px;height:14px}
+.segc.six span.sel{color:var(--card)}
+.segc span{transition:color .3s ease}
+.pline{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;color:var(--sub);margin:0 4px 12px}
+.pline b{color:var(--ink);font-weight:700}
+.card .ch .ci{width:28px;height:28px;border-radius:9px;background:var(--well);display:grid;place-items:center;flex:none;margin-right:4px}
+.card .ch .ci svg{width:17px;height:17px}
+.ringrow.sm{grid-template-columns:104px minmax(0,1fr);margin:12px 0 12px}
+.ringrow.sm svg{width:104px;height:104px}
+.rv .v.md{font-size:20px}
+.cap{font-size:12px;font-weight:600;color:var(--sub);margin:0 0 4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 12px}
+.two .n{font-size:13px;font-weight:600;color:var(--cink);white-space:nowrap}
+.two .v{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
+.two .v small{font-size:13px;color:var(--sub);font-weight:600;margin-left:2px;letter-spacing:0}
+.two .s{font-size:12px;color:var(--sub);font-weight:500;white-space:nowrap;margin-top:2px}
+.two .s em{font-style:normal;color:var(--up);font-weight:700}
+.card svg.tr{display:block;width:100%;margin-bottom:12px}
+.tbl{margin:8px 0 4px}
+.tbl .r{display:grid;grid-template-columns:minmax(0,1fr) 96px 96px;align-items:center;min-height:44px;border-top:1px solid var(--line);font-size:15px}
+.tbl .r:first-child{border-top:0;min-height:28px}
+.tbl .r span{color:var(--sub);font-weight:500;white-space:nowrap}
+.tbl .r b{text-align:right;font-weight:700;white-space:nowrap}
+.tbl .r.h b{font-size:13px}
+.tbl .r b.c1{color:var(--b1-ink)}.tbl .r b.c2{color:var(--b2-ink)}
+.tbl .r b em{display:block;font-style:normal;font-size:12px;color:var(--up);font-weight:600;margin-top:1px}
+.card.lst{padding-bottom:8px}
+.toggle-fade{animation:rise .4s cubic-bezier(.32,.72,0,1) both}
+
+/* 기간 선택 창 */
+.rng{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:20px 0 12px}
+.rng div{border-radius:14px;background:var(--well);padding:10px 14px;min-height:56px}
+.rng div.sel{box-shadow:inset 0 0 0 2px var(--ink);background:var(--card)}
+.rng small{display:block;font-size:12px;font-weight:600;color:var(--sub)}
+.rng b{font-size:17px;font-weight:700;white-space:nowrap}
+.mhead{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;margin:4px 0 4px}
+.mhead b{text-align:center;font-size:17px;font-weight:700}
+.mhead .ibtn{background:var(--well);box-shadow:none;width:40px;height:40px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);row-gap:4px}
+.cal .wd{height:32px;display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--sub)}
+.cal .d{height:42px;display:grid;place-items:center;font-size:15px;font-weight:600;position:relative}
+.cal .d span{position:relative;width:40px;height:40px;display:grid;place-items:center;border-radius:50%}
+.cal .d.in::before{content:"";position:absolute;left:0;right:0;top:1px;bottom:1px;background:var(--well)}
+.cal .d.s::before{left:50%}.cal .d.e::before{right:50%}
+.cal .d.s span,.cal .d.e span{background:var(--ink);color:var(--card)}
+.cal .d.fu{color:var(--faint)}
+.cal .d.tdy span{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.rsum{text-align:center;font-size:13px;font-weight:600;color:var(--sub);margin:12px 0 16px}
+
+/* 버튼 설정 */
+.top.bk{justify-content:flex-start;gap:8px}
+.top.bk .ibtn{margin-left:-8px}
+.note2{font-size:13px;color:var(--sub);font-weight:500;margin:0 8px 8px;line-height:1.5}
+.blist .row{min-height:52px;gap:10px}
+.blist .hd{width:24px;height:40px;display:grid;place-items:center;color:var(--faint);flex:none;margin-left:-6px;cursor:grab}
+.blist .hd svg{width:20px;height:20px}
+.blist .ri{border-radius:12px}
+.blist .nmw{display:flex;flex-direction:column;gap:1px;min-width:0}
+.blist .nmw small{font-size:12px;color:var(--sub);font-weight:500}
+.blist .off .ri,.blist .off .nmw b{opacity:.45}
+.sw2{margin-left:auto;width:48px;height:30px;border-radius:999px;background:var(--faint);position:relative;flex:none;transition:background .25s;cursor:pointer}
+.sw2::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .25s cubic-bezier(.32,.72,0,1)}
+.sw2.on{background:var(--ink)}
+.dark .sw2.on::after{background:var(--card)}
+.sw2.on::after{transform:translateX(18px)}
+.newtag{font-size:12px;font-weight:700;color:var(--card);background:var(--ink);padding:2px 7px;border-radius:999px;margin-left:6px;vertical-align:1px}
+.addb{margin-top:12px;min-height:52px;border-radius:16px;background:var(--card);box-shadow:var(--lift);display:flex;align-items:center;justify-content:center;gap:6px;font-size:16px;font-weight:700}
+.addb svg{width:20px;height:20px}
+.blist .row.lift{position:relative;z-index:2;margin:0 -16px;padding:0 16px;background:var(--card);border-radius:16px;box-shadow:0 10px 24px -8px rgba(25,27,32,.28);border-bottom-color:transparent}
+
+/* 버튼 추가 창 */
+.inp{min-height:48px;border-radius:14px;background:var(--well);display:flex;align-items:center;padding:0 14px;font-size:16px;font-weight:600;gap:2px}
+.inp i{width:2px;height:20px;background:var(--b1);border-radius:1px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.inp small{margin-left:auto;font-size:12px;color:var(--sub);font-weight:500}
+.icg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.icg span{height:44px;border-radius:12px;background:var(--well);display:grid;place-items:center;color:var(--ink);cursor:pointer}
+.icg span svg{width:22px;height:22px}
+.icg span.sel{background:var(--ink);color:var(--card)}
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);background:var(--well);border-radius:14px;padding:4px;position:relative;--n:3}
+.seg3::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);background:var(--card);border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.12);transform:translateX(calc(var(--i,0)*100%));transition:transform .4s cubic-bezier(.32,.72,0,1)}
+.seg3 span{position:relative;min-height:40px;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--sub);cursor:pointer}
+.seg3 span.sel{color:var(--ink)}
+.khint{font-size:12px;color:var(--sub);font-weight:500;margin-top:8px}
+.prev{width:56px;height:56px;border-radius:16px;background:var(--well);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;flex:none}
+.prev svg{width:22px;height:22px}
+.unitrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* ───────── 태블릿 ───────── */
+.tab-scr{position:relative;width:100vw;height:100vh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+.ttop{height:56px;flex:none;padding:0 var(--op) ;display:flex;align-items:center;gap:12px}
+.ttop b{font-size:20px;font-weight:700;letter-spacing:-.02em}
+.ttop span{font-size:15px;font-weight:600;color:var(--sub)}
+.tgrid{flex:1;min-height:0;padding:0 var(--op) var(--ob);display:grid;gap:var(--cg)}
+.ttab{height:64px;flex:none;border-top:1px solid var(--line);background:var(--card);display:flex;justify-content:center;gap:88px;align-items:center}
+.ttab div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--sub);min-width:48px}
+.ttab div.on{color:var(--ink);font-weight:700}
+.ttab svg{width:24px;height:24px}
+.tcard{background:var(--card);border-radius:24px;box-shadow:var(--lift);padding:var(--cp);min-width:0;min-height:0;display:flex;justify-content:center;overflow:hidden}
+.cin{width:100%;max-width:var(--cw);min-height:0;display:flex;flex-direction:column;gap:var(--ig)}
+/* 프로필 */
+.pf{display:flex;align-items:center;gap:12px;min-width:0;flex:none;position:relative}
+.pf .ava{width:var(--pz);height:var(--pz)}
+.pf .ava .ph0 svg{width:42%;height:42%}
+.pf .bn{font-size:var(--nz);white-space:nowrap}
+.pf .bsub{font-size:13px}
+.pf .ibtn{margin-left:auto;background:var(--well);box-shadow:none;width:40px;height:40px;align-self:flex-start}
+.tcard.live .pf .ava{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--c);animation:ring 2s ease-in-out infinite}
+.pf.big{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:16px;padding:4px 0 4px}
+.pf.big .ibtn{position:absolute;right:0;top:0}
+.pf.big .bn{font-size:30px}
+.pf.big .bsub{font-size:15px;margin-top:6px}
+/* 진행 중 · 최근 기록 칸 */
+.lv{border-radius:20px;background:var(--tint);min-height:0;min-width:0;position:relative}
+.lv.done{background:var(--well)}
+.lv .lh{font-size:15px;font-weight:600;color:var(--cink);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.lv .lh i{width:8px;height:8px;border-radius:50%;background:var(--c);animation:pulse 1.6s ease-out infinite}
+.lv .lh span{color:var(--sub);font-weight:500}
+.lv.done .lh{color:var(--ink)}
+.lv .tm{font-size:var(--tz);font-weight:700;letter-spacing:-.03em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lv .tm small{font-size:calc(var(--tz) * .4);font-weight:600;color:var(--sub);margin-left:4px;letter-spacing:0}
+.lv .sub{font-size:15px;font-weight:500;color:var(--sub);white-space:nowrap}
+.lv .bt{display:flex;gap:8px}
+.lv .btn{height:52px;min-width:136px;padding:0 24px;border-radius:16px;display:grid;place-items:center;font-size:17px;font-weight:700;white-space:nowrap;cursor:pointer;transition:transform .15s}
+.lv .btn:active{transform:scale(.95)}
+.lv .btn.solid{background:var(--cs);color:#fff}
+.lv .btn.ghost{background:var(--card);color:var(--ink);font-weight:600}
+.lv.lvh{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:var(--hg,16px);padding:20px}
+.lv.lvh .tm{margin:4px 0}
+.lv.inline{flex:1;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 20px}
+.lv.inline .l{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.lv.inline .lh{font-size:13px}
+.lv.inline .btn{height:48px;min-width:96px;font-size:16px}
+.lv.inline .sub{font-size:13px}
+.lv.inline .tm small{font-size:14px}
+/* 오늘 합계 */
+.sm3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--g);flex:none}
+.sm3 div{border-radius:16px;background:var(--well);padding:10px 12px;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;height:var(--sh,64px)}
+.sm3 small{font-size:12px;font-weight:600;color:var(--sub);white-space:nowrap}
+.sm3 b{font-size:var(--svz,17px);font-weight:700;white-space:nowrap;letter-spacing:-.02em}
+.sm3 b em{font-style:normal;font-size:12px;font-weight:600;color:var(--sub);margin-left:3px;letter-spacing:0}
+.sm3.col{grid-template-columns:1fr;flex:1}
+.sm3.col div{height:auto;padding:16px 20px;gap:6px}
+.sm3.col small{font-size:13px}
+.sm3.col b{font-size:30px}
+.sm3.col b em{font-size:15px}
+/* 정사각 타일 */
+.tiles{display:grid;grid-template-columns:repeat(4,var(--t));grid-auto-rows:var(--t);gap:var(--g);flex:none;justify-content:center}
+.tl8{border-radius:var(--tr,20px);background:var(--well);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-width:0;padding:var(--tp,8px);cursor:pointer;transition:transform .15s ease}
+.tl8:active{transform:scale(.95)}
+.tl8 svg{width:var(--iz);height:var(--iz);flex:none}
+.tl8 b{font-size:var(--lz);font-weight:600;white-space:nowrap;margin-top:var(--ig2,6px);line-height:1.25}
+.tl8 .v{font-size:var(--vz);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;margin-top:var(--vg,6px);line-height:1.3}
+.tl8 .w{font-size:var(--wz);font-weight:500;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.3}
+.tl8 .v.txt{font-weight:500}
+.tl8.on{background:var(--cs);color:#fff}
+.tl8.on .w{color:rgba(255,255,255,.85)}
+.tl8.on .v{color:#fff}
+.tl8 .v:empty,.tl8 .w:empty{display:none}
+/* 쪽 배치 */
+.cin.side{flex-direction:row}
+.cin.side>.colL{width:var(--sw);flex:none;display:flex;flex-direction:column;gap:var(--ig);min-height:0}
+.cin.side>.colR{flex:1;display:flex;flex-direction:column;gap:var(--ig);min-width:0;min-height:0}
+.strip{display:flex;gap:var(--ig);flex:1;min-height:0}
+.strip .pf{width:var(--sw);flex:none}
+
+/* 모아보기(인덱스) */
+.idx{padding:32px;max-width:1300px;margin:0 auto;font-family:var(--sans)}
+.idx h1{font-size:30px;font-weight:700;margin-bottom:8px}
+.idx p{color:var(--sub);font-size:15px;margin-bottom:24px}
+.idx .g{display:flex;flex-wrap:wrap;gap:32px}
+.idx figure{margin:0}
+.idx figcaption{font-size:13px;font-weight:600;color:var(--sub);margin:0 0 8px}
+.idx figcaption a{color:var(--b1-ink)}
+.idx iframe{border:0;border-radius:20px;box-shadow:0 0 0 1px var(--line),0 20px 40px -20px rgba(0,0,0,.25);background:var(--bg)}
+.idx .sc{transform-origin:0 0}
+
+.cin.side>.colM{flex:1;display:flex;min-width:0}
+.cin.side>.tiles{align-self:center}
+.strip .more{align-self:center;background:var(--well);box-shadow:none;width:40px;height:40px;flex:none}
+.strip .pf .ava{flex:none}
+.sm3.tall div{height:112px;padding:16px 20px;gap:6px}
+.sm3.tall small{font-size:13px}
+.sm3.tall b{font-size:30px}
+.sm3.tall b em{font-size:15px}
+.sm3.rows{grid-template-columns:1fr;flex:1;gap:0;background:var(--well);border-radius:16px;padding:4px 14px}
+.sm3.rows div{height:auto;flex-direction:row;justify-content:space-between;align-items:center;background:none;border-radius:0;padding:0;border-bottom:1px solid var(--line)}
+.sm3.rows div:last-child{border-bottom:0}
+.sm3.rows b{font-size:15px}
+.sm3.rows small{font-size:13px}
+.lv.inline .tm{font-size:var(--tz)}
+
+.lvs .lv.lvh .btn{height:44px;font-size:16px}
+.lvs .lv.lvh{padding:12px 16px}
+.cmpct .strip{gap:8px}
+.cmpct .lv.inline{padding:10px 10px 10px 14px;gap:8px}
+.cmpct .lv.inline .btn{min-width:72px;height:44px;padding:0 14px}
+.cmpct .pf{gap:10px}
+
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+import { icon as baseIcon, iconNames } from '../app/js/ui/icons.js';
+
+/* ── 새 아이콘 (24×24, 선 1.8, 둥근 끝) ── */
+const P2 = {
+  scale: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8 10.5a5.5 5.5 0 0 1 8 0"/><path d="m12 12.5 1.6-2.2"/>',
+  handle: '<path d="M6 9h12M6 15h12"/>',
+  blocks: '<rect x="3.5" y="12.5" width="8" height="8" rx="2"/><rect x="12.5" y="12.5" width="8" height="8" rx="2"/><rect x="8" y="3.5" width="8" height="8" rx="2"/>',
+  bath: '<path d="M3.5 12h17v2a5.5 5.5 0 0 1-5.5 5.5H9A5.5 5.5 0 0 1 3.5 14Z"/><path d="M6.5 12V6.2a2.2 2.2 0 0 1 4.2-.9"/><path d="M7.5 19.5 6.5 21.5M16.5 19.5l1 2"/>',
+  stroller: '<path d="M12 3.5a8 8 0 0 1 8 8h-8Z"/><path d="M3 6h2.5l1.8 5.5H20a6 6 0 0 1-6 6h-3a5 5 0 0 1-4.3-2.4"/><circle cx="8.5" cy="20" r="1.5"/><circle cx="16.5" cy="20" r="1.5"/>',
+  pill: '<rect x="2.8" y="8.5" width="18.4" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="m9.5 9.5 5 5"/>',
+  bowl: '<path d="M3.5 11.5h17a8.5 8 0 0 1-17 0Z"/><path d="M9 19.5h6"/><path d="M14.5 3.5 12 11.5"/>',
+  diaper: '<path d="M3.5 6.5h17V11a8.5 8.5 0 0 1-17 0Z"/><path d="M3.8 10.5a4.5 4.5 0 0 1 4.7 4.5M20.2 10.5a4.5 4.5 0 0 0-4.7 4.5"/>',
+  book: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z"/><path d="M12 6.5V20"/>',
+  music: '<path d="M9 17.5V5.5l11-2v12"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="15.5" r="2.5"/>',
+  star: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/>',
+  heart: '<path d="M12 20s-8-4.7-8-10.3A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 8 2.4C20 15.3 12 20 12 20Z"/>',
+  hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M11 10.5v-6a1.5 1.5 0 0 1 3 0v6"/><path d="M14 10.5v-4a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.3a6 6 0 0 1-4.8-2.4l-2.4-3.2a1.5 1.5 0 0 1 2.3-1.9L8 16"/>',
+  bottle2: '<path d="M10.5 2.5h3l.6 3h-4.2Z"/><rect x="7.5" y="5.5" width="9" height="16" rx="3"/><path d="M7.5 10h9M10.5 13.5h3M10.5 16.5h3"/>',
+};
+const ic = (n, w = 1.8) => iconNames.includes(n) ? baseIcon(n, w)
+  : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P2[n]}</svg>`;
+
+const q = new URLSearchParams(location.search);
+const S = q.get('s');
+if (q.has('dark')) document.documentElement.classList.add('dark');
+if (q.has('full')) document.documentElement.classList.add('full');
+if (!q.has('still')) document.documentElement.classList.add('play');
+const app = document.getElementById('app');
+
+const B = (n) => `--c:var(--b${n});--cs:var(--b${n}-solid);--tint:var(--b${n}-tint);--cink:var(--b${n}-ink)`;
+const NAMES = { 1: '하준', 2: '서아', 3: '지안', 4: '지우' };
+const ava = (n) => `<span class="ava"><span class="ph0" style="background:var(--b${n}-tint);color:var(--b${n}-ink)" role="img" aria-label="${NAMES[n]} 사진 없음">${ic('image')}</span></span>`;
+const SB = '<svg viewBox="0 0 46 12" aria-hidden="true"><rect x="0" y="7" width="3" height="5" rx="1" fill="currentColor"/><rect x="5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="1" width="3" height="11" rx="1" fill="currentColor"/><rect x="24" y="1" width="20" height="10" rx="3" fill="none" stroke="currentColor" opacity=".45"/><rect x="26" y="3" width="14" height="6" rx="1.5" fill="currentColor"/></svg>';
+const sb = (t) => `<div class="sb"><span class="num">${t}</span>${SB}</div>`;
+const tabbar = (on) => `<div class="tabbar">${['home', 'today', 'stats', 'gear'].map((n, i) => `<div class="${i == on ? 'on' : ''}">${ic(n, i == on ? 2.2 : 1.7)}${['홈', '오늘', '통계', '설정'][i]}</div>`).join('')}</div>`;
+const ITEMS = ['분유', '모유', '수면', '소변', '대변', '체온', '체중', '특이사항'];
+const ICON = { 분유: 'bottle', 모유: 'breast', 수면: 'moon', 소변: 'drop', 대변: 'poo', 체온: 'temp', 체중: 'scale', 특이사항: 'note', 터미타임: 'blocks', 이유식: 'bowl' };
+const DATE = '12월 21일 월요일';
+const FONT = 'font-family="Pretendard, sans-serif"';
+
+/* 흐르는 타이머 (시안이라 화면을 연 순간부터 셈) */
+function ticker(root) {
+  const t0 = Date.now();
+  const els = [...root.querySelectorAll('[data-run]')].map((e) => [e, +e.dataset.run]);
+  const f = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(x).padStart(2, '0'); };
+  const tick = () => { const d = q.has('still') ? 0 : Math.floor((Date.now() - t0) / 1000); els.forEach(([e, s]) => e.textContent = f(s + d)); };
+  tick(); if (!q.has('still')) setInterval(tick, 1000);
+}
+
+/* ═════════ 휴대폰 홈 ═════════ */
+function phoneCard(n, st) {
+  const on = st.live ? st.live.it : null;
+  const now = st.live
+    ? `<div class="now"><div class="l"><div class="lab"><i></i>${st.live.it}<span class="since num">${st.live.at} 시작</span></div><div class="val big num" data-run="${st.live.sec}"></div></div><div class="bt"><span class="pill solid tap">종료</span></div></div>`
+    : `<div class="now done"><div class="l"><div class="lab">${st.last.it}<span class="since num">${st.last.range}</span></div><div class="val num">${st.last.main}<small>${st.last.side}</small></div></div><div class="bt"><span class="pill ghost tap">수정</span></div></div>`;
+  return `<div class="baby${st.live ? ' live' : ''}" style="${B(n)}">
+    <div class="bh">${ava(n)}<div><div class="bn">${NAMES[n]}</div><div class="bsub"><b class="num">D+50</b><span class="num">백일까지 50일</span></div></div><span class="ibtn">${ic('more')}</span></div>
+    ${now}
+    <div class="acts8">${ITEMS.map((k) => `<div class="a8 tap${k === on ? ' on' : ''}">${ic(ICON[k])}<span>${k}</span></div>`).join('')}</div>
+  </div>`;
+}
+const HOME = {
+  1: { live: { it: '수면', at: '21:05', sec: 5712 } },
+  2: { last: { it: '분유', range: '20:25 – 20:50', main: '120ml', side: '25분' } },
+};
+function phoneHome(extra = '') {
+  return `<div class="phone">${sb('22:40')}<div class="pg"><div class="date">${DATE}</div>${phoneCard(1, HOME[1])}${phoneCard(2, HOME[2])}</div>${tabbar(0)}${extra}</div>`;
+}
+
+/* ═════════ 체중 창 ═════════ */
+function weightSheet(unit) {
+  const kg = 5.24;
+  return `<div class="scrim"></div><div class="sheet wt" style="${B(1)}">
+    <div class="grab"></div>
+    <div class="shh">${ava(1)}<div><h4>하준 체중</h4><small class="num">오늘 22:40</small></div>
+      <div class="seg2 unit ws" style="--i:${unit === 'g' ? 1 : 0}"><span class="${unit === 'kg' ? 'sel' : ''} tap" data-u="kg">kg</span><span class="${unit === 'g' ? 'sel' : ''} tap" data-u="g">g</span></div></div>
+    <div class="feed temp"><div><div class="ml num"><span class="mv"></span><small class="mu"></small></div>
+      <div class="kv num"><span>지난번</span><b class="lw"></b><span>늘어남</span><b><em class="dw"></em></b><span>기록</span><b>12월 14일</b></div></div>
+      <div class="ruler"><div class="rs"></div><div class="mark"></div></div></div>
+    <div class="cta tap">저장</div></div>`;
+}
+function dragScroll(el, step) {
+  let y0 = null, st = 0;
+  el.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; y0 = e.clientY; st = el.scrollTop; el.setPointerCapture(e.pointerId); el.style.scrollSnapType = 'none'; });
+  el.addEventListener('pointermove', (e) => { if (y0 !== null) el.scrollTop = st - (e.clientY - y0); });
+  el.addEventListener('pointerup', () => { y0 = null; el.style.scrollSnapType = ''; el.scrollTo({ top: Math.round(el.scrollTop / step) * step, behavior: 'smooth' }); });
+}
+function initWeight(sh, unit0) {
+  const H = 12, LAST = 518; // 지난번 5.18kg (10g 단위로 셈)
+  let unit = unit0, val = 524; // 10g 단위
+  const rs = sh.querySelector('.rs'), mv = sh.querySelector('.mv'), mu = sh.querySelector('.mu');
+  const fmt = (v) => unit === 'kg' ? (v / 100).toFixed(2) : String(v * 10);
+  const paint = () => {
+    mv.textContent = fmt(val); mu.textContent = unit;
+    sh.querySelector('.lw').textContent = unit === 'kg' ? (LAST / 100).toFixed(2) + 'kg' : LAST * 10 + 'g';
+    sh.querySelector('.dw').textContent = (val - LAST >= 0 ? '+' : '') + (val - LAST) * 10 + 'g';
+  };
+  const MIN = 100, MAX = 2000;
+  const build = () => {
+    let h = '<div class="pad"></div>';
+    for (let v = MAX; v >= MIN; v--) { const m = v % 10 === 0; h += `<div class="tk${m ? ' m' : ''}">${m ? `<span>${unit === 'kg' ? (v / 100).toFixed(1) : v * 10}</span>` : ''}</div>`; }
+    rs.innerHTML = h + '<div class="pad"></div>';
+    const set = () => { rs.scrollTop = (MAX - val) * H; }; set(); requestAnimationFrame(set);
+  };
+  rs.addEventListener('scroll', () => { const v = Math.max(MIN, Math.min(MAX, MAX - Math.round(rs.scrollTop / H))); if (v !== val) { val = v; paint(); } }, { passive: true });
+  dragScroll(rs, H);
+  sh.querySelectorAll('[data-u]').forEach((b) => b.addEventListener('click', () => {
+    unit = b.dataset.u; const seg = sh.querySelector('.unit'); seg.style.setProperty('--i', unit === 'g' ? 1 : 0);
+    seg.querySelectorAll('span').forEach((x) => x.classList.toggle('sel', x === b)); build(); paint();
+  }));
+  build(); paint();
+}
+
+/* ═════════ 오늘 · 그래프 ═════════ */
+const D = { 1: { sleep: [[0, 1.8], [3.1, 5.6], [7.0, 9.2], [11, 12.6], [14.2, 16.5], [18.5, 20.1], [21.08, 22.67]], feed: [2.0, 6.1, 9.6, 13, 16.8, 20.6] },
+  2: { sleep: [[0, 2.4], [3.3, 5.0], [6.8, 8.9], [10.9, 12.8], [14.4, 16.2], [18.3, 19.9]], feed: [2.6, 6.0, 9.2, 13.3, 16.9, 20.4] } };
+function dial(el) {
+  const c = 150, NOW = 22.67, R = { 1: 116, 2: 92 }, SW = 18;
+  const pt = (r, t) => { const a = t / 24 * 2 * Math.PI; return [c + r * Math.sin(a), c - r * Math.cos(a)]; };
+  const arc = (r, a, b) => { const [x0, y0] = pt(r, a), [x1, y1] = pt(r, b); return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 ${b - a > 12 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
+  let s = '';
+  for (let h = 0; h < 24; h++) { const big = h % 6 == 0; const [x0, y0] = pt(138, h), [x1, y1] = pt(134, h); if (!big) s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="var(--faint)" stroke-width="1.5" stroke-linecap="round"/>`; }
+  [[0, '0'], [6, '6'], [12, '12'], [18, '18']].forEach(([h, l]) => { const [x, y] = pt(138, h); s += `<text ${FONT} x="${x}" y="${y + 5}" font-size="15" font-weight="600" fill="var(--sub)" text-anchor="middle">${l}</text>`; });
+  [1, 2].forEach((n) => {
+    const r = R[n];
+    s += `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="var(--b${n}-tint)" stroke-width="${SW}"/>`;
+    D[n].sleep.forEach(([a, b]) => { s += `<path class="dr" pathLength="1" style="--d:${(a / 24 * .8 + (n - 1) * .1).toFixed(2)}s" d="${arc(r, a + .12, b - .12)}" fill="none" stroke="var(--b${n})" stroke-width="${SW}" stroke-linecap="round"/>`; });
+    D[n].feed.forEach((t) => { const [x, y] = pt(r, t); s += `<circle class="pp" style="--d:${(.6 + t / 24 * .6).toFixed(2)}s" cx="${x}" cy="${y}" r="4.5" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/>`; });
+  });
+  s += `<path d="${arc(104, NOW + .05, 23.99)}" fill="none" stroke="var(--card)" stroke-opacity=".6" stroke-width="44"/>`;
+  const [hx, hy] = pt(128, NOW), [ix, iy] = pt(74, NOW);
+  s += `<line x1="${ix}" y1="${iy}" x2="${hx}" y2="${hy}" stroke="var(--now)" stroke-width="2.5" stroke-linecap="round"/><circle cx="${hx}" cy="${hy}" r="4" fill="var(--now)"/>`;
+  s += `<text ${FONT} x="${c}" y="${c + 2}" font-size="30" font-weight="700" fill="var(--ink)" text-anchor="middle" letter-spacing="-0.6">22:40</text><text ${FONT} x="${c}" y="${c + 24}" font-size="15" font-weight="600" fill="var(--sub)" text-anchor="middle">지금</text>`;
+  el.innerHTML = s;
+}
+function phoneTodayGraph() {
+  return `<div class="phone">${sb('22:40')}<div class="pg">
+    <div class="dayrow"><span class="ibtn">${ic('left')}</span><b>${DATE}</b><span class="ibtn">${ic('right')}</span></div>
+    <div class="seg2" style="--i:0"><span class="sel tap">그래프</span><span class="tap">목록</span></div>
+    <div class="dialcard"><svg id="dial" viewBox="0 0 300 300"></svg>
+      <div class="legend"><span><i style="background:var(--b1)"></i>하준</span><span><i style="background:var(--b2)"></i>서아</span><span><i style="background:var(--faint);width:16px"></i>수면</span><span><i class="dot"></i>수유</span></div></div>
+    <div class="sum num">
+      <div class="r h"><span></span><b class="c1">하준</b><b class="c2">서아</b></div>
+      <div class="r"><span>수유</span><b>720ml</b><b>680ml</b></div>
+      <div class="r"><span>수면</span><b>14시간 20분</b><b>13시간 50분</b></div>
+      <div class="r"><span>소변 · 대변</span><b>7 · 2</b><b>6 · 3</b></div>
+    </div></div>${tabbar(1)}</div>`;
+}
+
+/* ═════════ 오늘 · 목록 ═════════ */
+const ROWS = [
+  [1, '수면', '21:05', '', { live: '진행 중' }],
+  [2, '소변', '21:02', '', '–'],
+  [2, '분유', '20:25', '20:50', '120ml'],
+  [1, '체온', '19:30', '', '37.2도'],
+  [2, '체온', '19:20', '', { hot: '38.4도' }],
+  [1, '수면', '18:30', '20:06', '1시간 36분'],
+  [2, '대변', '18:12', '', '노랑 · 보통'],
+  [1, '특이사항', '18:10', '', { txt: '기침 3번, 콧물 조금' }],
+  [2, '모유', '17:40', '17:55', '15분'],
+  [1, '체중', '17:00', '', '5.24kg'],
+  [1, '분유', '16:48', '17:03', '120ml'],
+];
+const SWIPED = 5;
+function listRows(swiped) {
+  return ROWS.map(([n, it, s, e, v], i) => {
+    let ct = '';
+    if (typeof v === 'string') ct = `<span class="ct">${v === '–' ? '<span style="color:var(--faint)">–</span>' : v}</span>`;
+    else if (v.live) ct = `<span class="ct live"><i></i>${v.live}</span>`;
+    else if (v.hot) ct = `<span class="ct hot">${v.hot}</span>`;
+    else ct = `<span class="ct txt">${v.txt}</span>`;
+    return `<div class="it${i === swiped ? ' swiped' : ''}" style="animation-delay:${(i * .04).toFixed(2)}s" data-i="${i}"><div class="bk"><span class="e">수정</span><span class="d" data-del="${i}">삭제</span></div>
+      <div class="fg c5" style="${B(n)}"><span class="nm">${NAMES[n]}</span><span class="itm"><span class="ic">${ic(ICON[it])}</span>${it}</span><span class="tt num">${s}</span><span class="tt num${e ? '' : ' no'}">${e || '–'}</span>${ct}</div></div>`;
+  }).join('');
+}
+function phoneList(extra = '', swiped = SWIPED) {
+  return `<div class="phone">${sb('22:40')}<div class="pg">
+    <div class="dayrow"><span class="ibtn">${ic('left')}</span><b>${DATE}</b><span class="ibtn">${ic('right')}</span></div>
+    <div class="seg2" style="--i:1"><span class="tap">그래프</span><span class="sel tap">목록</span></div>
+    <div class="filt"><span class="sel">전체</span><span><i style="background:var(--b1)"></i>하준</span><span><i style="background:var(--b2)"></i>서아</span><span class="add tap" aria-label="지난 기록 추가">${ic('plus')}</span></div>
+    <div class="lh5 c5"><span>이름</span><span>항목</span><span>시작</span><span>종료</span><span>내용</span></div>
+    <div class="tl num">${listRows(swiped)}</div>
+  </div>${tabbar(1)}${extra}</div>`;
+}
+const delDialog = (i) => {
+  const [n, it, s, e] = ROWS[i];
+  return `<div class="scrim"></div><div class="dlgwrap"><div class="dlg" style="${B(n)}"><div class="di">${ic(ICON[it])}</div><h4>${NAMES[n]} ${it} ${s} 삭제?</h4><p class="num">${s}${e ? ' – ' + e + ' · 1시간 36분' : ''}</p>
+    <div class="row2"><div class="cta gray tap" data-x>취소</div><div class="cta red tap" data-x>삭제</div></div></div></div>`;
+};
+function initSwipe(root) {
+  root.querySelectorAll('.it').forEach((it) => {
+    const fg = it.querySelector('.fg'); let x0 = null, base = 0;
+    fg.addEventListener('pointerdown', (e) => { x0 = e.clientX; base = it.classList.contains('swiped') ? -144 : 0; fg.style.transition = 'none'; fg.style.animation = 'none'; fg.setPointerCapture(e.pointerId); });
+    fg.addEventListener('pointermove', (e) => { if (x0 === null) return; const dx = Math.min(0, Math.max(-160, base + e.clientX - x0)); fg.style.transform = `translateX(${dx}px)`; });
+    fg.addEventListener('pointerup', (e) => {
+      if (x0 === null) return; const dx = base + e.clientX - x0; x0 = null; fg.style.transition = ''; fg.style.transform = '';
+      root.querySelectorAll('.it.swiped').forEach((o) => o !== it && o.classList.remove('swiped'));
+      it.classList.toggle('swiped', dx < -60);
+    });
+  });
+  root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
+    const ph = root.querySelector('.phone'); ph.insertAdjacentHTML('beforeend', delDialog(+b.dataset.del));
+    ph.querySelectorAll('[data-x]').forEach((x) => x.addEventListener('click', () => { ph.querySelector('.dlgwrap').remove(); ph.querySelector('.scrim').remove(); }));
+  }));
+}
+
+/* ═════════ 통계 ═════════ */
+const PERIODS = ['1주', '1개월', '3개월', '6개월', '1년', '기간'];
+const PRANGE = ['12.15 – 12.21', '11.22 – 12.21', '9.22 – 12.21', '6.22 – 12.21', '2025.12.22 – 12.21', '12.1 – 12.21'];
+const PCMP = ['지난 1주 대비', '지난 1개월 대비', '지난 3개월 대비', '지난 6개월 대비', '지난 1년 대비', '앞 21일 대비'];
+function segPeriod(i) {
+  return `<div class="segc six" style="--i:${i}">${PERIODS.map((p, j) => `<span class="${j === i ? 'sel' : ''} tap" data-p="${j}">${p === '기간' ? ic('today', 2) + '기간' : p}</span>`).join('')}</div>
+  <div class="pline num"><b class="pr">${PRANGE[i]}</b><span class="pc">${PCMP[i]}</span></div>`;
+}
+function rings(el, vals, size = 104) {
+  const c = size / 2, SW = 12; const radii = [c - 8, c - 8 - 17];
+  let s = '<defs><filter id="cap" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="0" stdDeviation="1.4" flood-opacity=".4"/></filter></defs>';
+  const pt = (r, f) => { const a = f * 2 * Math.PI; return [c + r * Math.sin(a), c - r * Math.cos(a)]; };
+  vals.forEach((v, k) => {
+    const n = k + 1, r = radii[k];
+    s += `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="var(--b${n}-tint)" stroke-width="${SW}"/>`;
+    if (v <= 1) {
+      const [x1, y1] = pt(r, Math.min(v, .999)); const [x0, y0] = pt(r, 0);
+      s += `<path class="dr" pathLength="1" style="--d:${k * .15}s" d="M${x0} ${y0}A${r} ${r} 0 ${v > .5 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke="var(--b${n})" stroke-width="${SW}" stroke-linecap="round"/>`;
+    } else {
+      s += `<circle class="dr" pathLength="1" style="--d:${k * .15}s" transform="rotate(-90 ${c} ${c})" cx="${c}" cy="${c}" r="${r}" fill="none" stroke="var(--b${n})" stroke-width="${SW}"/>`;
+      const [x0, y0] = pt(r, 0), [x1, y1] = pt(r, v - 1);
+      s += `<path class="dr" pathLength="1" style="--d:${1 + k * .15}s" d="M${x0} ${y0}A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke="var(--b${n}-ink)" stroke-width="${SW}" stroke-linecap="round" filter="url(#cap)"/>`;
+    }
+  });
+  el.setAttribute('viewBox', `0 0 ${size} ${size}`); el.innerHTML = s;
+}
+/* 추세선: 7일 평균. series = [[값...], [값...]], 아기 1·2 */
+function trend(el, { series, lo, hi, ticks, unit, fmt = (v) => v, line, N = 30, H = 96 }) {
+  const W = Math.round(el.getBoundingClientRect().width) || 311, PR = 40, L = 44;
+  const X = (i) => L + i * (W - PR - L - 4) / (N - 1), Y = (v) => H - (v - lo) / (hi - lo) * (H - 12);
+  let s = '';
+  ticks.forEach((v) => { s += `<line x1="${L}" x2="${W - PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text ${FONT} x="0" y="${Y(v) + 4}" font-size="12" font-weight="500" fill="var(--sub)">${fmt(v)}${unit}</text>`; });
+  if (line) s += `<line x1="${L}" x2="${W - PR}" y1="${Y(line)}" y2="${Y(line)}" stroke="var(--del-ink)" stroke-dasharray="4 4" stroke-width="1.5"/><text ${FONT} x="0" y="${Y(line) + 4}" font-size="12" font-weight="600" fill="var(--del-ink)">${fmt(line)}${unit}</text>`;
+  const ends = [];
+  series.forEach((d, k) => {
+    const col = `--b${k + 1}`;
+    s += `<polyline class="dr" pathLength="1" style="--d:.3s" fill="none" stroke="var(${col})" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${d.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}"/>`;
+    const ey = Y(d[d.length - 1]); s += `<circle cx="${X(N - 1)}" cy="${ey}" r="4.5" fill="var(${col})" stroke="var(--card)" stroke-width="2"/>`; ends.push([ey, NAMES[k + 1]]);
+  });
+  if (ends.length === 2 && Math.abs(ends[0][0] - ends[1][0]) < 16) { const m = (ends[0][0] + ends[1][0]) / 2; const up = ends[0][0] < ends[1][0] ? 0 : 1; ends[up][0] = m - 8; ends[1 - up][0] = m + 8; }
+  ends.forEach(([ey, nm]) => { s += `<text ${FONT} x="${W - PR + 8}" y="${ey + 4}" font-size="12.5" font-weight="700" fill="var(--ink)">${nm}</text>`; });
+  s += `<text ${FONT} x="${L}" y="${H + 16}" font-size="12" font-weight="500" fill="var(--sub)">11.22</text><text ${FONT} x="${W - PR}" y="${H + 16}" font-size="12" font-weight="500" fill="var(--sub)" text-anchor="end">12.21</text>`;
+  el.setAttribute('viewBox', `0 0 ${W} ${H + 22}`); el.innerHTML = s;
+}
+const avg7 = (d) => d.map((_, i) => { const a = d.slice(Math.max(0, i - 6), i + 1); return a.reduce((x, y) => x + y) / a.length; });
+const gen = (N, base, slope, amp, ph) => Array.from({ length: N }, (_, i) => base + i * slope + Math.sin(i * 1.7 + ph) * amp);
+const SER = {
+  feed: [avg7(gen(30, 722, 3.4, 30, 0)), avg7(gen(30, 690, 2.6, 28, 1))],
+  sleep: [avg7(gen(30, 13.6, .03, .6, 0)), avg7(gen(30, 13.3, .02, .5, 2))],
+  pee: [avg7(gen(30, 6.6, .03, 1, 0)), avg7(gen(30, 6.2, .02, 1, 1.4))],
+  poo: [avg7(gen(30, 2.4, -.01, .6, .3)), avg7(gen(30, 2.8, -.02, .7, 2))],
+  temp: [gen(30, 36.9, 0, .25, 0).map((v, i) => i === 21 ? 38.4 : i === 22 ? 37.9 : v), gen(30, 36.8, 0, .2, 2).map((v, i) => i === 27 ? 38.1 : v)],
+  wt: [gen(30, 4.62, .0214, .01, 0), gen(30, 4.37, .0186, .01, 1)],
+};
+const statCard = (k, title, iconN, body) => `<div class="card" data-k="${k}"><div class="ch"><span class="ci">${ic(iconN)}</span>${title}<small class="num">하루 평균</small></div>${body}</div>`;
+function statsGraphCards() {
+  const rr = (id, a, b) => `<div class="ringrow sm"><svg data-ring="${id}"></svg><div class="rv num">${a}${b}</div></div>`;
+  const rvv = (n, v, u, p) => `<div style="--cink:var(--b${n}-ink)"><div class="n">${NAMES[n]}</div><div class="v md">${v}<small>${u}</small><em>${p}</em></div></div>`;
+  return [
+    statCard('feed', '수유량', 'bottle', rr('feed', rvv(1, '780', 'ml', '+13%'), rvv(2, '740', 'ml', '+10%')) + '<div class="cap">추세 · 7일 평균</div><svg class="tr" data-tr="feed"></svg>'),
+    statCard('sleep', '수면', 'moon', rr('sleep', rvv(1, '14<small>시간</small> 20', '분', '+4%'), rvv(2, '13<small>시간</small> 50', '분', '+2%')) + '<div class="cap">추세 · 7일 평균</div><svg class="tr" data-tr="sleep"></svg>'),
+    statCard('pee', '소변', 'drop', rr('pee', rvv(1, '7.2', '회', '+5%'), rvv(2, '6.8', '회', '+3%')) + '<div class="cap">추세 · 7일 평균</div><svg class="tr" data-tr="pee"></svg>'),
+    statCard('poo', '대변', 'poo', rr('poo', rvv(1, '2.1', '회', ''), rvv(2, '2.4', '회', '')) + '<div class="cap">추세 · 7일 평균</div><svg class="tr" data-tr="poo"></svg>'),
+    `<div class="card"><div class="ch"><span class="ci">${ic('temp')}</span>체온<small class="num">기간 최고</small></div><div class="two num">
+      <div style="--cink:var(--b1-ink)"><div class="n">하준</div><div class="v hot">38.4<small>도</small></div><div class="s">12월 13일 · 38.0 넘음 1번</div></div>
+      <div style="--cink:var(--b2-ink)"><div class="n">서아</div><div class="v hot">38.1<small>도</small></div><div class="s">12월 19일 · 38.0 넘음 1번</div></div></div>
+      <div class="cap">날마다 가장 높은 체온</div><svg class="tr" data-tr="temp"></svg></div>`,
+    `<div class="card"><div class="ch"><span class="ci">${ic('scale')}</span>체중<small class="num">마지막</small></div><div class="two num">
+      <div style="--cink:var(--b1-ink)"><div class="n">하준</div><div class="v">5.24<small>kg</small></div><div class="s"><em>+620g</em> · 하루 21g</div></div>
+      <div style="--cink:var(--b2-ink)"><div class="n">서아</div><div class="v">4.91<small>kg</small></div><div class="s"><em>+540g</em> · 하루 18g</div></div></div>
+      <div class="cap">기록한 날</div><svg class="tr" data-tr="wt"></svg></div>`,
+  ].join('');
+}
+function drawStats(root) {
+  const R = { feed: [1.13, 1.10], sleep: [1.04, 1.02], pee: [1.05, 1.03], poo: [.93, .96] };
+  root.querySelectorAll('[data-ring]').forEach((e) => rings(e, R[e.dataset.ring]));
+  const T = {
+    feed: { series: SER.feed, lo: 690, hi: 830, ticks: [700, 800], unit: 'ml' },
+    sleep: { series: SER.sleep, lo: 12.8, hi: 14.8, ticks: [13, 14], unit: '시간' },
+    pee: { series: SER.pee, lo: 5.5, hi: 8, ticks: [6, 7], unit: '회' },
+    poo: { series: SER.poo, lo: 1.6, hi: 3.4, ticks: [2, 3], unit: '회' },
+    temp: { series: SER.temp, lo: 36.2, hi: 38.7, ticks: [36.5, 37.0], unit: '', fmt: (v) => v.toFixed(1), line: 38 },
+    wt: { series: SER.wt, lo: 4.2, hi: 5.4, ticks: [4.5, 5.0], unit: 'kg', fmt: (v) => v.toFixed(1) },
+  };
+  root.querySelectorAll('[data-tr]').forEach((e) => trend(e, T[e.dataset.tr]));
+}
+function statsListCards() {
+  const row = (l, a, b) => `<div class="r"><span>${l}</span><b>${a}</b><b>${b}</b></div>`;
+  const head = '<div class="r h"><span></span><b class="c1">하준</b><b class="c2">서아</b></div>';
+  const card = (t, iconN, rows) => `<div class="card lst"><div class="ch"><span class="ci">${ic(iconN)}</span>${t}</div><div class="tbl num">${head}${rows}</div></div>`;
+  return [
+    card('수유량', 'bottle', row('하루 평균', '780ml<em>+13%</em>', '740ml<em>+10%</em>') + row('하루 최대', '920ml', '870ml') + row('1회 평균', '115ml', '108ml') + row('하루 횟수', '6.8회', '6.9회') + row('수유 간격', '3시간 20분', '3시간 25분')),
+    card('수면', 'moon', row('하루 평균', '14시간 20분', '13시간 50분') + row('하루 최대', '16시간 5분', '15시간 30분') + row('밤잠 최장', '5시간 40분', '4시간 55분') + row('낮잠 하루', '4.2회', '4.5회')),
+    card('소변', 'drop', row('하루 평균', '7.2회', '6.8회') + row('하루 최대', '10회', '9회')),
+    card('대변', 'poo', row('하루 평균', '2.1회', '2.4회') + row('하루 최대', '4회', '5회')),
+    card('체온', 'temp', row('최고', '<span class="hot">38.4도</span>', '<span class="hot">38.1도</span>') + row('최저', '36.4도', '36.5도') + row('마지막', '37.2도', '37.0도') + row('38.0 넘음', '1번', '1번')),
+    card('체중', 'scale', row('처음', '4.62kg', '4.37kg') + row('마지막', '5.24kg', '4.91kg') + row('늘어난 양', '<span style="color:var(--up)">+620g</span>', '<span style="color:var(--up)">+540g</span>') + row('하루 평균', '21g', '18g')),
+    card('그 외 · 터미타임', 'blocks', row('하루 횟수', '2.4회', '2.1회') + row('총 시간', '6시간 10분', '5시간 25분')),
+  ].join('');
+}
+function phoneStats(mode, pi = 1, extra = '') {
+  return `<div class="phone">${sb('9:41')}<div class="pg">
+    <div class="top"><h3>통계</h3><div class="seg2 sm" style="--i:${mode === 'list' ? 1 : 0}"><span class="${mode === 'graph' ? 'sel' : ''} tap" data-m="graph">그래프</span><span class="${mode === 'list' ? 'sel' : ''} tap" data-m="list">목록</span></div></div>
+    ${segPeriod(pi)}
+    <div class="sbody">${mode === 'graph' ? statsGraphCards() : statsListCards()}</div>
+  </div>${tabbar(2)}${extra}</div>`;
+}
+function initStats(root) {
+  drawStats(root);
+  root.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => {
+    const i = +b.dataset.p, seg = b.parentElement; seg.style.setProperty('--i', i);
+    seg.querySelectorAll('span').forEach((x) => x.classList.toggle('sel', x === b));
+    root.querySelector('.pr').textContent = PRANGE[i]; root.querySelector('.pc').textContent = PCMP[i];
+    if (i === 5) openRange(root);
+  }));
+  root.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
+    const m = b.dataset.m, seg = b.parentElement; seg.style.setProperty('--i', m === 'list' ? 1 : 0);
+    seg.querySelectorAll('span').forEach((x) => x.classList.toggle('sel', x === b));
+    const body = root.querySelector('.sbody'); body.innerHTML = m === 'graph' ? statsGraphCards() : statsListCards();
+    body.classList.remove('toggle-fade'); void body.offsetWidth; body.classList.add('toggle-fade'); if (m === 'graph') drawStats(root);
+  }));
+}
+function rangeSheet() {
+  const days = []; for (let i = 0; i < 2; i++) days.push(''); for (let d = 1; d <= 31; d++) days.push(d);
+  const cell = (d) => { if (!d) return '<div class="d"></div>'; const cls = [d >= 1 && d <= 21 ? 'in' : '', d === 1 ? 's' : '', d === 21 ? 'e' : '', d > 21 ? 'fu' : ''].join(' '); return `<div class="d ${cls}"><span>${d}</span></div>`; };
+  return `<div class="scrim"></div><div class="sheet"><div class="grab"></div>
+    <div class="shh"><div><h4>기간 선택</h4><small>시작과 끝 날짜</small></div></div>
+    <div class="rng num"><div><small>시작</small><b>12월 1일 화</b></div><div class="sel"><small>끝</small><b>12월 21일 월</b></div></div>
+    <div class="mhead"><span class="ibtn">${ic('left')}</span><b class="num">2026년 12월</b><span class="ibtn" style="opacity:.35">${ic('right')}</span></div>
+    <div class="cal num">${['일', '월', '화', '수', '목', '금', '토'].map((w) => `<div class="wd">${w}</div>`).join('')}${days.map(cell).join('')}</div>
+    <div class="rsum num">21일 · 앞 21일과 비교</div>
+    <div class="cta tap" style="background:var(--ink);color:var(--card)">적용</div></div>`;
+}
+function openRange(root) {
+  const ph = root.querySelector('.phone'); if (ph.querySelector('.sheet')) return;
+  ph.insertAdjacentHTML('beforeend', rangeSheet());
+  ph.querySelector('.scrim').addEventListener('click', () => { ph.querySelector('.sheet').remove(); ph.querySelector('.scrim').remove(); });
+}
+
+/* ═════════ 버튼 설정 ═════════ */
+const BTNS = [['분유', '시간 · 양'], ['모유', '시간'], ['수면', '시간'], ['소변', '한 번'], ['대변', '한 번'], ['체온', '숫자 · 도'], ['체중', '숫자 · kg'], ['특이사항', '글'], ['터미타임', '시간', true]];
+function phoneButtons(extra = '') {
+  return `<div class="phone">${sb('9:41')}<div class="pg">
+    <div class="top bk"><span class="ibtn" style="background:none;box-shadow:none">${ic('left')}</span><h3>버튼</h3></div>
+    <div class="note2">끌어서 순서 바꾸기 · 끄면 홈에서 숨김</div>
+    <div class="list blist">${BTNS.map(([k, kind, mine], i) => `<div class="row${k === '모유' ? ' off' : ''}"><span class="hd">${ic('handle', 2)}</span><span class="ri">${ic(ICON[k])}</span><span class="nmw"><b>${k}${mine ? '<span class="newtag">추가</span>' : ''}</b><small>${kind}</small></span><span class="sw2 tap${k === '모유' ? '' : ' on'}"></span></div>`).join('')}</div>
+    <div class="addb tap">${ic('plus', 2)}버튼 추가</div>
+  </div>${tabbar(3)}${extra}</div>`;
+}
+const CUSTOM_ICONS = ['blocks', 'bath', 'stroller', 'pill', 'bowl', 'diaper', 'book', 'music', 'star', 'heart', 'hand', 'bottle2'];
+const KINDS = ['시간', '한 번', '숫자'];
+const KHINT = ['누르면 시작, 다시 누르면 종료', '누르면 바로 기록', '누르면 눈금 창에서 숫자 입력'];
+function addSheet(kind) {
+  const nm = kind === 2 ? '이유식' : '터미타임', iconN = kind === 2 ? 'bowl' : 'blocks';
+  return `<div class="scrim"></div><div class="sheet"><div class="grab"></div>
+    <div class="shh"><div class="prev">${ic(iconN)}<span class="pvn">${nm}</span></div><div><h4>버튼 추가</h4><small>홈 버튼 맨 뒤에 추가</small></div></div>
+    <div class="sl">이름</div><div class="inp">${nm}<i></i><small class="num">${nm.length}/6</small></div>
+    <div class="sl">아이콘</div><div class="icg">${CUSTOM_ICONS.map((n) => `<span class="${n === iconN ? 'sel' : ''}" data-ic="${n}">${ic(n)}</span>`).join('')}</div>
+    <div class="sl">종류</div><div class="seg3" style="--i:${kind}">${KINDS.map((k, i) => `<span class="${i === kind ? 'sel' : ''}" data-k="${i}">${k}</span>`).join('')}</div>
+    <div class="khint">${KHINT[kind]}</div>
+    ${kind === 2 ? '<div class="sl">단위 · 눈금 간격</div><div class="unitrow"><div class="inp">g<i></i></div><div class="inp num">10<small>씩</small></div></div>' : ''}
+    <div class="cta tap" style="background:var(--ink);color:var(--card);margin-top:20px">추가</div></div>`;
+}
+function initAdd(root) {
+  const sh = root.querySelector('.sheet');
+  sh.querySelectorAll('[data-ic]').forEach((b) => b.addEventListener('click', () => { sh.querySelectorAll('[data-ic]').forEach((x) => x.classList.toggle('sel', x === b)); sh.querySelector('.prev svg').outerHTML = ic(b.dataset.ic); }));
+  sh.querySelectorAll('.seg3 [data-k]').forEach((b) => b.addEventListener('click', () => {
+    const k = +b.dataset.k; const ph = root.querySelector('.phone'); ph.querySelector('.sheet').remove(); ph.querySelector('.scrim').remove();
+    ph.insertAdjacentHTML('beforeend', addSheet(k)); document.documentElement.classList.remove('play'); initAdd(root);
+  }));
+}
+
+/* ═════════ 태블릿 홈 ═════════ */
+const TB = {
+  1: { live: { it: '수면', at: '21:05', sec: 5712 },
+    t: { 분유: ['120ml', '1시간 전'], 모유: ['15분', '어제'], 수면: ['진행 중', '21:05 시작'], 소변: ['오늘 7회', '40분 전'], 대변: ['노랑 · 보통', '5시간 전'], 체온: ['37.2도', '19:30'], 체중: ['5.24kg', '12월 18일'], 특이사항: ['기침 3번, 콧물 조금', '어제 21:40'] },
+    sum: [['수유', '720', 'ml'], ['수면', '14시간 20분', ''], ['기저귀', '9', '회']] },
+  2: { last: { it: '분유', range: '20:25 – 20:50', main: '120', unit: 'ml', side: '25분' },
+    t: { 분유: ['120ml', '2시간 전'], 모유: ['12분', '4시간 전'], 수면: ['1시간 20분', '3시간 전'], 소변: ['오늘 6회', '25분 전'], 대변: ['노랑 · 묽음', '어제'], 체온: ['38.4도', '20:50', 1], 체중: ['4.91kg', '12월 18일'], 특이사항: ['오른쪽 볼 발진', '18:10'] },
+    sum: [['수유', '680', 'ml'], ['수면', '13시간 50분', ''], ['기저귀', '9', '회']] },
+  3: { live: { it: '분유', at: '22:20', sec: 1205 },
+    t: { 분유: ['진행 중', '22:20 시작'], 모유: ['10분', '어제'], 수면: ['2시간 5분', '1시간 전'], 소변: ['오늘 8회', '30분 전'], 대변: ['노랑 · 보통', '4시간 전'], 체온: ['36.8도', '08:10'], 체중: ['5.60kg', '12월 15일'], 특이사항: ['', '기록 없음'] },
+    sum: [['수유', '640', 'ml'], ['수면', '13시간 10분', ''], ['기저귀', '10', '회']] },
+  4: { last: { it: '수면', range: '19:30 – 21:50', main: '2시간 20분', unit: '', side: '' },
+    t: { 분유: ['110ml', '50분 전'], 모유: ['14분', '어제'], 수면: ['2시간 20분', '50분 전'], 소변: ['오늘 6회', '15분 전'], 대변: ['갈색 · 보통', '6시간 전'], 체온: ['37.0도', '07:40'], 체중: ['5.02kg', '12월 15일'], 특이사항: ['예방접종 화요일', '12월 18일'] },
+    sum: [['수유', '700', 'ml'], ['수면', '14시간 5분', ''], ['기저귀', '8', '회']] },
+};
+/* 배치: 아기 수 × 화면 방향 → 칸 격자와 칸 모양
+   stack: 프로필 / 진행 칸(남는 높이) / 오늘 합계 / 타일      — 좁고 높은 칸
+   strip: [프로필 | 진행 칸] / 타일                            — 넓고 낮은 칸
+   side : 왼쪽 [프로필 · 진행 칸]  오른쪽 [오늘 합계 · 타일]    — 아주 넓고 낮은 칸
+   side1: 왼쪽 [큰 프로필 · 오늘 합계]  오른쪽 [진행 칸 · 타일]  — 아기 1명 가로 화면
+   타일은 늘 정사각형 4×2. 칸 안의 내용 폭 = 타일 폭이라 모든 줄의 양 끝이 맞음. */
+function plan(n, W, H) {
+  const land = W > H;
+  const op = 24, top = 56, tab = 64, ob = 16;
+  let cols, rows, shape, cg = 16;
+  if (land) { if (n === 1) [cols, rows, shape] = [1, 1, 'side1']; else if (n === 2) [cols, rows, shape] = [2, 1, 'stack']; else if (n === 3) [cols, rows, shape] = [1, 3, 'side']; else [cols, rows, shape] = [2, 2, 'strip']; }
+  else { if (n === 1) [cols, rows, shape] = [1, 1, 'stack']; else if (n === 2) [cols, rows, shape] = [1, 2, 'strip']; else [cols, rows, shape] = [1, n, 'side']; }
+  if (rows >= 3) cg = 12;
+  const AW = W - op * 2, AH = H - top - tab - ob;
+  const cw = (AW - cg * (cols - 1)) / cols, ch = (AH - cg * (rows - 1)) / rows;
+  const cp = ch < 240 ? 14 : (cw < 600 || ch < 400) ? 16 : 20;
+  const iw = cw - cp * 2, ih = ch - cp * 2;
+  const ig = cp < 20 ? 12 : 16;
+  let g = 12, t, sw = 0, cwid, liveH, sumH = 64, prof = 56, showSum = false, sumPos = '', leftMode = '';
+  const fit = (w, h) => Math.floor(Math.min((w - 3 * g) / 4, (h - g) / 2));
+  if (shape === 'stack') {
+    prof = n === 1 ? 72 : 56;
+    t = fit(iw, 9999);
+    const rest = ih - prof - (2 * t + g) - ig * 2;
+    if (n === 1) { sumH = 112; showSum = true; }
+    else if (rest - sumH - ig >= 200) showSum = true;
+    liveH = rest - (showSum ? sumH + ig : 0);
+    cwid = 4 * t + 3 * g;
+  } else if (shape === 'strip') {
+    const stripH = ch < 400 ? 72 : 96; prof = stripH;
+    t = fit(iw, ih - stripH - ig); if (t < 110) { g = 8; t = fit(iw, ih - stripH - ig); }
+    cwid = 4 * t + 3 * g; liveH = stripH; sw = cwid < 560 ? 136 : 224;
+  } else if (shape === 'side') {
+    if (ih < 200) g = 8;
+    showSum = n === 3 && !land;               // 세로 화면 3명: 합계를 타일 위에
+    t = fit(9999, ih - (showSum ? sumH + ig : 0));
+    const R = 4 * t + 3 * g; sw = iw - R - ig; cwid = iw;
+    leftMode = sw >= 560 ? 'wide' : 'tall';
+    if (leftMode === 'wide') showSum = true, sumPos = 'left';
+    else sumPos = showSum ? 'right' : '';
+    liveH = leftMode === 'wide' ? ih : ih - prof - ig;
+  } else if (shape === 'side1') {
+    sw = 300; t = fit(iw - sw - ig, 9999); liveH = ih - (2 * t + g) - ig; prof = liveH; cwid = iw; showSum = true;
+  }
+  return { n, land, op, cg, ob, cols, rows, shape, cw, ch, cp, iw, ih, ig, g, t, sw, cwid, liveH, sumH, prof, showSum, sumPos, leftMode };
+}
+/* 타일 크기별 글자: XL ≥170 · L ≥140 · M ≥110 · S ≥86 (두 줄) · XS (한 줄) */
+const tsize = (t) => t >= 170 ? 'XL' : t >= 140 ? 'L' : t >= 110 ? 'M' : t >= 86 ? 'S' : 'XS';
+const TS = { XL: [40, 20, 17, 14, 10, 6, 12], L: [36, 17, 15, 13, 8, 6, 10], M: [30, 15, 13, 12, 6, 5, 8], S: [22, 13, 12, 12, 3, 2, 4], XS: [22, 13, 12, 12, 3, 2, 4] };
+function tileHTML(n, k, L) {
+  const st = TB[n], on = st.live && st.live.it === k, [v, w, hot] = st.t[k];
+  let vv = v, ww = w;
+  if (tsize(L.t) === 'XS') {            // 한 줄만: 체온·체중은 값, 나머지는 언제
+    if (on) { vv = '진행 중'; ww = ''; }
+    else if (k === '체온' || k === '체중') ww = '';
+    else vv = '';
+  }
+  const txt = k === '특이사항' && v ? ' txt' : '';
+  return `<div class="tl8${on ? ' on' : ''}">${ic(ICON[k])}<b>${k}</b><span class="v${txt}${hot ? ' hot' : ''}">${vv}</span><span class="w">${ww}</span></div>`;
+}
+function liveHTML(n, L, mode) {
+  const st = TB[n];
+  if (st.live) {
+    return mode === 'hero'
+      ? `<div class="lv lvh"><div class="lh"><i></i>${st.live.it}<span class="num">${st.live.at} 시작</span></div><div class="tm" data-run="${st.live.sec}"></div><div class="bt"><span class="btn solid">종료</span></div></div>`
+      : `<div class="lv inline"><div class="l"><div class="lh"><i></i>${st.live.it}<span class="num">${st.live.at} 시작</span></div><div class="tm" data-run="${st.live.sec}"></div></div><span class="btn solid">종료</span></div>`;
+  }
+  const l = st.last;
+  const main = `${l.main}${l.unit ? `<small>${l.unit}</small>` : ''}`;
+  const short = L.liveH < 230;
+  return mode === 'hero'
+    ? `<div class="lv lvh done"><div class="lh">${l.it}<span class="num">${l.range}${short && l.side ? ' · ' + l.side : ''}</span></div><div class="tm num">${main}</div>${!short && l.side ? `<div class="sub num">${l.side}</div>` : ''}<div class="bt"><span class="btn ghost">수정</span></div></div>`
+    : `<div class="lv inline done"><div class="l"><div class="lh">${l.it}<span class="num">${l.range}${l.side && L.sw >= 200 ? ' · ' + l.side : ''}</span></div><div class="tm num">${main}</div></div><span class="btn ghost">수정</span></div>`;
+}
+const MORE = `<span class="ibtn more">${ic('more')}</span>`;
+const profHTML = (n, o = {}) => `<div class="pf${o.big ? ' big' : ''}"${o.h ? ` style="height:${o.h}px"` : ''}>${ava(n)}<div><div class="bn">${NAMES[n]}</div><div class="bsub"><b class="num">D+50</b>${o.short ? '' : '<span class="num">백일까지 50일</span>'}</div></div>${o.noMore ? '' : MORE}</div>`;
+const sumHTML = (n, mode = '') => `<div class="sm3 ${mode}">${TB[n].sum.map(([a, b, u]) => `<div><small>오늘 ${a}</small><b class="num">${b}${u ? `<em>${u}</em>` : ''}</b></div>`).join('')}</div>`;
+function tabletCard(n, L) {
+  const tiles = `<div class="tiles">${ITEMS.map((k) => tileHTML(n, k, L)).join('')}</div>`;
+  const hero = (h) => h >= 150 ? 'hero' : 'inline';
+  let inner;
+  if (L.shape === 'stack') inner = `<div class="cin">${profHTML(n)}${liveHTML(n, L, hero(L.liveH))}${L.showSum ? sumHTML(n, L.n === 1 ? 'tall' : '') : ''}${tiles}</div>`;
+  else if (L.shape === 'strip') inner = `<div class="cin"><div class="strip" style="height:${L.liveH}px;flex:none">${profHTML(n, { noMore: true, short: L.sw < 200 })}${liveHTML(n, L, 'inline')}${MORE}</div>${tiles}</div>`;
+  else if (L.shape === 'side' && L.leftMode === 'wide') inner = `<div class="cin side"><div class="colL" style="--sw:240px">${profHTML(n)}${sumHTML(n, 'rows')}</div><div class="colM">${liveHTML(n, L, 'hero')}</div>${tiles}</div>`;
+  else if (L.shape === 'side') inner = `<div class="cin side"><div class="colL">${profHTML(n)}${liveHTML(n, L, hero(L.liveH))}</div><div class="colR">${L.sumPos === 'right' ? sumHTML(n) : ''}${tiles}</div></div>`;
+  else inner = `<div class="cin side"><div class="colL">${profHTML(n, { big: true, h: L.prof })}${sumHTML(n, 'col')}</div><div class="colR">${liveHTML(n, L, 'hero')}${tiles}</div></div>`;
+  return `<div class="tcard${TB[n].live ? ' live' : ''}" style="${B(n)}">${inner}</div>`;
+}
+function tablet(n) {
+  const W = innerWidth, H = innerHeight, L = plan(n, W, H);
+  const t = L.t, sz = tsize(t), [iz, lz, vz, wz, ig2, vg, tp] = TS[sz];
+  const tr = t >= 110 ? 20 : 16;
+  const heroW = L.shape === 'side1' ? L.iw - L.sw - L.ig : L.shape === 'side' ? (L.leftMode === 'wide' ? L.sw - 240 - L.ig : L.sw) : L.cwid;
+  const inline = L.shape === 'strip' || L.liveH < 150;
+  const tz = inline ? (L.liveH >= 90 ? 40 : L.sw < 200 ? 28 : 32) : Math.max(36, Math.min(56, Math.floor(heroW / 6.5), Math.floor(L.liveH * .3)));
+  const pz = L.shape === 'side1' ? 96 : L.shape === 'strip' ? (L.liveH >= 90 ? 64 : 48) : (L.prof >= 72 ? 64 : 48);
+  const nz = pz >= 64 ? 24 : 20;
+  const hg = L.liveH < 230 ? 8 : 16;
+  app.innerHTML = `<div class="tab-scr${L.liveH < 230 ? ' lvs' : ''}${L.sw < 200 && L.shape === 'strip' ? ' cmpct' : ''}" style="--op:${L.op}px;--ob:${L.ob}px;--cg:${L.cg}px;--cp:${L.cp}px;--ig:${L.ig}px;--g:${L.g}px;--t:${t}px;--cw:${L.cwid}px;--sw:${L.sw}px;--iz:${iz}px;--lz:${lz}px;--vz:${vz}px;--wz:${wz}px;--ig2:${ig2}px;--vg:${vg}px;--tp:${tp}px;--tr:${tr}px;--tz:${tz}px;--pz:${pz}px;--nz:${nz}px;--sh:${L.sumH}px;--hg:${hg}px">
+    <div class="ttop"><b>${DATE}</b></div>
+    <div class="tgrid" style="grid-template-columns:repeat(${L.cols},minmax(0,1fr));grid-template-rows:repeat(${L.rows},minmax(0,1fr))">${[1, 2, 3, 4].slice(0, n).map((k) => tabletCard(k, L)).join('')}</div>
+    <div class="ttab"><div class="on">${ic('home', 2.2)}홈</div><div>${ic('today', 1.7)}오늘</div><div>${ic('stats', 1.7)}통계</div><div>${ic('gear', 1.7)}설정</div></div></div>`;
+  document.title = `태블릿 ${n}명 ${W}×${H} ${L.cols}×${L.rows} ${L.shape}${L.leftMode ? '/' + L.leftMode : ''} t=${t} ${sz}`;
+  ticker(app);
+}
+
+/* ═════════ 모아보기 ═════════ */
+function index() {
+  document.documentElement.classList.remove('play');
+  const ph = ['phone-home', 'phone-weight', 'phone-today', 'phone-list', 'phone-delete', 'phone-stats-graph', 'phone-stats-list', 'phone-range', 'phone-buttons', 'phone-add-button', 'phone-add-button&kind=num'];
+  const fr = (src, w, h, sc) => `<figure><figcaption><a href="?s=${src}">${src}</a> ${w}×${h}</figcaption><div style="width:${w * sc}px;height:${h * sc}px;overflow:hidden;border-radius:20px"><iframe class="sc" src="?s=${src}" width="${w}" height="${h}" style="transform:scale(${sc})"></iframe></div></figure>`;
+  app.innerHTML = `<div class="idx"><h1>토닥 9판 시안</h1><p>화면마다 ?s=이름 (어두운 화면은 &amp;dark). 태블릿은 ?s=tablet&amp;n=1~4, 창 크기로 가로·세로.</p>
+    <div class="g">${ph.map((s) => fr(s, 375, 812, .8)).join('')}${ph.slice(0, 1).map((s) => fr(s + '&dark', 375, 812, .8)).join('')}</div>
+    <h1 style="margin-top:48px">태블릿</h1><div class="g">${[1, 2, 3, 4].map((n) => fr('tablet&n=' + n, 1180, 820, .5) + fr('tablet&n=' + n, 820, 1180, .5)).join('')}</div></div>`;
+}
+
+/* ═════════ 고르기 ═════════ */
+const wrap = (h) => { app.innerHTML = h; ticker(app); };
+switch (S) {
+  case 'phone-home': wrap(phoneHome()); break;
+  case 'phone-weight': wrap(phoneHome(weightSheet(q.get('unit') === 'g' ? 'g' : 'kg'))); initWeight(app.querySelector('.sheet'), q.get('unit') === 'g' ? 'g' : 'kg'); break;
+  case 'phone-today': wrap(phoneTodayGraph()); dial(document.getElementById('dial')); break;
+  case 'phone-list': wrap(phoneList()); initSwipe(app); break;
+  case 'phone-delete': wrap(phoneList(delDialog(SWIPED), -1)); break;
+  case 'phone-stats-graph': wrap(phoneStats('graph')); initStats(app); break;
+  case 'phone-stats-list': wrap(phoneStats('list')); initStats(app); break;
+  case 'phone-range': wrap(phoneStats('graph', 5, rangeSheet())); drawStats(app); break;
+  case 'phone-buttons': wrap(phoneButtons()); app.querySelectorAll('.sw2').forEach((s) => s.addEventListener('click', () => { s.classList.toggle('on'); s.closest('.row').classList.toggle('off'); })); break;
+  case 'phone-add-button': wrap(phoneButtons(addSheet(q.get('kind') === 'num' ? 2 : 0))); initAdd(app); break;
+  case 'tablet': { const n = Math.max(1, Math.min(4, +(q.get('n') || 2))); tablet(n); addEventListener('resize', () => tablet(n)); break; }
+  default: index();
+}
+
+</script>
+</body>
+</html>
