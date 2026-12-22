@@ -201,3 +201,12 @@ test('시리 새 버튼: 한 번 버튼은 바로 기록, 숫자·숨긴 버튼�
   for (const t of ['하준 이유식', '하준 책', '하준 수영', '하준 목욕 시작', '하준 소변 시작']) assert.equal(say(t).text, '이름이나 항목 확인 필요', t);
   assert.equal(recs().length, 1);
 });
+
+test('parseSay: 말로 받아 적은 마침표는 무시, 세 글자 이름은 성 빼고도 됨', async () => {
+  const { parseSay } = loadGas(makeGoogle({ now: () => T0, kakao: KAKAO }).globals);
+  const babies = [{ id: 'b1', name: '김시영' }, { id: 'b2', name: '김지안' }];
+  assert.equal(parseSay('시영 분유.', babies, []).baby.id, 'b1');
+  assert.equal(parseSay('김지안 대변', babies, []).baby.id, 'b2');
+  assert.equal(parseSay('지안, 수면!', babies, []).item, '수면');
+  assert.equal(parseSay('도 분유', babies, []), null);
+});

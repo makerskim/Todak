@@ -5,7 +5,7 @@
 // 코드를 바꾼 뒤에는 배포 관리 → 수정 → 새 버전을 눌러야 주소가 그대로 유지됩니다.
 const KAKAO_REST_KEY = '';
 const KAKAO_CLIENT_SECRET = '';
-const SERVER_VERSION = '3bd2beead4';
+const SERVER_VERSION = '48226d187d';
 
 // ---- table.gs ----
 // 구글 시트를 표처럼 다루는 도구. 앱스 스크립트(V8)에서 그대로 돌아간다: 모듈 문법 없음.
@@ -985,7 +985,7 @@ const SIRI_ITEMS = ['분유', '모유', '수면', '소변', '대변'];
 const SIRI_ONCE = ['소변', '대변'];
 
 function stripSpace_(s) {
-  return String(s === undefined || s === null ? '' : s).replace(/\s/g, '');
+  return String(s === undefined || s === null ? '' : s).replace(/[\s.,!?~。·]/g, ''); // 말로 받아 적은 글의 마침표·쉼표도 뺌
 }
 
 // 설정에서 더한 버튼 중 시리로 되는 것: 켜진 시간·한 번 버튼. {이름: 종류}
@@ -1005,8 +1005,11 @@ function parseSay(say, babies, buttons) {
   let best = null;
   (babies || []).forEach(function (b) {
     if (b.hidden) return;
-    const name = stripSpace_(b.name);
-    if (!name || text.indexOf(name) !== 0) return;
+    const full = stripSpace_(b.name);
+    // 성 빼고 불러도 됨: "김시영" → "시영"(세 글자 한글 이름)
+    const names = [full].concat(/^[가-힣]{3}$/.test(full) ? [full.slice(1)] : []);
+    const name = names.filter(function (n) { return n && text.indexOf(n) === 0; })[0];
+    if (!name) return;
     const rest = text.slice(name.length);
     let item = null, verb = null;
     if (SIRI_ITEMS.indexOf(rest) >= 0 || custom[rest]) item = rest;
@@ -1015,7 +1018,7 @@ function parseSay(say, babies, buttons) {
       if ((v === '시작' || v === '종료') && custom[it] === 'time') { item = it; verb = v; }
     }
     if (!item) return;
-    if (!best || name.length > stripSpace_(best.baby.name).length) best = { baby: b, item: item, verb: verb, kind: custom[item] || null };
+    if (!best || name.length > best.len) best = { baby: b, item: item, verb: verb, kind: custom[item] || null, len: name.length };
   });
   return best;
 }
