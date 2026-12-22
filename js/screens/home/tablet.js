@@ -5,7 +5,7 @@ import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { hm, clock, dPlus, milestone, durText, relDay, md, ago, dayStart } from '../../time.js';
 import { daySummary } from '../../stats.js';
-import { babyVars, ava, liveOf, doneText, pooText, button, MIN } from './common.js';
+import { babyVars, photoAva, liveOf, doneText, pooText, button, MIN } from './common.js';
 import { homeButtons, itemOf, isTimedItem } from './buttons.js';
 import { plan, sizes, tsize } from './layout.js';
 
@@ -69,10 +69,10 @@ function profile(baby, ctx, S, o = {}) {
   const ms = milestone(baby.birth, now);
   const cel = ms === '오늘 백일' || ms === '오늘 돌';
   return h('div', { class: 'pf' + (o.big ? ' big' : ''), style: o.h ? `height:${o.h}px` : null },
-    ava(baby, onLoad),
+    photoAva(baby, onLoad, editable),
     h('div', {}, h('div', { class: 'bn' }, baby.name),
       h('div', { class: 'bsub' }, h('b', { class: 'num' }, `D+${dPlus(baby.birth, now)}`), o.short ? null : h('span', { class: 'num' + (cel ? ' cel' : '') }, ms))),
-    editable && !o.noMore ? h('button', { type: 'button', class: 'ibtn tap', 'aria-label': '더보기', html: icon('more'), onclick: () => on.more(baby) }) : null);
+  );
 }
 
 /** 진행 중 항목 하나. hero: 가운데 정렬 큰 칸 / inline: 한 줄(왼쪽 글, 오른쪽 버튼) */
@@ -125,8 +125,7 @@ function card(baby, recs, ctx, S, L) {
   if (L.shape === 'stack') inner = h('div', { class: 'cin' }, profile(baby, ctx, S, S.bigProf ? { big: true, h: L.prof } : { h: L.prof }), L.showSum ? totals(baby, recs, ctx.now, L.n === 1 ? 'tall' : '') : null, lv(), tiles);
   else if (L.shape === 'strip') {
     inner = h('div', { class: 'cin' }, h('div', { class: 'strip', style: `height:${L.liveH}px;flex:none` },
-      profile(baby, ctx, S, { noMore: true, short: L.sw < 300 }), lv(),
-      ctx.editable ? h('button', { type: 'button', class: 'ibtn more tap', 'aria-label': '더보기', html: icon('more'), onclick: () => ctx.on.more(baby) }) : null),
+      profile(baby, ctx, S, { short: L.sw < 300 }), lv()),
       L.showSum ? totals(baby, recs, ctx.now) : null, tiles);
   } else if (L.shape === 'side' && L.leftMode === 'wide') {
     inner = h('div', { class: 'cin side' }, h('div', { class: 'colL', style: '--sw:240px' }, profile(baby, ctx, S), totals(baby, recs, ctx.now, 'rows')), h('div', { class: 'colM' }, lv()), tiles);

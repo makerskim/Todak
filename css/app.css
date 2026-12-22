@@ -753,3 +753,10 @@ a.cta{text-decoration:none}
 /* 최근 기록 띠: 언제나 두 줄(1줄 항목·시각, 2줄 값 · 걸린 시간)로 같은 자리에 */
 .baby .now.done .l{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .baby .now.done .val small{font-weight:500;margin-left:10px}
+/* 홈 사진 + 오른쪽 아래 카메라 단추(사진 변경) */
+.pwrap{position:relative;display:inline-flex;flex:none}
+.pcam{position:absolute;right:-2px;bottom:-2px;width:36px;height:36px;border-radius:50%;border:3px solid var(--card);background:var(--ink);color:var(--card);display:grid;place-items:center;padding:0;cursor:pointer}
+.pcam svg{width:18px;height:18px}
+.pcam::after{content:'';position:absolute;inset:-6px}
+.pcam.busy{opacity:.5;pointer-events:none}
+@media (max-width:350px){.pcam{width:30px;height:30px}.pcam svg{width:15px;height:15px}}
