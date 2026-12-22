@@ -1,7 +1,9 @@
 // 아기 카드(9판 14.1·14.3): 머리(사진·이름·D+일), 진행 중 칸(여럿 가능) 또는 최근 기록 칸, 버튼 8개(4×2).
 import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
-import { hm, clock, dPlus, milestone } from '../../time.js';
+import { hm, clock, dPlus, milestone, durText, dayStart } from '../../time.js';
+import { daySummary } from '../../stats.js';
+import * as store from '../../store.js';
 import { babyVars, ava, liveOf, latest, doneText, button } from './common.js';
 import { homeButtons, itemOf } from './buttons.js';
 
@@ -23,6 +25,13 @@ export function babyCard(baby, ctx) {
       type: 'button', class: 'a8 tap' + (live.some((r) => r.item === itemOf(b)) ? ' on' : ''), 'data-item': itemOf(b), disabled: !editable,
       'aria-label': b.name, onclick: () => on.tap(baby, b),
     }, h('span', { class: 'ab', html: icon(b.icon) }), h('span', { class: 'an' }, b.name)))));
+}
+
+/** 오늘 합계 3칸(수유 · 수면 · 기저귀): 사진·이름 바로 아래 */
+function totals(baby, now) {
+  const s = daySummary(store.list(), baby.id, dayStart(now), now);
+  const rows = [['수유', String(s.feedMl), 'ml'], ['수면', s.sleepMin ? durText(s.sleepMin) : '0분', ''], ['기저귀', String(s.diapers), '회']];
+  return h('div', { class: 'sum3' }, rows.map(([a, b, u]) => h('div', {}, h('small', {}, `오늘 ${a}`), h('b', { class: 'num' }, b, u ? h('em', {}, u) : null))));
 }
 
 /** 진행 중: 항목 · 시작 시각 · 큰 타이머 · [종료] 하나 */

@@ -39,16 +39,16 @@
 .lvw{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--lvg,8px)}
 .lv{border-radius:20px;background:var(--tint);min-height:0;min-width:0;position:relative}
 .lv.done{background:var(--well)}
-.lv .lh{font-size:15px;font-weight:600;color:var(--cink);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.lv .lh{font-size:clamp(17px,calc(var(--tz) * .6),24px);font-weight:600;color:var(--cink);display:flex;align-items:center;gap:8px;white-space:nowrap}
 .lv .lh i{width:8px;height:8px;border-radius:50%;background:var(--c);animation:pulse 1.6s ease-out infinite}
-.lv .lh span{color:color-mix(in srgb,var(--sub) 70%,var(--ink));font-weight:500}
+.lv .lh span{color:var(--ink);font-weight:600}
 .lv.done .lh{color:var(--ink)}
 .lv .tm{font-size:var(--tz);font-weight:700;letter-spacing:-.03em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lv .tm small{font-size:calc(var(--tz) * .4);font-weight:600;color:var(--sub);margin-left:4px;letter-spacing:0}
 .lv .tm.hot{color:var(--del-ink)}
 .lv .tm.idle{font-size:20px;color:var(--sub);letter-spacing:-.02em}
 .lv .tm.txt{font-size:calc(var(--tz) * .5);font-weight:600;line-height:1.3;letter-spacing:0;white-space:normal;max-width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
-.lv .sub{font-size:15px;font-weight:500;color:var(--sub);white-space:nowrap}
+.lv .sub{font-size:16px;font-weight:500;color:var(--sub);white-space:nowrap}
 .lv .bt{display:flex;gap:8px}
 .lv .btn{height:52px;min-width:136px;padding:0 24px;border-radius:16px;display:grid;place-items:center;font-size:17px;font-weight:700;white-space:nowrap;cursor:pointer;transition:transform .15s}
 .lv .btn:active{transform:scale(.95)}
@@ -57,11 +57,15 @@
 .lv .btn:disabled{opacity:.45;cursor:default}
 .lv.lvh{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:var(--hg,16px);padding:20px}
 .lv.lvh .tm{margin:4px 0}
+/* 큰 칸: 시작·끝 시각도 잘 보이게 크게 */
+.lv.lvh .lh{font-size:clamp(19px,calc(var(--tz) * .46),28px);gap:.45em}
+.lv.lvh .lh span{color:var(--ink);font-weight:600}
+.lv.lvh .sub{font-size:clamp(15px,calc(var(--tz) * .22),22px)}
 .lv.inline{flex:1;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 20px}
 .lv.inline .l{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-.lv.inline .lh{font-size:13px}
+.lv.inline .lh{font-size:14px}
 .lv.inline .btn{height:48px;min-width:96px;font-size:16px}
-.lv.inline .sub{font-size:13px}
+.lv.inline .sub{font-size:14px}
 .lv.inline .tm small{font-size:14px}
 .lv.inline .tm{font-size:var(--tz)}
 /* 좁은 칸: 글자를 칸 너비에 맞춤(끝난 기록 "2시간 20분"은 두 줄 허용) — 버튼 뒤로 넘치지 않게 */
@@ -82,29 +86,29 @@
 /* 오늘 합계 */
 .sm3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--g);flex:none}
 .sm3 div{border-radius:16px;background:var(--well);padding:10px 12px;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;height:var(--sh,64px)}
-.sm3 small{font-size:12px;font-weight:600;color:var(--sub);white-space:nowrap}
-.sm3 b{font-size:17px;font-weight:700;white-space:nowrap;letter-spacing:-.02em}
-.sm3 b em{font-style:normal;font-size:12px;font-weight:600;color:var(--sub);margin-left:3px;letter-spacing:0}
+.sm3 small{font-size:16px;font-weight:600;color:var(--sub);white-space:nowrap}
+.sm3 b{font-size:23px;font-weight:700;white-space:nowrap;letter-spacing:-.02em}
+.sm3 b em{font-style:normal;font-size:15px;font-weight:600;color:var(--sub);margin-left:3px;letter-spacing:0}
 .sm3.col{grid-template-columns:1fr;flex:1}
 .sm3.col div{height:auto;padding:16px 20px;gap:6px}
-.sm3.col small,.sm3.tall small{font-size:13px}
-.sm3.col b,.sm3.tall b{font-size:30px}
+.sm3.col small,.sm3.tall small{font-size:17px}
+.sm3.col b,.sm3.tall b{font-size:34px}
 .sm3.col b em,.sm3.tall b em{font-size:15px}
 .sm3.tall div{height:112px;padding:16px 20px;gap:6px}
 .sm3.rows{grid-template-columns:1fr;flex:1;gap:0;background:var(--well);border-radius:16px;padding:4px 14px}
 .sm3.rows div{height:auto;flex-direction:row;justify-content:space-between;align-items:center;background:none;border-radius:0;padding:0;border-bottom:1px solid var(--line)}
 .sm3.rows div:last-child{border-bottom:0}
-.sm3.rows b{font-size:15px}
-.sm3.rows small{font-size:13px}
+.sm3.rows b{font-size:24px}
+.sm3.rows small{font-size:17px}
 /* 정사각 타일 */
 .tiles{display:grid;grid-template-columns:repeat(4,var(--t));grid-auto-rows:var(--t);gap:var(--g);flex:none;justify-content:center}
 .tl8{border-radius:var(--tr,20px);background:var(--well);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-width:0;padding:var(--tp,8px);cursor:pointer;transition:transform .15s ease}
 .tl8:active{transform:scale(.95)}
 .tl8 .ab{display:grid;place-items:center;flex:none}
 .tl8 svg{width:var(--iz);height:var(--iz);flex:none}
-.tl8 b{font-size:var(--lz);font-weight:600;white-space:nowrap;margin-top:var(--ig2,6px);line-height:1.25}
+.tl8 b{font-size:var(--lz);font-weight:700;white-space:nowrap;margin-top:var(--ig2,6px);line-height:1.25}
 .tl8 .v{font-size:var(--vz);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;margin-top:var(--vg,6px);line-height:1.3}
-.tl8 .w{font-size:var(--wz);font-weight:500;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.3}
+.tl8 .w{font-size:var(--wz);font-weight:600;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.3}
 .tl8 .v.txt{font-weight:500}
 .tl8 .v.hot{color:var(--del-ink)}
 .tl8.on{background:var(--cs);color:#fff}
@@ -157,3 +161,29 @@
 }
 .ttop .dhead{gap:14px}
 .ttop .dhead .dd{color:var(--sub);font-weight:600}
+/* 최근 기록 칸: 항목·시각·걸린 시간을 같은 크기로, 항목과 걸린 시간만 굵게 */
+.lv.done .lh,.lv.done .tm:not(.idle):not(.txt){font-size:clamp(20px,calc(var(--tz) * .62),34px);letter-spacing:-.01em;line-height:1.25}
+.lv.done .lh{font-weight:700;color:var(--ink)}
+.lv.done .lh span{font-weight:500;color:var(--ink)}
+.lv.done .tm small{font-size:1em;font-weight:700;color:var(--ink);margin-left:1px}
+/* 프로필: 사진·이름 사이 띄우고, D+·백일 글자를 크게 */
+.pf{gap:20px}
+.pf .bsub{font-size:17px;margin-top:8px;gap:12px}
+.pf .bsub b{font-size:21px}
+.pf.big{gap:16px}
+.pf.big .bsub{font-size:18px;margin-top:8px}
+.pf.big .bsub b{font-size:23px}
+.tiles.fill{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* D+·백일 더 크게 */
+.pf .bsub{font-size:19px;gap:14px}
+.pf .bsub b{font-size:26px}
+.pf.big .bsub{font-size:22px}
+.pf.big .bsub b{font-size:30px}
+/* 진행 중 칸: 항목·시작 시각 크게 */
+.lv:not(.done) .lh{font-size:clamp(20px,calc(var(--tz) * .55),28px);gap:10px}
+.lv:not(.done) .lh i{width:10px;height:10px}
+/* 세로 태블릿 2명(머리 줄 한 줄): 칸이 좁아 글자를 한 단계 작게, 잘리지 않게 */
+.strip .pf .bsub{font-size:17px}
+.strip .pf .bsub b{font-size:24px}
+.strip .lv.done .lh,.strip .lv.done .tm:not(.idle):not(.txt){font-size:19px}
+.strip .lv:not(.done) .lh{font-size:17px}

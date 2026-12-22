@@ -5,7 +5,7 @@
    모서리: 12 칩 · 16 버튼 · 24 카드 · 32 시트
    색: 아기 구분(파랑·주황)과 '지금'(빨강)만 색을 쓴다 */
 :root{
-  --bg:#F4F5F7; --card:#FFFFFF; --ink:#191B20; --sub:#6B707A; --faint:#C3C6CC; --line:#ECEDF0; --well:#F4F5F7;
+  --bg:#F4F5F7; --card:#FFFFFF; --ink:#191B20; --sub:#565B64; --faint:#C3C6CC; --line:#ECEDF0; --well:#F4F5F7;
   --b1:#3366E6; --b1-solid:#3366E6; --b1-tint:#EBF0FD; --b1-ink:#2450C2;
   --b2:#E86A32; --b2-solid:#B8521F; --b2-tint:#FDF0E9; --b2-ink:#B4481A;
   /* 고를 수 있는 다른 아기 색(초록·분홍·갈색): 흰 글자·진한 글자 모두 4.5:1 이상 */
@@ -19,7 +19,7 @@
 /* 시안의 .dark 클래스 → 휴대폰의 어두운 모드 */
 @media (prefers-color-scheme:dark){
 :root{
-  --bg:#111215; --card:#1B1C21; --ink:#F1F2F4; --sub:#A4A8B1; --faint:#4B4E56; --line:#2A2C33; --well:#24262C;
+  --bg:#111215; --card:#1B1C21; --ink:#F1F2F4; --sub:#B6BAC2; --faint:#4B4E56; --line:#2A2C33; --well:#24262C;
   --b1:#5F86F2; --b1-solid:#3D66D6; --b1-tint:#1C2538; --b1-ink:#A9C0FA;
   --b2:#E07848; --b2-solid:#B8521F; --b2-tint:#2F2019; --b2-ink:#F4AE8C;
   --b3:#1F9D6B; --b3-solid:#177A53; --b3-tint:#1B2B2A; --b3-ink:#5CC79A;
