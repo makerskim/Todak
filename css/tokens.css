@@ -17,8 +17,9 @@
   --lift:0 1px 2px rgba(25,27,32,.04),0 4px 16px -6px rgba(25,27,32,.08);
 }
 /* 시안의 .dark 클래스 → 휴대폰의 어두운 모드 */
+/* 어두운 모드: 설정 → 화면이 '블랙'이면 항상, '자동'이면 기기 설정을 따름, '화이트'면 항상 밝게 */
 @media (prefers-color-scheme:dark){
-:root{
+:root:not([data-theme=light]){
   --bg:#111215; --card:#1B1C21; --ink:#F1F2F4; --sub:#B6BAC2; --faint:#4B4E56; --line:#2A2C33; --well:#24262C;
   --b1:#5F86F2; --b1-solid:#3D66D6; --b1-tint:#1C2538; --b1-ink:#A9C0FA;
   --b2:#E07848; --b2-solid:#B8521F; --b2-tint:#2F2019; --b2-ink:#F4AE8C;
@@ -28,3 +29,14 @@
   --now:#FF6B6F; --del-ink:#FF7A7E; --up:#5FD394; --lift:none;
 }
 }
+:root[data-theme=dark]{color-scheme:dark;
+  --bg:#111215; --card:#1B1C21; --ink:#F1F2F4; --sub:#B6BAC2; --faint:#4B4E56; --line:#2A2C33; --well:#24262C;
+  --b1:#5F86F2; --b1-solid:#3D66D6; --b1-tint:#1C2538; --b1-ink:#A9C0FA;
+  --b2:#E07848; --b2-solid:#B8521F; --b2-tint:#2F2019; --b2-ink:#F4AE8C;
+  --b3:#1F9D6B; --b3-solid:#177A53; --b3-tint:#1B2B2A; --b3-ink:#5CC79A;
+  --b4:#C2458A; --b4-solid:#C2458A; --b4-tint:#2F212E; --b4-ink:#E58BBE;
+  --b5:#8A6A3D; --b5-solid:#8A6A3D; --b5-tint:#282524; --b5-ink:#C9A777;
+  --now:#FF6B6F; --del-ink:#FF7A7E; --up:#5FD394; --lift:none;
+}
+:root[data-theme=light]{color-scheme:light}
+

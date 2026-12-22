@@ -88,6 +88,8 @@ export async function afterLogin(res, how) {
   setKey(res.k);
   // 이 기기에서 카카오로 들어온 가족이면 기억: 다음 첫 화면에도 [카카오로 시작]을 보여 줌
   // 이 기기에서 실제로 카카오로 들어왔으면 기억(다음 첫 화면에 [카카오로 시작]), 구글로 들어왔으면 지움. 연결 코드는 그대로.
+  // 다른 기기에서 이미 이름을 정했으면 이 기기에서도 이름 창을 띄우지 않음
+  try { if (res && res.named && res.me) ls().setItem('bl.named.' + res.me.id, '1'); } catch (e) { /* 무시 */ }
   try { if (how === 'kakao') ls().setItem('bl.kakao2', '1'); else if (how === 'google') ls().removeItem('bl.kakao2'); } catch (e) { /* 무시 */ }
   store.clearSaved(); // 다른 사람의 사본이 남아 있지 않게
   store.reset();

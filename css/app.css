@@ -612,7 +612,8 @@ a.cta{text-decoration:none}
 .sw2::before{content:"";position:absolute;left:2px;top:7px;width:48px;height:30px;border-radius:999px;background:var(--faint);transition:background .25s}
 .sw2::after{content:"";position:absolute;left:5px;top:10px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .25s cubic-bezier(.32,.72,0,1)}
 .sw2.on::before{background:var(--ink)}
-@media (prefers-color-scheme:dark){.sw2.on::after{background:var(--card)}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .sw2.on::after{background:var(--card)}}
+:root[data-theme=dark] .sw2.on::after{background:var(--card)}
 .sw2.on::after{transform:translateX(18px)}
 .sw2:disabled{cursor:default;opacity:.6}
 .newtag{font-size:13px;font-weight:700;color:var(--card);background:var(--ink);padding:2px 7px;border-radius:999px;margin-left:6px}
@@ -833,3 +834,8 @@ a.cta{text-decoration:none}
   .pg.duo .baby .acts8{gap:10px}
   .pg.duo .acts8 .a8{font-size:clamp(15px,1.9dvh,18px)}
 }
+
+/* 설정 → 화면 모드 줄: 오른쪽에 자동·화이트·블랙 고르기 */
+.row.theme .seg{width:auto;min-width:196px;margin:0 0 0 auto;flex:none;box-shadow:none;background:var(--well)}
+.row.theme .seg>*{font-size:14px;padding:0 10px;min-height:40px}
+@media (max-width:350px){.row.theme .seg{min-width:168px}.row.theme .seg>*{padding:0 6px}}
