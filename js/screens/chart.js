@@ -37,7 +37,9 @@ export function drawChart(svg, series, spec, W) {
   const X = (day) => (d1 > d0 ? L + (day - d0) / (d1 - d0) * wid : L + wid);
   const Y = (v) => H - (v - lo) / (hi - lo) * (H - 12);
   let s = '';
-  for (const v of niceTicks(lo, hi, spec.unit)) s += `<line x1="${L}" x2="${W - PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text ${FONT} x="0" y="${Y(v) + 4}" font-size="12" font-weight="500" fill="var(--sub)">${esc(spec.tick(v))}</text>`;
+  // 경고선 글자(빨강)와 같은 높이(14px 안)의 눈금 글자는 쓰지 않음: 두 글자가 겹쳐 번져 보였음
+  const nearLine = (v) => spec.line != null && Math.abs(Y(v) - Y(spec.line)) < 14;
+  for (const v of niceTicks(lo, hi, spec.unit)) s += `<line x1="${L}" x2="${W - PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/>` + (nearLine(v) ? '' : `<text ${FONT} x="0" y="${Y(v) + 4}" font-size="12" font-weight="500" fill="var(--sub)">${esc(spec.tick(v))}</text>`);
   if (spec.line != null) s += `<line x1="${L}" x2="${W - PR}" y1="${Y(spec.line)}" y2="${Y(spec.line)}" stroke="var(--del-ink)" stroke-dasharray="4 4" stroke-width="1.5"/><text ${FONT} x="0" y="${Y(spec.line) + 4}" font-size="12" font-weight="600" fill="var(--del-ink)">${esc(spec.tick(spec.line))}</text>`;
   const ends = [];
   series.forEach((ln) => {

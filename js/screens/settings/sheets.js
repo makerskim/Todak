@@ -6,6 +6,8 @@ import { toast } from '../../ui/toast.js';
 import { call, getEndpoint } from '../../api.js';
 import * as store from '../../store.js';
 import { sheet, button } from '../home/common.js';
+import { qrSvg } from '../../ui/qr.js';
+import * as auth from '../../auth.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 export const ERR = {
@@ -82,6 +84,27 @@ export function inviteSheet() {
   return s;
 }
 
+/** 다른 기기에서 열기: 이 기록의 주소가 든 링크(QR + 공유·복사). 새 기기에서 열고 카카오로 시작하면 같은 사람으로 들어옴 */
+export function openLinkSheet() {
+  const url = auth.openLink();
+  const canShare = typeof navigator.share === 'function';
+  let sending = false;
+  const share = async () => {
+    if (sending) return; sending = true;
+    try { await navigator.share({ title: '토닥', url }); } catch (e) { /* 공유 창을 닫음 */ }
+    sending = false;
+  };
+  const copy = async () => { toast((await copyText(url)) ? '링크 복사' : '복사 안 됨'); };
+  const s = sheet(null, h('div', { class: 'olink' }, head('다른 기기에서 열기', '휴대폰 카메라로 찍기 → 카카오로 시작'),
+    h('div', { class: 'qr', 'data-qr': '', html: qrSvg(url, { label: '다른 기기에서 열기 QR 코드' }) }),
+    h('div', { class: 'inv-link num', 'data-open-link': '' }, url),
+    h('div', { class: 'row2' },
+      canShare ? button('cta ink tap', '공유', share) : null,
+      button(canShare ? 'cta soft tap' : 'cta ink tap', '복사', copy))));
+  if (!canShare) s.el.querySelector('.row2').classList.add('one');
+  return s;
+}
+
 /** 가족 한 명: 권한 고르기 [관리자|기록|보기] + [내보내기](내 줄은 없음). 고르면 바로 저장. */
 export function memberSheet(m, { self, onRemove }) {
   const ROLES = ['관리자', '기록', '보기'];
@@ -108,25 +131,70 @@ export function applyMember(member) {
   store.changed();
 }
 
-/** 내 이름 창 */
-export function nameSheet(cur) {
-  const inp = h('input', { class: 'inp', type: 'text', maxlength: '20', 'aria-label': '내 이름', value: cur, autocomplete: 'off' });
+/** 아기와의 관계로 이름 고르기: 칩 → "하준·서아 아빠"(아기가 없거나 20자가 넘으면 관계만) */
+export const RELATIONS = ['아빠', '엄마', '할머니', '할아버지', '이모', '삼촌', '고모', '도우미'];
+export function relationName(rel) {
+  const names = store.state.babies.filter((b) => !b.hidden).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((b) => b.name);
+  const full = names.length ? `${names.join('·')} ${rel}` : rel;
+  return full.length <= 20 ? full : rel;
+}
+const relOf = (name) => RELATIONS.find((r) => name === r || name.endsWith(' ' + r)) || '';
+// 이 휴대폰에 사람마다 저장: 이름을 골랐는지(bl.named.<id>), 고른 관계(bl.rel.<id>, 직접 입력이면 없음)
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* 저장 못 함 */ } };
+
+/** 이름 창(가운데 뜨는 창): 관계 칩([직접 입력] 포함) + 글 칸(미리 보기 겸 직접 입력) + [나중에|취소][저장] */
+export function nameSheet(cur, { first = false } = {}) {
+  const me = store.state.me;
+  const inp = h('input', { class: 'inp', type: 'text', maxlength: '20', 'aria-label': '내 이름', value: cur, autocomplete: 'off', enterkeyhint: 'done' });
   const slot = h('div', { class: 'msgline', role: 'alert' });
-  let busy = false;
+  let busy = false, rel = relOf(cur);
+  const chips = [...RELATIONS, '직접 입력'].map((r) => h('button', { type: 'button', class: 'tap', 'data-rel': r, onclick: () => pick(r) }, r));
+  const paint = () => chips.forEach((c) => { const on = rel ? c.dataset.rel === rel : c.dataset.rel === '직접 입력' && document.activeElement === inp; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', String(on)); });
+  function pick(r) {
+    if (r === '직접 입력') { rel = ''; inp.value = ''; inp.focus(); } else { rel = r; inp.value = relationName(r); }
+    slot.textContent = ''; paint();
+  }
+  inp.addEventListener('input', () => { rel = relOf(inp.value.trim()); paint(); });
+  inp.addEventListener('focus', paint);
   const save = async () => {
     const name = inp.value.trim();
     if (!name) { slot.textContent = ERR.bad_name; return; }
     if (busy) return; busy = true;
     try {
       const r = await call('me.rename', { name });
-      if (s.close(true)) applyMember(r.me);
+      if (s.close(true)) {
+        if (me) { lsSet('bl.named.' + me.id, '1'); lsSet('bl.rel.' + me.id, rel && name === relationName(rel) ? rel : null); }
+        applyMember(r.me);
+      }
     } catch (e) { slot.textContent = errText(e); }
     busy = false;
   };
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
-  const s = sheet(null, h('div', {}, head('내 이름'), inp, slot, button('cta ink tap', '저장', save, { style: 'margin-top:12px' })));
-  setTimeout(() => inp.focus(), 50);
+  const s = sheet(null, h('div', { class: 'namesh' }, head(first ? '가족에게 보일 이름' : '내 이름', '아기와의 관계 고르기'),
+    h('div', { class: 'chips rel', role: 'group', 'aria-label': '관계' }, chips), inp, slot,
+    h('div', { class: 'row2' }, button('cta soft tap', first ? '나중에' : '취소', () => s.close()), button('cta ink tap', '저장', save))));
+  s.el.classList.add('dlg', 'namedlg');
+  paint();
   return s;
+}
+
+/** 로그인 직후(모든 길): 이 사람이 이 휴대폰에서 아직 이름을 고르지 않았으면 이름 창. [나중에]면 다음 로그인 때 다시 */
+export function askName() {
+  const me = store.state.me;
+  if (!me || lsGet('bl.named.' + me.id)) return null;
+  return nameSheet(me.name || '', { first: true });
+}
+auth.onLoggedIn(() => { setTimeout(askName, 0); });
+
+/** 아기를 추가·수정한 뒤: 관계 칩으로 고른 이름이면 "하준·서아 아빠"로 맞춤(직접 입력한 이름은 그대로) */
+export async function syncRelationName() {
+  const me = store.state.me;
+  const rel = me && lsGet('bl.rel.' + me.id);
+  if (!rel) return;
+  const name = relationName(rel);
+  if (name === me.name) return;
+  try { applyMember((await call('me.rename', { name })).me); } catch (e) { /* 다음에 다시 */ }
 }
 
 const hhmm = (v) => { const [a, b] = String(v).split(':').map(Number); return { hh: a || 0, mm: b || 0 }; };

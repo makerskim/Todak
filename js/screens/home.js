@@ -28,7 +28,7 @@ const on = {
 function render() {
   queued = false;
   if (!root) return;
-  if (sheetOpen()) { dirty = true; return; }
+  if (sheetOpen() && root.firstChild) { dirty = true; return; } // 처음 그리기는 창(로그인 직후 이름 창)이 떠 있어도 함
   dirty = false;
   const now = Date.now();
   lastMin = Math.floor(now / MIN);

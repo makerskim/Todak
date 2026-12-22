@@ -34,7 +34,11 @@ function mountSetup(el, params = {}) {
       h('h3', {}, '준비 중'), err,
       h('button', { type: 'button', class: 'lnk', onclick: () => showView('login') }, '처음으로')));
     run(async () => {
-      await auth.completeSetup(params.code, '');
+      try { await auth.completeSetup(params.code, ''); } catch (e) {
+        // 이미 관리자가 있는 기록: 새 기록 화면에 남기지 않고 로그인 화면으로(카카오로 시작을 다시 누르면 들어감)
+        if (e.err === 'already_setup') { clearProgress(); showView('login', { err: 'already_setup' }); return; }
+        throw e;
+      }
       clearProgress(); // 구글로 만든 진행 상황은 다 씀
       showView('baby-edit');
     })();

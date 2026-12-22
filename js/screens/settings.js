@@ -1,4 +1,4 @@
-// 설정(시안 ⑩): 아기, 가족, 기록, 내 정보. 사본이 바뀌면(권한 변경 포함) 다시 그림. 창이 떠 있으면 닫힌 뒤.
+// 설정(시안 ⑩): 아기, 가족, 기록, 기기(다른 기기에서 열기 · 홈 화면 앱 연결 코드), 내 정보. 사본이 바뀌면(권한 변경 포함) 다시 그림. 창이 떠 있으면 닫힌 뒤.
 import { registerScreen, showView } from '../shell.js';
 import * as store from '../store.js';
 import * as outbox from '../outbox.js';
@@ -9,7 +9,7 @@ import { icon, brand } from '../ui/icons.js';
 import { toast } from '../ui/toast.js';
 import { dPlus } from '../time.js';
 import { ava, babyVars, sheetOpen, setOnSheetClosed } from './home/common.js';
-import { inviteSheet, memberSheet, nameSheet, nightSheet, confirmSheet, applyMember, errText } from './settings/sheets.js';
+import { inviteSheet, memberSheet, nameSheet, nightSheet, confirmSheet, openLinkSheet, applyMember, errText } from './settings/sheets.js';
 import { homeButtons } from './home/buttons.js';
 import './settings/buttons.js';
 import { initServerRow, serverRows } from './settings/server.js';
@@ -74,7 +74,7 @@ async function makeCode() {
 
 function render() {
   if (!root) return;
-  if (sheetOpen()) { dirty = true; return; }
+  if (sheetOpen() && root.firstChild) { dirty = true; return; } // 처음 그리기는 창(로그인 직후 이름 창)이 떠 있어도 함
   dirty = false;
   const now = Date.now();
   const babies = [...store.state.babies].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -101,11 +101,15 @@ function render() {
       h('button', { type: 'button', class: 'row', 'data-row': 'buttons', onclick: () => showView('buttons') }, h('span', { class: 'ri', html: icon('blocks') }), '버튼', h('span', { class: 'v num' }, `${homeButtons().length}개`, h('span', { html: chev() }))),
       canWrite() ? h('button', { type: 'button', class: 'row', 'data-row': 'siri', onclick: () => showView('siri') }, h('span', { class: 'ri', html: icon('mic') }), '시리', h('span', { class: 'v' }, '설정', h('span', { html: chev() }))) : null,
       isAdmin() ? serverRows() : null),
+    // 다른 기기: 새 휴대폰·컴퓨터는 링크(QR)로, 같은 휴대폰의 홈 화면 앱은 6자리 코드로
+    group('기기'),
+    h('div', { class: 'list', 'data-group': '기기' },
+      h('button', { type: 'button', class: 'row', 'data-row': 'open', onclick: () => openLinkSheet() }, h('span', { class: 'ri', html: icon('qr') }), '다른 기기에서 열기', h('span', { class: 'v' }, h('span', { html: chev() }))),
+      h('button', { type: 'button', class: 'row', 'data-row': 'code', onclick: makeCode }, h('span', { class: 'ri', html: icon('phone') }), '홈 화면 앱 연결 코드', h('span', { class: 'v' }, liveCode ? '' : '만들기', liveCode ? null : h('span', { html: chev() }))),
+      liveCode ? h('div', { class: 'row code', 'data-code': liveCode.value }, h('b', { class: 'num' }, liveCode.value), h('span', { class: 'v num', 'data-left': '' }, mmss(liveCode.until - now))) : null),
     group('내 정보'),
     h('div', { class: 'list', 'data-group': '내 정보' },
       h('button', { type: 'button', class: 'row', 'data-row': 'name', onclick: () => nameSheet((me() && me().name) || '') }, '내 이름', h('span', { class: 'v strong' }, (me() && me().name) || '', h('span', { html: chev() }))),
-      h('button', { type: 'button', class: 'row', 'data-row': 'code', onclick: makeCode }, '홈 화면 앱 연결 코드', h('span', { class: 'v' }, liveCode ? '' : '만들기', liveCode ? null : h('span', { html: chev() }))),
-      liveCode ? h('div', { class: 'row code', 'data-code': liveCode.value }, h('b', { class: 'num' }, liveCode.value), h('span', { class: 'v num', 'data-left': '' }, mmss(liveCode.until - now))) : null,
       h('button', { type: 'button', class: 'row', 'data-row': 'logout', onclick: () => leave(true) }, '로그아웃'),
       h('button', { type: 'button', class: 'row', 'data-row': 'switch', onclick: () => leave(false) }, '다른 기록으로 바꾸기'))));
 }
