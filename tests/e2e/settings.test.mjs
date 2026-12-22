@@ -77,7 +77,7 @@ test('설정 화면: 그룹 5개, 아기 줄(남아 · D+49), 가족 줄과 권�
   assert.equal(await sheetLink.locator('.v').innerText(), '열기');
   assert.equal(await page.locator('[data-row=siri] .v').innerText(), '설정');
   assert.deepEqual(await page.locator('[data-group="기기"] .row').evaluateAll((els) => els.map((e) => e.textContent.trim())), ['다른 기기에서 열기', '홈 화면 앱 연결 코드만들기']);
-  assert.deepEqual(await page.locator('[data-group="내 정보"] .row').evaluateAll((els) => els.map((e) => e.firstChild.textContent)), ['내 이름', '로그아웃', '다른 기록으로 바꾸기']);
+  assert.deepEqual(await page.locator('[data-group="내 정보"] .row').evaluateAll((els) => els.map((e) => [[...e.childNodes].find((n) => n.nodeType === 3).textContent, !!e.querySelector('.ri svg')])), [['내 이름', true], ['로그아웃', true], ['다른 기록으로 바꾸기', true]]);
   assert.equal(await page.locator('[data-row=name] .v').innerText(), '엄마');
   void dad;
   await noHScroll(page);

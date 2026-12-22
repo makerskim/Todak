@@ -153,7 +153,7 @@ function listCard(c, model) {
   const el = h('div', { class: 'card lst', 'data-card': c.key });
   el.append(h('div', { class: 'ch' }, h('span', { class: 'ci', html: icon(c.ic) }), c.title));
   if (!rows.some((r) => r.has[c.key])) { el.append(none()); return el; }
-  const tbl = h('div', { class: 'tbl num', style: `--cols:${rows.length}` });
+  const tbl = h('div', { class: 'tbl num' + (rows.length > 2 ? ' many' : ''), style: `--cols:${rows.length}` });
   tbl.append(h('div', { class: 'r h' }, h('span'), rows.map((r) => h('b', { style: babyVars(r.baby), class: 'bn', 'data-baby': r.baby.id }, r.baby.name))));
   for (const [label, fn, flag] of c.rows) {
     const cells = rows.map((row) => {
@@ -182,7 +182,7 @@ function otherCard(btn, model) {
   const { rows } = model;
   const el = h('div', { class: 'card lst', 'data-card': 'c:' + btn.name });
   el.append(h('div', { class: 'ch' }, h('span', { class: 'ci', html: icon(btn.icon) }), `그 외 · ${btn.name}`));
-  const tbl = h('div', { class: 'tbl num', style: `--cols:${rows.length}` });
+  const tbl = h('div', { class: 'tbl num' + (rows.length > 2 ? ' many' : ''), style: `--cols:${rows.length}` });
   tbl.append(h('div', { class: 'r h' }, h('span'), rows.map((r) => h('b', { style: babyVars(r.baby), class: 'bn', 'data-baby': r.baby.id }, r.baby.name))));
   const lines = [['횟수', (c) => times(c.count)], ['하루 횟수', (c) => (c.perDay ? times(c.perDay) : '<0.1회')]];
   if (btn.kind === 'time') lines.push(['총 시간', (c) => dur(c.totalMin)]);

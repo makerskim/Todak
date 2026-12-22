@@ -33,7 +33,7 @@ test('구글 클라이언트 ID가 비어 있으면 구글 버튼 없이 시트 
   } finally { await ctx.close(); }
 });
 
-test('구글로 시트 만들기: 구글 연결 → 시트·서버 → 허용하기(새 창) → 카카오로 시작 → 아기 추가', async () => {
+test('구글로 시트 만들기: 구글 연결 → 시트·서버 → 허용(새 창) → 카카오로 시작 → 아기 추가', async () => {
   const fresh = await startServer(); // 아직 관리자가 없는 새 서버
   const { ctx, page, errors } = await phone();
   try {
@@ -53,8 +53,8 @@ test('구글로 시트 만들기: 구글 연결 → 시트·서버 → 허용하
     await page.getByLabel('시트 주소').waitFor();
     await page.getByRole('button', { name: '뒤로' }).click();
     await go.click();
-    await btn(page, '허용하기').waitFor();
-    assert.match(await current(page), /허용하기/);
+    await btn(page, '허용').waitFor();
+    assert.match(await current(page), /허용/);
     assert.equal(await page.locator('.gsteps li.done').count(), 2);
     await shot(page, 'google-setup-3-allow.png');
     // 구글에 보낸 요청: 순서와 토큰, 서버 코드에 카카오 키
@@ -71,8 +71,8 @@ test('구글로 시트 만들기: 구글 연결 → 시트·서버 → 허용하
     // 허용 전에는 넘어가지 않음 → [확인]은 "허용 필요"
     await btn(page, '확인').click();
     await page.getByText('허용 필요').waitFor();
-    // 허용하기: 새 창에 주소가 열리고(구글 허용 화면 자리) 연결 완료 페이지
-    const [popup] = await Promise.all([ctx.waitForEvent('page'), btn(page, '허용하기').click()]);
+    // 허용: 새 창에 주소가 열리고(구글 허용 화면 자리) 연결 완료 페이지
+    const [popup] = await Promise.all([ctx.waitForEvent('page'), btn(page, '허용').click()]);
     await popup.waitForLoadState();
     assert.equal(popup.url(), execUrl);
     await popup.getByText('토닥 연결 완료').waitFor();
@@ -146,7 +146,7 @@ test('처음부터 다시: 남은 진행 상황(지워진 시트)으로 막혀�
     assert.equal(await btn(page, '처음부터 다시').count(), 0);
     fresh.setNeedAllow(true);
     await btn(page, '구글로 시트 만들기').click();
-    await btn(page, '허용하기').waitFor();
+    await btn(page, '허용').waitFor();
     assert.equal(calls.filter((c) => c.key === `POST ${SHEETS}`).length, 1);
     assert.equal(calls.filter((c) => c.key === `POST ${SCRIPT}`).at(-1).body.parentId, 'sheet-t');
     // 허용 단계(막다른 곳이던 곳)에서도 두 링크가 있고, 처음부터 다시는 저장된 주소까지 지움

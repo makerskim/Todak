@@ -13,11 +13,13 @@ let extras = null;
 export function setMoreExtras(fn) { extras = typeof fn === 'function' ? fn : null; }
 
 const ITEMS = ['유축수유', '유축', '약', '키', '메모'];
+const MORE_ICON = { 유축수유: 'bottle2', 유축: 'breast', 약: 'pill', 키: 'ruler', 메모: 'note', '지난 기록 추가': 'today' };
 
 export function openMore(baby) {
   const now = Date.now();
   const more = extras ? (extras(baby) || []) : [];
-  const row = (label, fn) => h('button', { type: 'button', class: 'f tap', onclick: () => { if (s.close(true)) setTimeout(fn, 200); } }, h('b', {}, label), h('span', { class: 'mc', html: icon('chev') }));
+  const row = (label, fn) => h('button', { type: 'button', class: 'f tap', onclick: () => { if (s.close(true)) setTimeout(fn, 200); } },
+    h('span', { class: 'mi', html: icon(MORE_ICON[label] || 'plus') }), h('b', {}, label), h('span', { class: 'mc', html: icon('chev') }));
   const s = sheet(baby, h('div', { class: 'more' }, head(baby, `${baby.name} 더보기`, hm(now)),
     h('div', { class: 'fields' }, ITEMS.map((it) => row(it, () => OPEN[it](baby))), more.map((x) => row(x.label, () => x.run(baby))))));
 }

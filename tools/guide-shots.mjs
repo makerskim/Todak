@@ -43,7 +43,7 @@ async function phone() {
 const btn = (page, name) => page.getByRole('button', { name, exact: true });
 
 try {
-  // 새 가족: 로그인 → 새 기록 → (스위치) → 허용하기 → 연결 완료 → 카카오로 시작 → 아기 추가
+  // 새 가족: 로그인 → 새 기록 → (스위치) → 허용 → 연결 완료 → 카카오로 시작 → 아기 추가
   const srv = await startServer();
   const execUrl = srv.macroUrl('dep-guide');
   srv.setNeedAllow(true);
@@ -65,10 +65,10 @@ try {
   await save(page, 'start-4-switch');
   off = false;
   await btn(page, '다시 시도').click();
-  await btn(page, '허용하기').waitFor();
-  await mark(btn(page, '허용하기'));
+  await btn(page, '허용').waitFor();
+  await mark(btn(page, '허용'));
   await save(page, 'start-5-allow');
-  const [popup] = await Promise.all([ctx.waitForEvent('page'), btn(page, '허용하기').click()]);
+  const [popup] = await Promise.all([ctx.waitForEvent('page'), btn(page, '허용').click()]);
   await popup.getByText('토닥 연결 완료').waitFor();
   await save(popup, 'start-6-done');
   await popup.close();

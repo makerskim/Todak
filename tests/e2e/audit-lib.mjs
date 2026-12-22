@@ -223,7 +223,7 @@ function auditInPage() {
 
   // ── 7) 금지 문구: ~요 · ~했어요 · ~하기, 그리고 null/undefined/NaN
   const OKYO = new Set(['필요', '중요', '주요', '수요', '개요', '요구', '요']);
-  const OKHAGI = new Set(['허용하기']); // 구글 새 기록의 단계 이름: 그림 안내(start.html)와 같은 말
+  const OKHAGI = new Set(); // 예외 없음(허용하기 → 허용으로 바꿈)
   const texts = [];
   for (const r of roots) {
     const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
@@ -257,7 +257,7 @@ export function fmt(fails) {
 
 /**
  * 배치 검사(실기기 다듬기): 글자가 자기 칸 밖으로 넘치거나 잘림(한 줄 글자·값·입력 칸), 글자끼리 겹침,
- * 맨 아래까지 내렸을 때 탭 줄 뒤에 가려진 내용, 좌우 스크롤. → [{view, kind, sel, detail}]
+ * 맨 아래까지 내렸을 때 탭 줄 뒤에 가려진 내용, 나란한 두 버튼 어긋남, 좌우 스크롤. → [{view, kind, sel, detail}]
  */
 export async function layoutView(page, view) {
   await settle(page);
@@ -382,7 +382,20 @@ async function layoutInPage() {
     scrollTo(0, y0);
   }
 
-  // 4) 좌우 스크롤
+  // 4) 나란한 두 버튼(.row2): 같은 줄이면 위·아래 끝이 같아야 함(예: [건너뛰기][저장]이 8px 어긋남)
+  for (const r of roots) {
+    for (const row of r.querySelectorAll('.row2')) {
+      if (!visible(row)) continue;
+      const kids = [...row.children].filter(visible).map((e) => ({ e, b: e.getBoundingClientRect() }));
+      for (let i = 1; i < kids.length; i++) {
+        const a = kids[0].b, b = kids[i].b;
+        if (Math.abs(a.top - b.top) > 3 && a.left !== b.left && Math.abs(a.top - b.top) < a.height) add('어긋남', kids[i].e, `위 ${a.top.toFixed(0)} / ${b.top.toFixed(0)}, 높이 ${a.height.toFixed(0)} / ${b.height.toFixed(0)}`);
+        else if (Math.abs(a.top - b.top) <= 3 && Math.abs(a.height - b.height) > 2) add('어긋남', kids[i].e, `높이 ${a.height.toFixed(0)} / ${b.height.toFixed(0)}`);
+      }
+    }
+  }
+
+  // 5) 좌우 스크롤
   const de = document.documentElement;
   if (de.scrollWidth > innerWidth || document.body.scrollWidth > innerWidth) add('좌우스크롤', document.body, `${de.scrollWidth} > ${innerWidth}`);
   return out;

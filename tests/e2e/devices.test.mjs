@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { chromium } from './pw.mjs';
 import { startServer } from './server.mjs';
-import { api, addRecs, shot } from './helpers.mjs';
+import { api, addRecs, shot, setupFamily, seedBabies } from './helpers.mjs';
 import { seedDays } from './seed.mjs';
 import { mockGoogle, happy } from './google-mock.mjs';
 import { auditView, layoutView, settle, fmt } from './audit-lib.mjs';
@@ -110,9 +110,9 @@ async function newRecordGoogle(ctx, page, srv, A) {
   await btn(page, '구글로 시트 만들기').waitFor();
   await A.check(page, '새 기록 구글');
   await btn(page, '구글로 시트 만들기').click();
-  await btn(page, '허용하기').waitFor();
-  await A.check(page, '새 기록 허용하기');
-  const [popup] = await Promise.all([ctx.waitForEvent('page'), btn(page, '허용하기').click()]);
+  await btn(page, '허용').waitFor();
+  await A.check(page, '새 기록 허용');
+  const [popup] = await Promise.all([ctx.waitForEvent('page'), btn(page, '허용').click()]);
   await popup.waitForLoadState(); await popup.close();
   await page.locator('.gsteps li[aria-current=step]', { hasText: '카카오로 시작' }).waitFor({ timeout: 10000 });
   await A.check(page, '새 기록 카카오');
@@ -328,3 +328,64 @@ for (const size of SIZES) {
     });
   }
 }
+
+// 아기 수에 따른 배치(전체 점검에서 찾음): 셋이면 아이폰 SE 통계 목록의 항목 이름이 값과 겹치고 오늘 합계가 말줄임,
+// 세로 태블릿 진행 칸의 "2시간 20분"이 [수정] 뒤로 넘침. 한 명이면 오늘 목록에 거를 칩·이름 칸이 없음.
+async function seededPage(size, scheme, n) {
+  const srv = await startServer();
+  const { k } = await setupFamily(srv);
+  const babies = await seedBabies(srv, k, [
+    { name: '하준', birth: K('2026-11-01T07:22') }, { name: '서아', sex: '여아', birth: K('2026-11-01T07:25') }, { name: '지안', birth: K('2026-11-01T07:31') },
+  ].slice(0, n));
+  await seedDays(srv, k, babies, { days: 14, now: NOW });
+  await addRecs(srv, k, [{ babyId: babies[0].id, item: '수면', start: NOW - 50 * MIN }]);
+  const ctx = await browser.newContext(ctxOpts(size, scheme));
+  await ctx.addInitScript(([key, exec]) => { localStorage.setItem('bl.key', key); localStorage.setItem('bl.endpoint', exec); }, [k, srv.execUrl]);
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.clock.install({ time: NOW });
+  await page.goto(srv.url + '/');
+  await page.waitForSelector('[data-view="home"] :is(.baby,.tcard)');
+  await closeAll(page);
+  return { srv, ctx, page, errors };
+}
+
+test('아기 셋: 아이폰 SE 통계 목록·오늘 합계, 세로 태블릿 진행 칸에 겹침·넘침 없음', { timeout: 120000 }, async () => {
+  const A = auditor('아기셋');
+  const se = await seededPage({ dev: 'iPhone SE' }, 'light', 3);
+  try {
+    await goTab(se.page, 'today', '[data-view="today"] .sum');
+    assert.equal(await se.page.locator('.sum.many').count(), 1);
+    await A.check(se.page, '오늘 그래프 셋');
+    await goTab(se.page, 'stats', '[data-view="stats"] .card');
+    await se.page.locator('[data-view="stats"] .seg button', { hasText: '목록' }).click();
+    await se.page.waitForSelector('.tbl.many');
+    await A.check(se.page, '통계 목록 셋');
+    assert.deepEqual(se.errors, []);
+  } finally { await se.ctx.close(); await se.srv.close(); }
+  const tab = await seededPage({ viewport: { width: 820, height: 1180 }, touch: true }, 'dark', 3);
+  try {
+    await A.check(tab.page, '세로 태블릿 홈 셋');
+    assert.deepEqual(tab.errors, []);
+  } finally { await tab.ctx.close(); await tab.srv.close(); }
+  assert.deepEqual(fmt(A.fails), []);
+});
+
+test('아기 한 명: 오늘 목록은 거를 칩·이름 칸 없이 기록 수와 [+]만', { timeout: 60000 }, async () => {
+  const A = auditor('아기하나');
+  const { srv, ctx, page, errors } = await seededPage({ dev: 'iPhone 13' }, 'light', 1);
+  try {
+    await goTab(page, 'today', '[data-view="today"] .dayrow');
+    await page.locator('[data-view="today"] .seg button', { hasText: '목록' }).click();
+    await page.waitForSelector('.tl .it');
+    assert.equal(await page.locator('.filt button:not(.addp)').count(), 0);
+    assert.match(await page.locator('.filt .fcnt').innerText(), /^기록 \d+개$/);
+    assert.equal(await page.locator('.tl .it .nm').first().isVisible(), false);
+    assert.equal(await page.locator('.lh5 span').first().isVisible(), false);
+    await A.check(page, '오늘 목록 하나');
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); await srv.close(); }
+  assert.deepEqual(fmt(A.fails), []);
+});

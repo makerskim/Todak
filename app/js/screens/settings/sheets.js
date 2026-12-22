@@ -50,9 +50,12 @@ export function inviteSheet() {
   let busy = false;
   const pickStep = () => {
     const segEl = h('div', {});
-    body.replaceChildren(head('초대', '권한 선택'), segEl, h('div', { class: 'msgline', role: 'alert' }),
+    // 권한마다 한 줄 설명(빈 자리 대신 무엇이 다른지)
+    const ROLE_HINT = { 기록: '기록 · 수정 · 삭제 가능', 보기: '기록 보기만' };
+    const hint = h('div', { class: 'rolehint', 'data-role-hint': '' }, ROLE_HINT[role.v]);
+    body.replaceChildren(head('초대', '권한 선택'), segEl, hint, h('div', { class: 'msgline', role: 'alert' }),
       button('cta ink tap', '링크 만들기', make, { style: 'margin-top:20px' }));
-    seg(segEl, ['기록', '보기'], role.v === '기록' ? 0 : 1, (i) => { role.v = ['기록', '보기'][i]; });
+    seg(segEl, ['기록', '보기'], role.v === '기록' ? 0 : 1, (i) => { role.v = ['기록', '보기'][i]; hint.textContent = ROLE_HINT[role.v]; });
   };
   async function make() {
     if (busy) return; busy = true;
@@ -171,7 +174,7 @@ export function nameSheet(cur, { first = false } = {}) {
     busy = false;
   };
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
-  const s = sheet(null, h('div', { class: 'namesh' }, head(first ? '가족에게 보일 이름' : '내 이름', '아기와의 관계 고르기'),
+  const s = sheet(null, h('div', { class: 'namesh' }, head(first ? '가족에게 보일 이름' : '내 이름', '아기와의 관계'),
     h('div', { class: 'chips rel', role: 'group', 'aria-label': '관계' }, chips), inp, slot,
     h('div', { class: 'row2' }, button('cta soft tap', first ? '나중에' : '취소', () => s.close()), button('cta ink tap', '저장', save))));
   s.el.classList.add('dlg', 'namedlg');

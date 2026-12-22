@@ -13,7 +13,7 @@ after(async () => { await browser?.close(); await srv?.close(); });
 
 const BG = { light: 'rgb(244, 245, 247)', dark: 'rgb(17, 18, 21)' };
 
-const PAGES = [['siri', '시리로 기록하기'], ['start', '토닥 시작하기'], ['google-setup', '구글 연결 준비']];
+const PAGES = [['siri', '시리로 기록'], ['start', '토닥 시작'], ['google-setup', '구글 연결 준비']];
 
 for (const [file, title] of PAGES) for (const width of [320, 375]) {
   for (const scheme of ['light', 'dark']) {
@@ -65,7 +65,7 @@ test('설정 → 시리 → 안내 보기가 안내 페이지를 연다(앱 껍�
     const [popup] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('link', { name: '안내 보기' }).click()]);
     await popup.waitForLoadState();
     assert.match(popup.url(), /\/guide\/siri\.html$/);
-    assert.equal(await popup.locator('h1').innerText(), '시리로 기록하기');
+    assert.equal(await popup.locator('h1').innerText(), '시리로 기록');
     await popup.getByRole('link', { name: '토닥으로 돌아가기' }).click();
     await popup.waitForURL(/\/index\.html$|\/$/);
   } finally { await ctx.close(); }
@@ -81,7 +81,7 @@ test('새 기록 → 방법 보기가 시작 안내를 연다, 안의 링크(서
     const [popup] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('link', { name: '방법 보기' }).click()]);
     await popup.waitForLoadState();
     assert.match(popup.url(), /\/guide\/start\.html$/);
-    assert.equal(await popup.locator('h1').innerText(), '토닥 시작하기');
+    assert.equal(await popup.locator('h1').innerText(), '토닥 시작');
     const res = await popup.request.get(srv.url + '/guide/google-setup.html');
     assert.equal(res.status(), 200);
     const code = await popup.request.get(srv.url + '/server/code.gs.txt');
