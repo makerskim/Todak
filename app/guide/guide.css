@@ -1,0 +1,73 @@
+/* 그림 안내 페이지(start.html, google-setup.html) 공통. 시리 안내(siri.html)와 같은 모양 + 화면 그림·구글 화면 그림. */
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);font-size:15px;line-height:1.6;font-weight:500;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.01em;padding:max(20px,env(safe-area-inset-top)) 16px max(48px,env(safe-area-inset-bottom));overflow-x:hidden}
+main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:center;gap:12px;padding:8px 4px 4px}
+header .ic{flex:none;width:48px;height:48px;border-radius:16px;background:var(--b1-tint);color:var(--b1);display:grid;place-items:center}
+header h1{font-size:24px;line-height:1.25;font-weight:700}
+header p{font-size:13px;color:var(--sub);font-weight:500}
+.tip{background:var(--b2-tint);color:var(--ink);border-radius:16px;padding:12px 16px;font-size:13px;line-height:1.55;display:flex;gap:8px}
+.tip svg{flex:none;margin-top:2px;color:var(--b2-ink)}
+.tip b{font-weight:700}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px}
+nav.toc a{min-height:40px;display:inline-flex;align-items:center;padding:0 16px;border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none;font-size:13px;font-weight:600;box-shadow:var(--lift);border:1px solid var(--line)}
+section{background:var(--card);border-radius:24px;padding:20px 16px;box-shadow:var(--lift);border:1px solid var(--line)}
+section h2{font-size:17px;line-height:1.35;font-weight:700;display:flex;align-items:center;gap:8px;margin-bottom:4px}
+section h2 .tag{flex:none;min-width:28px;height:28px;border-radius:10px;background:var(--b1-tint);color:var(--b1-ink);font-size:13px;display:grid;place-items:center;padding:0 6px}
+section h2 .tag.o{background:var(--b2-tint);color:var(--b2-ink)}
+section>p{font-size:13px;color:var(--sub);margin:0 0 8px}
+ol{list-style:none;padding:0;counter-reset:s;display:flex;flex-direction:column;gap:4px;margin-top:12px}
+ol li{counter-increment:s;position:relative;padding:4px 0 4px 36px;min-height:28px}
+ol li::before{content:counter(s);position:absolute;left:0;top:5px;width:24px;height:24px;border-radius:50%;background:var(--well);color:var(--sub);font-size:12px;font-weight:700;display:grid;place-items:center}
+ol li b{font-weight:700}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;background:var(--well);border-radius:8px;padding:1px 6px;word-break:break-all}
+pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;line-height:1.5;background:var(--well);border-radius:12px;padding:12px;margin:8px 0;white-space:pre-wrap;word-break:break-all}
+ul{display:flex;flex-direction:column;gap:8px;padding-left:20px;margin-top:12px}
+.note{margin-top:12px;border-radius:12px;background:var(--well);padding:12px;font-size:13px;line-height:1.55;color:var(--ink)}
+.note.warn{background:var(--b2-tint)}
+.back{display:grid;place-items:center;min-height:56px;border-radius:16px;background:var(--ink);color:var(--card);font-size:17px;font-weight:700;text-decoration:none}
+a.go{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:12px;border-radius:12px;background:var(--well);color:var(--ink);font-size:13px;font-weight:600;text-decoration:none}
+a:focus-visible{outline:2px solid var(--b1);outline-offset:2px}
+
+/* 앱 화면 그림(실제 캡처): 휴대폰 모양 틀 */
+.pics{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:16px}
+.pic{width:min(220px,100%);margin:0}
+.pic img{display:block;width:100%;height:auto;border-radius:24px;border:1px solid var(--line);box-shadow:var(--lift);background:var(--bg)}
+.pic figcaption{font-size:12px;color:var(--sub);text-align:center;margin-top:6px}
+
+/* 구글·카카오 화면 그림(손으로 그린 것): 실제처럼 흰 바탕, 누를 곳은 주황 테두리 */
+.mock{margin-top:16px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;border-radius:20px;padding:16px;font-size:13px;line-height:1.5;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.mock.k{border-color:#e5e5e5}
+.mock .bar{display:flex;align-items:center;gap:8px;font-size:12px;color:#5f6368;padding-bottom:12px;border-bottom:1px solid #e8eaed;margin-bottom:12px}
+.mock .bar svg{flex:none;width:18px;height:18px}
+.mock h4{font-size:17px;line-height:1.35;font-weight:600;color:#1f1f1f;margin-bottom:4px}
+.mock p{font-size:13px;color:#444746}
+.mock .row{display:flex;align-items:center;gap:12px;padding:10px 8px;border-top:1px solid #e8eaed;margin-top:8px}
+.mock .av{flex:none;width:32px;height:32px;border-radius:50%;background:#0b57d0;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600}
+.mock .row b{display:block;font-size:13px;font-weight:600;color:#1f1f1f}
+.mock .row small{display:block;font-size:12px;color:#5f6368}
+.mock .btns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin-top:16px}
+.mock .mb{min-height:36px;padding:0 16px;border-radius:18px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;color:#0b57d0}
+.mock .mb.p{background:#0b57d0;color:#fff}
+.mock .mb.y{background:#FEE500;color:rgba(0,0,0,.85);border-radius:12px}
+.mock .lk{color:#0b57d0;font-weight:600;font-size:13px;display:inline-block;padding:4px 8px}
+.mock .wn{display:flex;gap:8px;align-items:flex-start;color:#b3261e;font-weight:600;font-size:13px;margin:8px 0}
+.mock .wn svg{flex:none;width:18px;height:18px;margin-top:1px}
+.mock .chk{display:flex;gap:10px;align-items:flex-start;padding:8px 4px;font-size:13px;color:#1f1f1f}
+.mock .box{flex:none;width:18px;height:18px;border-radius:4px;background:#0b57d0;display:grid;place-items:center;margin-top:2px}
+.mock .box svg{width:14px;height:14px;color:#fff}
+.mock .tog{flex:none;width:40px;height:24px;border-radius:12px;background:#0b57d0;position:relative}
+.mock .tog::after{content:"";position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff}
+.mock .tog.off{background:#c4c7c5}.mock .tog.off::after{right:auto;left:3px}
+.mock .fld{border:1px solid #747775;border-radius:8px;padding:6px 12px;margin-top:8px}
+.mock .fld small{display:block;font-size:12px;color:#5f6368}
+.mock .fld span{font-size:13px;color:#1f1f1f;word-break:break-all}
+.mock .menu{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.mock .menu span{padding:8px 12px;border-radius:16px;font-size:13px;color:#1f1f1f}
+.mock .menu span.on{background:#d3e3fd;font-weight:600}
+.ring{outline:3px solid #E86A32;outline-offset:3px;border-radius:12px;position:relative}
+.ring[data-n]::after{content:attr(data-n);position:absolute;top:-14px;right:-12px;width:24px;height:24px;border-radius:50%;background:#E86A32;color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;line-height:1}
+.cap{font-size:12px;color:var(--sub);text-align:center;margin-top:8px}
+@media (max-width:359px){body{padding-left:12px;padding-right:12px}section{padding:16px 12px}.mock{padding:12px}}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}

@@ -11,7 +11,7 @@ const DOCS = path.join(ROOT, 'docs/안내');
 const read = (f) => readFileSync(f, 'utf8');
 const texts = () => [
   ...readdirSync(DOCS).filter((f) => f.endsWith('.md')).map((f) => [`docs/안내/${f}`, read(path.join(DOCS, f))]),
-  ['app/guide/siri.html', read(path.join(APP, 'guide/siri.html'))],
+  ...['siri', 'start', 'google-setup'].map((f) => [`app/guide/${f}.html`, read(path.join(APP, `guide/${f}.html`))]),
 ];
 
 test('시리 화면의 안내 링크가 app/ 안의 실제 파일을 가리키고 오프라인 목록(CORE)에 있다', () => {
@@ -65,4 +65,33 @@ test('안내에 앱에 없는 버튼 이름을 쓰지 않는다: 시리 화면·
   }
   const login = read(path.join(APP, 'js/screens/login.js')) + read(path.join(APP, 'js/screens/setup.js'));
   for (const label of ['카카오로 시작', '연결 코드 입력', '새 기록']) assert.ok(login.includes(label), '앱에 없는 글자: ' + label);
+});
+
+test('그림 안내(start·google-setup): 그림 파일이 모두 있고 오프라인 목록(CORE)에 있다, 공용 글꼴·모양 파일도', () => {
+  const sw = read(path.join(APP, 'sw.js'));
+  for (const f of ['start', 'google-setup']) {
+    const html = read(path.join(APP, `guide/${f}.html`));
+    assert.match(sw, new RegExp(`'guide/${f}\\.html'`), f + ' CORE');
+    for (const [, src] of html.matchAll(/<img[^>]+src="([^"]+)"/g)) {
+      assert.ok(existsSync(path.join(APP, 'guide', src)), f + ': 그림 없음 ' + src);
+      assert.ok(sw.includes(`'guide/${src}'`), f + ': CORE에 없음 ' + src);
+    }
+    assert.match(html, /실제 화면은 조금 다를 수 있음/);
+  }
+  assert.ok(sw.includes("'guide/guide.css'"));
+  // 서버 코드는 오프라인 목록에 넣지 않음(업데이트 때 늘 새로 받음)
+  assert.equal(sw.includes('code.gs.txt'), false);
+});
+
+test('새 기록 화면의 방법 보기 링크가 시작 안내를 가리킨다', () => {
+  assert.match(read(path.join(APP, 'js/screens/setup-google.js')), /href: 'guide\/start\.html'/);
+});
+
+test('공개 설정(app/js/config.js)에는 클라이언트 ID와 카카오 REST 키 두 줄뿐, 비밀 값 없음', () => {
+  const t = read(path.join(APP, 'js/config.js'));
+  const names = [...t.matchAll(/^export const (\w+) = '[^']*';$/gm)].map((m) => m[1]);
+  assert.deepEqual(names, ['GOOGLE_CLIENT_ID', 'KAKAO_REST_KEY']);
+  assert.doesNotMatch(t, /SECRET\s*=|GOCSPX-/i);
+  const id = t.match(/GOOGLE_CLIENT_ID = '([^']*)'/)[1];
+  assert.ok(id === '' || /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id), id);
 });

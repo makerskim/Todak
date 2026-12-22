@@ -81,3 +81,13 @@ function doPost(e) {
   }
   return respond_(result);
 }
+
+// 주소를 인터넷 창에서 열었을 때(처음 한 번 주인이 "허용"한 뒤): 돌아가라는 작은 페이지
+function doGet() {
+  const html = '<!DOCTYPE html><html lang="ko"><body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;'
+    + 'background:#F4F5F7;color:#191B20;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center">'
+    + '<div style="padding:24px"><div style="font-size:48px;line-height:1">✓</div>'
+    + '<h1 style="font-size:24px;margin:16px 0 8px">토닥 연결 완료</h1>'
+    + '<p style="font-size:17px;color:#5B606B;margin:0">이 창을 닫고 토닥으로 돌아가기</p></div></body></html>';
+  return HtmlService.createHtmlOutput(html).setTitle('토닥').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}

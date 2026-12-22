@@ -5,6 +5,7 @@
 // 코드를 바꾼 뒤에는 배포 관리 → 수정 → 새 버전을 눌러야 주소가 그대로 유지됩니다.
 const KAKAO_REST_KEY = '';
 const KAKAO_CLIENT_SECRET = '';
+const SERVER_VERSION = 'fc48af06fa';
 
 // ---- table.gs ----
 // 구글 시트를 표처럼 다루는 도구. 앱스 스크립트(V8)에서 그대로 돌아간다: 모듈 문법 없음.
@@ -581,6 +582,9 @@ function authConfig() {
     ok: true, kakaoKey: kakaoRestKey_(), hasAdmin: readAll('가족').length > 0,
     recordName: rn && rn['값'] !== undefined ? String(rn['값']) : '',
     authorizeUrl: props.getProperty('KAKAO_AUTH_URL') || AUTHORIZE_URL,
+    // 앱의 "서버 업데이트"가 쓰는 값: 이 스크립트의 id와 코드 버전(빌드가 맨 위에 SERVER_VERSION을 넣는다)
+    scriptId: ScriptApp.getScriptId(),
+    serverVersion: typeof SERVER_VERSION !== 'undefined' ? SERVER_VERSION : '',
   };
 }
 
@@ -1045,4 +1049,14 @@ function doPost(e) {
     result = { ok: false, err: 'server' };
   }
   return respond_(result);
+}
+
+// 주소를 인터넷 창에서 열었을 때(처음 한 번 주인이 "허용"한 뒤): 돌아가라는 작은 페이지
+function doGet() {
+  const html = '<!DOCTYPE html><html lang="ko"><body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;'
+    + 'background:#F4F5F7;color:#191B20;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center">'
+    + '<div style="padding:24px"><div style="font-size:48px;line-height:1">✓</div>'
+    + '<h1 style="font-size:24px;margin:16px 0 8px">토닥 연결 완료</h1>'
+    + '<p style="font-size:17px;color:#5B606B;margin:0">이 창을 닫고 토닥으로 돌아가기</p></div></body></html>';
+  return HtmlService.createHtmlOutput(html).setTitle('토닥').addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }

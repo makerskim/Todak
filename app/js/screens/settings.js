@@ -12,6 +12,7 @@ import { ava, babyVars, sheetOpen, setOnSheetClosed } from './home/common.js';
 import { inviteSheet, memberSheet, nameSheet, nightSheet, confirmSheet, applyMember, errText } from './settings/sheets.js';
 import { homeButtons } from './home/buttons.js';
 import './settings/buttons.js';
+import { initServerRow, serverRows } from './settings/server.js';
 
 let root = null, unsub = null, dirty = false, codeTimer = null;
 let code = null; // {value, until} 연결 코드(5분)
@@ -98,7 +99,8 @@ function render() {
         ? h('button', { type: 'button', class: 'row', 'data-row': 'night', onclick: () => nightSheet(night()) }, ...nightKids)
         : h('div', { class: 'row ro', 'data-row': 'night' }, ...nightKids),
       h('button', { type: 'button', class: 'row', 'data-row': 'buttons', onclick: () => showView('buttons') }, h('span', { class: 'ri', html: icon('blocks') }), '버튼', h('span', { class: 'v num' }, `${homeButtons().length}개`, h('span', { html: chev() }))),
-      canWrite() ? h('button', { type: 'button', class: 'row', 'data-row': 'siri', onclick: () => showView('siri') }, h('span', { class: 'ri', html: icon('mic') }), '시리', h('span', { class: 'v' }, '설정', h('span', { html: chev() }))) : null),
+      canWrite() ? h('button', { type: 'button', class: 'row', 'data-row': 'siri', onclick: () => showView('siri') }, h('span', { class: 'ri', html: icon('mic') }), '시리', h('span', { class: 'v' }, '설정', h('span', { html: chev() }))) : null,
+      isAdmin() ? serverRows() : null),
     group('내 정보'),
     h('div', { class: 'list', 'data-group': '내 정보' },
       h('button', { type: 'button', class: 'row', 'data-row': 'name', onclick: () => nameSheet((me() && me().name) || '') }, '내 이름', h('span', { class: 'v strong' }, (me() && me().name) || '', h('span', { html: chev() }))),
@@ -125,6 +127,7 @@ registerScreen('settings', {
     setOnSheetClosed(() => { if (dirty) schedule(); });
     unsub = store.subscribe(schedule);
     codeTimer = setInterval(tick, 1000);
+    if (isAdmin()) initServerRow(schedule);
     render();
   },
   unmount() {

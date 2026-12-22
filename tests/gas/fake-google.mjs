@@ -255,11 +255,25 @@ export function makeGoogle({ now, kakao = {} } = {}) {
     },
   };
 
+  // 웹 앱 GET 화면(연결 완료 페이지)과 이 스크립트의 id
+  const HtmlService = {
+    createHtmlOutput(html = '') {
+      let title = '';
+      const metas = {};
+      return {
+        setTitle(t) { title = t; return this; },
+        addMetaTag(n, c) { metas[n] = c; return this; },
+        getTitle: () => title, getContent: () => html, getMetaTags: () => ({ ...metas }),
+      };
+    },
+  };
+  const ScriptApp = { getScriptId: () => 'script-test-id' };
+
   const Session = { getScriptTimeZone: () => 'Asia/Seoul' };
   const Logger = { log() {} };
 
   return {
-    globals: { SpreadsheetApp, LockService, UrlFetchApp, PropertiesService, CacheService, Utilities, DriveApp, ContentService, Session, Logger, Date: FakeDate },
+    globals: { SpreadsheetApp, LockService, UrlFetchApp, PropertiesService, CacheService, Utilities, DriveApp, ContentService, HtmlService, ScriptApp, Session, Logger, Date: FakeDate },
     ss, setNow, fetchLog, lock, stats,
   };
 }

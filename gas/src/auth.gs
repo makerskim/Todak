@@ -107,6 +107,9 @@ function authConfig() {
     ok: true, kakaoKey: kakaoRestKey_(), hasAdmin: readAll('가족').length > 0,
     recordName: rn && rn['값'] !== undefined ? String(rn['값']) : '',
     authorizeUrl: props.getProperty('KAKAO_AUTH_URL') || AUTHORIZE_URL,
+    // 앱의 "서버 업데이트"가 쓰는 값: 이 스크립트의 id와 코드 버전(빌드가 맨 위에 SERVER_VERSION을 넣는다)
+    scriptId: ScriptApp.getScriptId(),
+    serverVersion: typeof SERVER_VERSION !== 'undefined' ? SERVER_VERSION : '',
   };
 }
 

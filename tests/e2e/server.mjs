@@ -12,7 +12,7 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg',
-  '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
+  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.webp': 'image/webp',
 };
 
 const listen = (srv, port) => new Promise((res, rej) => { srv.once('error', rej); srv.listen(port, '127.0.0.1', () => res(srv.address().port)); });
@@ -28,6 +28,8 @@ export async function startServer({ port = 0 } = {}) {
 
   let user = { id: 1001, nickname: '엄마' };
   let n = 0;
+  // 구글로 새로 만든 웹 앱 흉내: 주인이 주소를 인터넷 창에서 열어 "허용"하기 전에는 POST에 구글 오류 페이지(CORS 없음)
+  let needAllow = false;
 
   const appSrv = http.createServer(async (req, res) => {
     try {
@@ -45,8 +47,16 @@ export async function startServer({ port = 0 } = {}) {
   let execOrigin = '';
   const execSrv = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
-    if (u.pathname === '/exec') {
+    // /exec 또는 진짜 모양 /macros/s/배포id/exec
+    if (u.pathname === '/exec' || /^\/macros\/s\/[\w-]+\/exec$/.test(u.pathname)) {
+      if (req.method === 'GET') {
+        needAllow = false;
+        const page = gas.doGet({ parameter: {} });
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page.getContent());
+        return;
+      }
       if (req.method !== 'POST') { res.writeHead(405).end('method not allowed'); return; }
+      if (needAllow) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end('<html>권한 필요</html>'); return; }
       const text = await readBody(req);
       let out;
       try {
@@ -85,6 +95,10 @@ export async function startServer({ port = 0 } = {}) {
     execUrl: `${execOrigin}/exec`,
     google,
     setKakaoUser(next) { user = { id: next.id, nickname: next.nickname }; },
+    /** 진짜 모양의 웹 앱 주소(같은 서버): http://127.0.0.1:포트/macros/s/{id}/exec */
+    macroUrl: (id) => `${execOrigin}/macros/s/${id}/exec`,
+    /** true면 주소를 GET으로 한 번 열 때까지 POST가 실패(구글 "허용" 전) */
+    setNeedAllow(v) { needAllow = !!v; },
     close: () => Promise.all([closeOne(appSrv), closeOne(execSrv)]).then(() => {}),
   };
 }

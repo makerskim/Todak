@@ -1,0 +1,1062 @@
+// 토닥 서버 스크립트 (이 파일 하나가 전부입니다)
+// 사용법: 이 파일 내용 전체를 Apps Script 편집기의 코드.gs에 붙여넣으세요.
+// 아래 첫 줄의 따옴표 사이에 카카오 REST API 키를 넣으세요.
+// 카카오에서 클라이언트 시크릿이 켜져 있으면 둘째 줄 따옴표 사이에 그 값을 넣으세요(꺼져 있으면 비워 둡니다).
+// 코드를 바꾼 뒤에는 배포 관리 → 수정 → 새 버전을 눌러야 주소가 그대로 유지됩니다.
+const KAKAO_REST_KEY = '';
+const KAKAO_CLIENT_SECRET = '';
+const SERVER_VERSION = 'fc48af06fa';
+
+// ---- table.gs ----
+// 구글 시트를 표처럼 다루는 도구. 앱스 스크립트(V8)에서 그대로 돌아간다: 모듈 문법 없음.
+
+const TABS = {
+  '기록': ['id', '아기id', '항목', '시작', '종료', '양ml', '대변상태', '값', '메모', '기록한사람', '만든시각', '바뀐시각', '삭제됨'],
+  '아기': ['id', '이름', '성별', '태어난날', '색', '사진파일id', '순서', '숨김'],
+  '가족': ['id', '로그인종류', '이름', '권한', '시리열쇠', '참여시각', '내보냄'],
+  '기기': ['열쇠', '가족id', '만든시각'],
+  '초대': ['코드', '권한', '만료', '사용한사람'],
+  '설정': ['이름', '값'],
+};
+
+// 시트에는 날짜로 저장하고 주고받을 때는 밀리초로 바꾸는 칸
+const DATE_COLS = {
+  '기록': ['시작', '종료', '만든시각', '바뀐시각'],
+  '아기': ['태어난날'],
+  '가족': ['참여시각'],
+  '기기': ['만든시각'],
+  '초대': ['만료'],
+  '설정': [],
+};
+
+// 시트가 숫자·날짜로 멋대로 바꾸지 못하게 "일반 텍스트"로 두는 칸
+// (예: 19:00이 시각으로, 000123이 123으로, 1/2가 날짜로 바뀌는 것을 막는다)
+const TEXT_COLS = {
+  '기록': ['id', '아기id', '항목', '대변상태', '값', '메모', '기록한사람'],
+  '아기': ['id', '이름', '성별', '색', '사진파일id'],
+  '가족': ['id', '로그인종류', '이름', '권한', '시리열쇠'],
+  '기기': ['열쇠', '가족id'],
+  '초대': ['코드', '권한', '사용한사람'],
+  '설정': ['이름', '값'],
+};
+
+const SETTING_DEFAULTS = [
+  ['기록이름', ''],
+  ['밤잠시작', '19:00'],
+  ['밤잠끝', '07:00'],
+  ['시간대', 'Asia/Seoul'],
+  ['버전', '1'],
+];
+
+function nowMs() {
+  return new Date().getTime();
+}
+
+function isDateValue_(v) {
+  return Object.prototype.toString.call(v) === '[object Date]';
+}
+
+function sheetOf_(tab) {
+  if (!TABS[tab]) throw new Error('없는 탭: ' + tab);
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(tab);
+  if (!sheet) throw new Error('탭이 아직 없음: ' + tab);
+  return sheet;
+}
+
+function ensureTabs() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss.getSpreadsheetTimeZone() !== 'Asia/Seoul') ss.setSpreadsheetTimeZone('Asia/Seoul');
+  Object.keys(TABS).forEach(function (tab) {
+    const heads = TABS[tab];
+    let sheet = ss.getSheetByName(tab);
+    if (!sheet) sheet = ss.insertSheet(tab);
+    TEXT_COLS[tab].forEach(function (name) {
+      sheet.getRange(1, heads.indexOf(name) + 1, sheet.getMaxRows(), 1).setNumberFormat('@');
+    });
+    if (sheet.getLastRow() === 0) sheet.getRange(1, 1, 1, heads.length).setValues([heads]);
+    sheet.setFrozenRows(1);
+  });
+  const have = {};
+  readAll('설정').forEach(function (r) { have[r['이름']] = true; });
+  const sheet = sheetOf_('설정');
+  SETTING_DEFAULTS.forEach(function (d) {
+    if (!have[d[0]]) sheet.appendRow(d);
+  });
+}
+
+function rowToObj_(tab, row) {
+  const heads = TABS[tab];
+  const dates = DATE_COLS[tab];
+  const obj = {};
+  heads.forEach(function (h, i) {
+    const v = row[i];
+    if (dates.indexOf(h) >= 0) obj[h] = isDateValue_(v) ? v.getTime() : (typeof v === 'number' ? v : null);
+    else obj[h] = v;
+  });
+  return obj;
+}
+
+function isBlankRow_(row) {
+  return row.every(function (v) { return v === ''; });
+}
+
+function readAll(tab) {
+  const values = sheetOf_(tab).getDataRange().getValues();
+  const out = [];
+  for (let i = 1; i < values.length; i++) {
+    if (!isBlankRow_(values[i])) out.push(rowToObj_(tab, values[i]));
+  }
+  return out;
+}
+
+function findRow(tab, key, val) {
+  const heads = TABS[tab];
+  const col = heads.indexOf(key);
+  if (col < 0) throw new Error('없는 칸: ' + key);
+  if (val === null || val === undefined || val === '') return null;
+  const values = sheetOf_(tab).getDataRange().getValues();
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][col]) === String(val)) return { row: i + 1, obj: rowToObj_(tab, values[i]) };
+  }
+  return null;
+}
+
+// obj에 없는(undefined) 칸은 그대로 두고, null은 비운다. 날짜 칸은 밀리초 숫자.
+function upsert(tab, obj, key) {
+  key = key || 'id';
+  const heads = TABS[tab];
+  const dates = DATE_COLS[tab];
+  if (obj[key] === undefined || obj[key] === null || obj[key] === '') throw new Error('열쇠 칸 비어 있음: ' + key);
+  const found = findRow(tab, key, obj[key]);
+  const sheet = sheetOf_(tab);
+  const old = found ? sheet.getRange(found.row, 1, 1, heads.length).getValues()[0] : null;
+  const row = heads.map(function (h, i) {
+    let v = obj[h];
+    if (v === undefined) return old ? old[i] : '';
+    if (v === null) return '';
+    if (dates.indexOf(h) >= 0 && typeof v === 'number') return new Date(v);
+    return v;
+  });
+  const at = found ? found.row : sheet.getLastRow() + 1;
+  // 진짜 시트는 줄 수 밖의 범위를 쓰면 오류가 나므로 먼저 줄을 늘린다.
+  if (at > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), Math.max(at - sheet.getMaxRows(), 1000));
+  // 시트가 커져 처음 서식 범위를 넘은 줄도 글자 그대로 저장되도록, 쓰는 줄마다 서식을 한 번에 지정한다.
+  sheet.getRange(at, 1, 1, heads.length).setNumberFormats([heads.map(function (h) {
+    if (TEXT_COLS[tab].indexOf(h) >= 0) return '@';
+    return dates.indexOf(h) >= 0 ? 'yyyy-mm-dd hh:mm:ss' : 'General';
+  })]);
+  sheet.getRange(at, 1, 1, heads.length).setValues([row]);
+  return rowToObj_(tab, sheet.getRange(at, 1, 1, heads.length).getValues()[0]);
+}
+
+// ---- records.gs ----
+// 기록 처리: 시작/종료, 추가, 수정, 삭제, 받아오기. 호출하는 쪽(applyOps)이 스크립트 잠금을 잡는다.
+
+const TIMED = ['분유', '모유', '수면'];
+const AUTO_END = { '모유': '수면', '수면': '모유' };
+const DUP_WINDOW_MS = 120000; // 같은 아기·항목을 다른 사람이 이 안에 이미 시작했으면 그대로 돌려준다
+const OP_CACHE_SEC = 21600;   // 처리한 opId를 6시간 기억
+const PULL_OVERLAP_MS = 5000; // 시트 시각 반올림 대비 겹침
+const PATCH_FIELDS = ['start', 'end', 'ml', 'poo', 'value', 'memo', 'babyId'];
+
+const REC_COLS = {
+  id: 'id', babyId: '아기id', item: '항목', start: '시작', end: '종료', ml: '양ml', poo: '대변상태',
+  value: '값', memo: '메모', by: '기록한사람', created: '만든시각', updated: '바뀐시각', deleted: '삭제됨',
+};
+
+// 걸린 시간 글자(앱과 같은 말씨): 40분, 1시간, 1시간 36분. 최소 1분.
+function durText_(min) {
+  const t = Math.max(1, Math.round(min));
+  const h = Math.floor(t / 60), m = t % 60;
+  if (!h) return m + '분';
+  return m ? h + '시간 ' + m + '분' : h + '시간';
+}
+
+function isTrue_(v) {
+  return v === true || v === 'TRUE' || v === 'true';
+}
+
+function blankNull_(v) {
+  return v === '' || v === undefined ? null : v;
+}
+
+function recFromRow(r) {
+  return {
+    id: String(r['id']), babyId: String(r['아기id']), item: r['항목'],
+    start: r['시작'], end: r['종료'], ml: blankNull_(r['양ml']), poo: blankNull_(r['대변상태']),
+    value: blankNull_(r['값']), memo: r['메모'] === null || r['메모'] === undefined ? '' : String(r['메모']),
+    by: r['기록한사람'], created: r['만든시각'], updated: r['바뀐시각'], deleted: isTrue_(r['삭제됨']),
+  };
+}
+
+function recToRow(rec) {
+  const row = {};
+  Object.keys(REC_COLS).forEach(function (k) {
+    if (rec[k] !== undefined) row[REC_COLS[k]] = rec[k];
+  });
+  return row;
+}
+
+function babyFromRow(r) {
+  return {
+    id: String(r['id']), name: r['이름'], sex: r['성별'], birth: r['태어난날'], color: r['색'],
+    photoId: blankNull_(r['사진파일id']), order: typeof r['순서'] === 'number' ? r['순서'] : 0, hidden: isTrue_(r['숨김']),
+  };
+}
+
+function memberFromRow(r) {
+  return {
+    id: String(r['id']), name: r['이름'], role: String(r['권한'] === undefined || r['권한'] === null ? '' : r['권한']).trim(), joined: r['참여시각'], removed: isTrue_(r['내보냄']),
+    hasSiriKey: r['시리열쇠'] !== undefined && r['시리열쇠'] !== null && String(r['시리열쇠']) !== '', // 열쇠 자체는 내보내지 않음
+  };
+}
+
+function settingsFromRows(rows) {
+  const m = {};
+  rows.forEach(function (r) { m[r['이름']] = r['값']; });
+  return {
+    recordName: m['기록이름'] === undefined ? '' : m['기록이름'],
+    nightStart: m['밤잠시작'], nightEnd: m['밤잠끝'], tz: m['시간대'], version: m['버전'],
+    buttons: buttonsParse_(m['버튼']),
+    sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
+  };
+}
+
+// 홈 버튼(설계 14.6): 설정 탭 "버튼" = JSON [{id,name,icon,kind,unit?,step?,on,base?}]. 저장 안 했으면 null(앱이 기본 8개).
+// 기본 8개는 이름·종류를 바꾸거나 뺄 수 없고 끄기만. 새 버튼 이름은 1~6자, 겹치거나 앱의 다른 항목 이름이면 안 됨. 이름은 만든 뒤 그대로.
+const BASE_BUTTONS = [
+  ['분유', 'bottle', 'time'], ['모유', 'breast', 'time'], ['수면', 'moon', 'time'], ['소변', 'drop', 'once'],
+  ['대변', 'poo', 'once'], ['체온', 'temp', 'value'], ['체중', 'scale', 'value'], ['특이사항', 'note', 'memo'],
+];
+const BUTTON_KINDS = ['time', 'once', 'value', 'memo'];
+const RESERVED_ITEMS = ['유축수유', '유축', '약', '키', '메모', '키몸무게'];
+// 새 버튼에 쓸 수 있는 아이콘(앱 ui/icons.js의 CUSTOM_ICONS + 기본 버튼 아이콘). 모르는 이름이면 앱이 그릴 수 없음.
+const BUTTON_ICONS = ['blocks', 'bath', 'stroller', 'pill', 'bowl', 'diaper', 'book', 'music', 'star', 'heart', 'hand', 'bottle2',
+  'bottle', 'breast', 'moon', 'drop', 'poo', 'temp', 'scale', 'note'];
+const MAX_BUTTONS = 24;
+
+function buttonsParse_(v) {
+  if (v === undefined || v === null || v === '') return null;
+  try {
+    const a = JSON.parse(String(v));
+    return Array.isArray(a) ? a : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// 검사하고 정리한 목록, 틀리면 null
+function buttonsValid_(list) {
+  if (!Array.isArray(list) || list.length > MAX_BUTTONS) return null;
+  const baseIds = BASE_BUTTONS.map(function (b) { return b[0]; });
+  const ids = {}, names = {};
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i];
+    if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !x.id || x.id.length > 40 || ids[x.id]) return null;
+    if (typeof x.on !== 'boolean') return null;
+    ids[x.id] = true;
+    const bi = baseIds.indexOf(x.id);
+    if (bi >= 0) {
+      const d = BASE_BUTTONS[bi];
+      names[d[0]] = true;
+      out.push({ id: d[0], name: d[0], icon: d[1], kind: d[2], on: x.on, base: true });
+      continue;
+    }
+    const name = typeof x.name === 'string' ? x.name.trim() : '';
+    const len = Array.from(name).length;
+    if (len < 1 || len > 6 || /\s/.test(name) || names[name] || baseIds.indexOf(name) >= 0 || RESERVED_ITEMS.indexOf(name) >= 0) return null;
+    names[name] = true;
+    if (BUTTON_KINDS.indexOf(x.kind) < 0) return null;
+    if (BUTTON_ICONS.indexOf(x.icon) < 0) return null;
+    const b = { id: x.id, name: name, icon: x.icon, kind: x.kind };
+    if (x.kind === 'value') {
+      const unit = typeof x.unit === 'string' ? x.unit.trim() : '';
+      const step = x.step;
+      if (Array.from(unit).length < 1 || Array.from(unit).length > 6) return null;
+      if (typeof step !== 'number' || !isFinite(step) || step <= 0 || step > 1000 || Math.abs(Math.round(step * 100) - step * 100) > 1e-6) return null;
+      b.unit = unit; b.step = step;
+    }
+    b.on = x.on;
+    out.push(b);
+  }
+  if (baseIds.some(function (id) { return !ids[id]; })) return null;
+  return out;
+}
+
+// 보낸 목록을 저장된 목록과 합침(오래된·인터넷 없던 기기의 목록이 남의 버튼을 지우지 않게).
+// 이미 저장된 새 버튼은 이름·아이콘·종류·단위·간격이 그대로(켜기·순서만 바뀜), 빠졌으면 저장된 켜짐 그대로 맨 뒤에 다시 붙임.
+function buttonsMerge_(list, saved) {
+  if (!Array.isArray(list)) return list;
+  const mine = (saved || []).filter(function (b) { return b && !b.base && typeof b.id === 'string'; });
+  const fixed = function (o, on) {
+    const b = { id: o.id, name: o.name, icon: BUTTON_ICONS.indexOf(o.icon) >= 0 ? o.icon : 'star', kind: o.kind };
+    if (o.kind === 'value') { b.unit = o.unit; b.step = o.step; }
+    b.on = on;
+    return b;
+  };
+  const out = list.map(function (x) {
+    const o = x && typeof x === 'object' ? mine.filter(function (m) { return m.id === x.id; })[0] : null;
+    return o ? fixed(o, x.on) : x;
+  });
+  mine.forEach(function (o) {
+    if (!list.some(function (x) { return x && x.id === o.id; })) out.push(fixed(o, o.on !== false));
+  });
+  return out;
+}
+
+// 지금 저장된 버튼 목록(없으면 null)
+function savedButtons_() {
+  const row = readAll('설정').filter(function (r) { return r['이름'] === '버튼'; })[0];
+  return row ? buttonsParse_(row['값']) : null;
+}
+
+// 시작/종료가 되는 항목: 기본 셋 + 새 시간 버튼(꺼진 것도 — 진행 중인 것을 끝낼 수 있게)
+function isTimedItem_(item) {
+  if (TIMED.indexOf(item) >= 0) return true;
+  return (savedButtons_() || []).some(function (b) { return !b.base && b.kind === 'time' && b.name === item; });
+}
+
+function allRecs_() {
+  return readAll('기록').map(recFromRow);
+}
+
+function saveRec_(rec) {
+  upsert('기록', recToRow(rec), 'id');
+  return rec;
+}
+
+function findRec_(id) {
+  const f = findRow('기록', 'id', id);
+  return f ? recFromRow(f.obj) : null;
+}
+
+function isOpen_(rec, babyId, item) {
+  return !rec.deleted && rec.babyId === babyId && rec.item === item && rec.end === null;
+}
+
+// 기록한 사람이 이 가족인지: 기록에는 이름만 남으므로, 시리가 붙인 "(시리)"를 떼고 가족 이름으로 견준다.
+// (앱에서 시작한 것을 시리로, 시리로 시작한 것을 앱에서 2분 안에 끝낼 수 있게)
+const SIRI_TAG = '(시리)';
+function ownerName_(name) {
+  const s = String(name === undefined || name === null ? '' : name);
+  return s.slice(-SIRI_TAG.length) === SIRI_TAG ? s.slice(0, -SIRI_TAG.length) : s;
+}
+function sameOwner_(by, member) {
+  return ownerName_(by) === ownerName_(member.name);
+}
+
+function opToggle_(member, op, now) {
+  const babyId = op.babyId, item = op.item, at = op.at;
+  if (!isTimedItem_(item)) return { ok: false, err: 'bad_item' };
+  if (!babyId || typeof at !== 'number' || !op.newId) return { ok: false, err: 'bad_op' };
+  const dup = findRec_(op.newId);
+  if (dup) return { ok: true, rec: dup, ended: [] };
+  const recs = allRecs_();
+  const open = recs.filter(function (r) { return isOpen_(r, babyId, item); })[0];
+  if (open) {
+    if (at <= open.start) return { ok: true, rec: open, ended: [] };
+    if (at - open.start < DUP_WINDOW_MS && !sameOwner_(open.by, member)) return { ok: true, rec: open, ended: [] };
+    open.end = at;
+    open.updated = now;
+    return { ok: true, rec: saveRec_(open), ended: [] };
+  }
+  // 이미 끝낸 동작을 다시 보낸 것(캐시가 사라진 뒤 재전송): 같은 시각에 끝난 기록이 있으면 그대로 돌려준다.
+  const already = recs.filter(function (r) {
+    return !r.deleted && r.babyId === babyId && r.item === item && r.end === at;
+  })[0];
+  if (already) return { ok: true, rec: already, ended: [] };
+  const ended = [];
+  const other = AUTO_END[item];
+  if (other) {
+    recs.filter(function (r) { return isOpen_(r, babyId, other); }).forEach(function (r) {
+      r.end = Math.max(at, r.start);
+      r.updated = now;
+      ended.push(saveRec_(r));
+    });
+  }
+  const rec = saveRec_({
+    id: op.newId, babyId: babyId, item: item, start: at, end: null, ml: null, poo: null, value: null, memo: '',
+    by: member.name, created: now, updated: now, deleted: false,
+  });
+  return { ok: true, rec: rec, ended: ended };
+}
+
+function opAdd_(member, op, now) {
+  const src = op.rec;
+  if (!src || !src.id || !src.babyId || !src.item || typeof src.start !== 'number') return { ok: false, err: 'bad_op' };
+  const dup = findRec_(src.id);
+  if (dup) return { ok: true, rec: dup, ended: [] };
+  if (typeof src.end === 'number' && src.end < src.start) return { ok: false, err: 'bad_time' };
+  const rec = saveRec_({
+    id: String(src.id), babyId: String(src.babyId), item: src.item, start: src.start,
+    end: typeof src.end === 'number' ? src.end : null,
+    ml: blankNull_(src.ml), poo: blankNull_(src.poo), value: blankNull_(src.value), memo: src.memo ? String(src.memo) : '',
+    by: member.name, created: now, updated: now, deleted: false,
+  });
+  return { ok: true, rec: rec, ended: [] };
+}
+
+function opUpdate_(member, op, now) {
+  const rec = findRec_(op.id);
+  if (!rec) return { ok: false, err: 'not_found' };
+  const patch = op.patch || {};
+  PATCH_FIELDS.forEach(function (k) {
+    if (patch[k] !== undefined) rec[k] = patch[k];
+  });
+  if (rec.memo === null) rec.memo = '';
+  if (typeof rec.end === 'number' && rec.end < rec.start) return { ok: false, err: 'bad_time' };
+  rec.updated = now;
+  return { ok: true, rec: saveRec_(rec), ended: [] };
+}
+
+function opSetDeleted_(op, now, deleted) {
+  const rec = findRec_(op.id);
+  if (!rec) return { ok: false, err: 'not_found' };
+  rec.deleted = deleted;
+  rec.updated = now;
+  return { ok: true, rec: saveRec_(rec), ended: [] };
+}
+
+function runOp_(member, op) {
+  const now = nowMs();
+  if (op.t === 'toggle') return opToggle_(member, op, now);
+  if (op.t === 'add') return opAdd_(member, op, now);
+  if (op.t === 'update') return opUpdate_(member, op, now);
+  if (op.t === 'delete') return opSetDeleted_(op, now, true);
+  if (op.t === 'restore') return opSetDeleted_(op, now, false);
+  return { ok: false, err: 'bad_op' };
+}
+
+function applyOps(member, ops) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+  } catch (e) {
+    return { ok: false, err: 'busy' };
+  }
+  try {
+    const cache = CacheService.getScriptCache();
+    const now = nowMs();
+    const results = (ops || []).map(function (op) {
+      const cacheKey = 'op:' + op.opId;
+      const seen = op.opId ? cache.get(cacheKey) : null;
+      if (seen) return JSON.parse(seen);
+      let res;
+      try {
+        res = runOp_(member, op);
+      } catch (e) {
+        res = { ok: false, err: 'server' };
+      }
+      const out = { opId: op.opId };
+      Object.keys(res).forEach(function (k) { out[k] = res[k]; });
+      if (out.ok && op.opId) cache.put(cacheKey, JSON.stringify(out), OP_CACHE_SEC);
+      return out;
+    });
+    return { ok: true, now: now, results: results };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function pull(member, since) {
+  const now = nowMs();
+  const from = (typeof since === 'number' ? since : 0) - PULL_OVERLAP_MS;
+  const records = allRecs_().filter(function (r) { return r.updated !== null && r.updated > from; });
+  return {
+    ok: true, now: now, records: records,
+    babies: readAll('아기').map(babyFromRow),
+    family: readAll('가족').map(memberFromRow),
+    settings: settingsFromRows(readAll('설정')),
+    me: member,
+  };
+}
+
+// ---- auth.gs ----
+// 로그인 · 기기 열쇠 · 초대 · 권한. 쓰기 동작은 withLock_ 안에서 돈다.
+// KAKAO_REST_KEY · KAKAO_CLIENT_SECRET 상수는 여기 없다(빌드가 맨 위에 한 번 넣는다). kakaoRestKey_() · kakaoSecret_()로만 읽는다.
+
+const ROLES = ['보기', '기록', '관리자'];
+const INVITE_MS = 7 * 24 * 3600 * 1000;
+const AUTHORIZE_URL = 'https://kauth.kakao.com/oauth/authorize';
+const INVITE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+function kakaoRestKey_() {
+  if (typeof KAKAO_REST_KEY !== 'undefined' && KAKAO_REST_KEY) return KAKAO_REST_KEY;
+  return PropertiesService.getScriptProperties().getProperty('KAKAO_REST_KEY') || '';
+}
+
+// 카카오 클라이언트 시크릿. 켜 둔 경우에만 값이 있고, 있으면 토큰 요청에 함께 보낸다.
+function kakaoSecret_() {
+  if (typeof KAKAO_CLIENT_SECRET !== 'undefined' && KAKAO_CLIENT_SECRET) return KAKAO_CLIENT_SECRET;
+  return PropertiesService.getScriptProperties().getProperty('KAKAO_CLIENT_SECRET') || '';
+}
+
+function newKey() {
+  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 32);
+}
+
+function newInviteCode_() {
+  const hex = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  let out = '';
+  for (let i = 0; i < 10; i++) out += INVITE_CHARS.charAt(parseInt(hex.substr(i * 2, 2), 16) % INVITE_CHARS.length);
+  return out;
+}
+
+function roleRank_(role) {
+  return ROLES.indexOf(role);
+}
+
+function requireRole(member, min) {
+  return !!member && roleRank_(member.role) >= roleRank_(min);
+}
+
+// 카카오에 물어 {id, nickname}을 얻는다. 실패하면 null.
+function kakaoUser(code, redirect) {
+  try {
+    if (!code) return null;
+    const payload = { grant_type: 'authorization_code', client_id: kakaoRestKey_(), redirect_uri: redirect || '', code: String(code) };
+    const secret = kakaoSecret_();
+    if (secret) payload.client_secret = secret;
+    const tok = UrlFetchApp.fetch('https://kauth.kakao.com/oauth/token', {
+      method: 'post',
+      payload,
+      muteHttpExceptions: true,
+    });
+    if (tok.getResponseCode() !== 200) return null;
+    const access = JSON.parse(tok.getContentText()).access_token;
+    if (!access) return null;
+    const me = UrlFetchApp.fetch('https://kapi.kakao.com/v2/user/me', {
+      method: 'get', headers: { Authorization: 'Bearer ' + access }, muteHttpExceptions: true,
+    });
+    if (me.getResponseCode() !== 200) return null;
+    const u = JSON.parse(me.getContentText());
+    if (u.id === undefined || u.id === null) return null;
+    const profile = (u.kakao_account && u.kakao_account.profile) || {};
+    const nickname = (u.properties && u.properties.nickname) || profile.nickname || '';
+    return { id: String(u.id), nickname: String(nickname) };
+  } catch (e) {
+    return null;
+  }
+}
+
+function memberByKey(k) {
+  if (typeof k !== 'string' || !k) return null;
+  const dev = findRow('기기', '열쇠', k);
+  if (!dev) return null;
+  const fam = findRow('가족', 'id', dev.obj['가족id']);
+  if (!fam) return null;
+  const m = memberFromRow(fam.obj);
+  return m.removed ? null : m;
+}
+
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+  } catch (e) {
+    return { ok: false, err: 'busy' };
+  }
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function addDevice_(memberId) {
+  const k = newKey();
+  upsert('기기', { 열쇠: k, 가족id: memberId, 만든시각: nowMs() }, '열쇠');
+  return k;
+}
+
+function memberById_(id) {
+  const f = findRow('가족', 'id', id);
+  return f ? memberFromRow(f.obj) : null;
+}
+
+function authConfig() {
+  const props = PropertiesService.getScriptProperties();
+  const rn = readAll('설정').filter(function (r) { return r['이름'] === '기록이름'; })[0];
+  return {
+    ok: true, kakaoKey: kakaoRestKey_(), hasAdmin: readAll('가족').length > 0,
+    recordName: rn && rn['값'] !== undefined ? String(rn['값']) : '',
+    authorizeUrl: props.getProperty('KAKAO_AUTH_URL') || AUTHORIZE_URL,
+    // 앱의 "서버 업데이트"가 쓰는 값: 이 스크립트의 id와 코드 버전(빌드가 맨 위에 SERVER_VERSION을 넣는다)
+    scriptId: ScriptApp.getScriptId(),
+    serverVersion: typeof SERVER_VERSION !== 'undefined' ? SERVER_VERSION : '',
+  };
+}
+
+function setupFamily(body) {
+  const u = kakaoUser(body.code, body.redirect);
+  return withLock_(function () {
+    if (readAll('가족').length > 0) return { ok: false, err: 'already_setup' };
+    if (!u) return { ok: false, err: 'kakao' };
+    const id = 'kakao:' + u.id;
+    upsert('가족', { id: id, 로그인종류: '카카오', 이름: u.nickname, 권한: '관리자', 시리열쇠: null, 참여시각: nowMs(), 내보냄: false });
+    upsert('설정', { 이름: '기록이름', 값: String(body.recordName || '') }, '이름');
+    return { ok: true, k: addDevice_(id), me: memberById_(id) };
+  });
+}
+
+function login(body) {
+  const u = kakaoUser(body.code, body.redirect);
+  if (!u) return { ok: false, err: 'kakao' };
+  return withLock_(function () {
+    const id = 'kakao:' + u.id;
+    const cur = memberById_(id);
+    if (cur && !cur.removed) return { ok: true, k: addDevice_(id), me: cur };
+    if (!body.invite) return { ok: false, err: 'not_member' };
+    const inv = findRow('초대', '코드', body.invite);
+    if (!inv) return { ok: false, err: 'bad_invite' };
+    const now = nowMs();
+    if (typeof inv.obj['만료'] !== 'number' || now > inv.obj['만료']) return { ok: false, err: 'invite_expired' };
+    if (ROLES.indexOf(inv.obj['권한']) < 0) return { ok: false, err: 'bad_invite' };
+    upsert('가족', { id: id, 로그인종류: '카카오', 이름: u.nickname, 권한: inv.obj['권한'], 시리열쇠: null, 참여시각: now, 내보냄: false });
+    const used = String(inv.obj['사용한사람'] || '').split(',').filter(Boolean);
+    if (used.indexOf(u.nickname) < 0) used.push(u.nickname);
+    upsert('초대', { 코드: inv.obj['코드'], 사용한사람: used.join(',') }, '코드');
+    return { ok: true, k: addDevice_(id), me: memberById_(id) };
+  });
+}
+
+function inviteCreate(member, body) {
+  if (ROLES.indexOf(body.role) < 0) return { ok: false, err: 'bad_role' };
+  return withLock_(function () {
+    const code = newInviteCode_();
+    const expires = nowMs() + INVITE_MS;
+    upsert('초대', { 코드: code, 권한: body.role, 만료: expires, 사용한사람: '' }, '코드');
+    return { ok: true, code: code, expires: expires };
+  });
+}
+
+function activeAdmins_() {
+  return readAll('가족').map(memberFromRow).filter(function (m) { return m.role === '관리자' && !m.removed; });
+}
+
+function familyUpdate(member, body) {
+  if (body.role !== undefined && ROLES.indexOf(body.role) < 0) return { ok: false, err: 'bad_role' };
+  return withLock_(function () {
+    const target = memberById_(body.id);
+    if (!target) return { ok: false, err: 'not_found' };
+    const demote = body.role !== undefined && body.role !== '관리자';
+    const remove = body.removed === true;
+    if ((demote || remove) && target.role === '관리자' && !target.removed) {
+      const others = activeAdmins_().filter(function (m) { return m.id !== target.id; });
+      if (others.length === 0) return { ok: false, err: 'last_admin' };
+    }
+    const patch = { id: target.id };
+    if (body.role !== undefined) patch['권한'] = body.role;
+    if (body.removed !== undefined) patch['내보냄'] = body.removed === true;
+    if (remove) {
+      patch['시리열쇠'] = null;
+      readAll('기기').forEach(function (d) {
+        if (String(d['가족id']) === target.id) upsert('기기', { 열쇠: d['열쇠'], 가족id: null }, '열쇠');
+      });
+      // 내보낸 사람이 아직 살아 있는 옛 초대 링크로 다시 들어오지 못하게, 살아 있는 초대를 모두 끝낸다.
+      // (다른 사람에게 보낸 링크도 같이 끝나므로 필요하면 새 링크를 만든다.)
+      const now = nowMs();
+      readAll('초대').forEach(function (inv) {
+        if (typeof inv['만료'] === 'number' && inv['만료'] >= now) upsert('초대', { 코드: inv['코드'], 만료: now - 1 }, '코드');
+      });
+    }
+    upsert('가족', patch, 'id');
+    return { ok: true, member: memberById_(target.id) };
+  });
+}
+
+function siriKeyNew(member) {
+  return withLock_(function () {
+    const k = newKey();
+    upsert('가족', { id: member.id, 시리열쇠: k }, 'id');
+    return { ok: true, siriKey: k };
+  });
+}
+
+// 내 이름 바꾸기: 본인만. 옛 기록의 by(글자)는 건드리지 않는다.
+function meRename(member, body) {
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (!name || name.length > 20) return { ok: false, err: 'bad_name' };
+  return withLock_(function () {
+    upsert('가족', { id: member.id, 이름: name }, 'id');
+    return { ok: true, me: memberById_(member.id) };
+  });
+}
+
+const SETTING_KEYS = { recordName: '기록이름', nightStart: '밤잠시작', nightEnd: '밤잠끝' };
+
+function settingsSave(member, body) {
+  const s = body.settings;
+  if (!s || typeof s !== 'object') return { ok: false, err: 'bad_request' };
+  if (s.recordName !== undefined && (typeof s.recordName !== 'string' || s.recordName.length > 30)) {
+    return { ok: false, err: 'bad_request' };
+  }
+  const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if ((s.nightStart !== undefined && !hhmm.test(s.nightStart)) || (s.nightEnd !== undefined && !hhmm.test(s.nightEnd))) {
+    return { ok: false, err: 'bad_request' };
+  }
+  if (s.buttons !== undefined && !Array.isArray(s.buttons)) return { ok: false, err: 'bad_request' };
+  return withLock_(function () {
+    let buttons = null;
+    if (s.buttons !== undefined) { // 저장된 것과 합친 뒤 검사(잠금 안에서 읽어야 두 관리자가 겹쳐도 안전)
+      buttons = buttonsValid_(buttonsMerge_(s.buttons, savedButtons_()));
+      if (!buttons) return { ok: false, err: 'bad_request' };
+    }
+    Object.keys(SETTING_KEYS).forEach(function (k) {
+      if (s[k] !== undefined) upsert('설정', { 이름: SETTING_KEYS[k], 값: String(s[k]) }, '이름');
+    });
+    if (buttons) upsert('설정', { 이름: '버튼', 값: JSON.stringify(buttons) }, '이름');
+    return { ok: true, settings: settingsFromRows(readAll('설정')) };
+  });
+}
+
+// 초대 미리보기: 열쇠 없이 기록 이름과 숨기지 않은 아기 이름만 돌려준다(열쇠·가족 정보 없음).
+function invitePeek(body) {
+  const inv = body.invite ? findRow('초대', '코드', String(body.invite)) : null;
+  if (!inv) return { ok: false, err: 'bad_invite' };
+  if (typeof inv.obj['만료'] !== 'number' || nowMs() > inv.obj['만료']) return { ok: false, err: 'invite_expired' };
+  const rn = readAll('설정').filter(function (r) { return r['이름'] === '기록이름'; })[0];
+  const babies = readAll('아기').map(babyFromRow).filter(function (x) { return !x.hidden; })
+    .sort(function (a, b) { return a.order - b.order; })
+    .map(function (x) { return x.name; });
+  return { ok: true, recordName: rn && rn['값'] !== undefined ? String(rn['값']) : '', babies: babies };
+}
+
+// 연결 코드: 홈 화면 앱으로 로그인이 돌아오지 못할 때. 6자리, 5분, 한 번만. 같은 가족에게 새 기기 열쇠를 준다.
+const CONNECT_SEC = 300;
+const CONNECT_TRIES = 10;
+const CONNECT_WINDOW_MS = 10 * 60 * 1000;
+
+function connectCreate(member) {
+  const cache = CacheService.getScriptCache();
+  let code;
+  do {
+    const hex = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+    code = '';
+    for (let i = 0; i < 6; i++) code += String(parseInt(hex.substr(i * 2, 2), 16) % 10);
+  } while (cache.get('cc:' + code));
+  cache.put('cc:' + code, member.id, CONNECT_SEC);
+  return { ok: true, code: code };
+}
+
+function connectUse(body) {
+  return withLock_(function () {
+    const cache = CacheService.getScriptCache();
+    const now = nowMs();
+    let bad = { n: 0, t0: now };
+    const raw = cache.get('cc:bad');
+    if (raw) {
+      try { bad = JSON.parse(raw); } catch (e) { bad = { n: 0, t0: now }; }
+      if (now - bad.t0 >= CONNECT_WINDOW_MS) bad = { n: 0, t0: now };
+    }
+    if (bad.n >= CONNECT_TRIES) return { ok: false, err: 'busy' };
+    const code = String(body.code || '');
+    const id = /^\d{6}$/.test(code) ? cache.get('cc:' + code) : null;
+    const m = id ? memberById_(id) : null;
+    if (!m || m.removed) {
+      bad.n += 1;
+      cache.put('cc:bad', JSON.stringify(bad), CONNECT_WINDOW_MS / 1000);
+      return { ok: false, err: 'bad_code' };
+    }
+    cache.remove('cc:' + code);
+    return { ok: true, k: addDevice_(m.id), me: m };
+  });
+}
+
+// ---- babies.gs ----
+// 아기 저장 · 사진(드라이브) · 사진 읽기.
+
+const BABY_COLORS = ['#3366E6', '#E86A32', '#1F9D6B', '#C2458A', '#8A6A3D'];
+const PHOTO_FOLDER = '아기 기록 사진';
+const PHOTO_MAX_BYTES = 300 * 1024;
+
+function newBabyId_() {
+  return 'b' + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+}
+
+function photoFolder_() {
+  const it = DriveApp.getFoldersByName(PHOTO_FOLDER);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(PHOTO_FOLDER);
+}
+
+// base64(또는 data: 주소)를 바이트로. 너무 크거나 깨졌으면 {err}.
+function decodePhoto_(photo) {
+  const b64 = String(photo).replace(/^data:[^,]*,/, '').replace(/\s/g, '');
+  if (b64.length > Math.ceil(PHOTO_MAX_BYTES / 3) * 4 + 4) return { err: 'photo_too_big' };
+  let bytes;
+  try {
+    bytes = Utilities.base64Decode(b64);
+  } catch (e) {
+    return { err: 'bad_photo' };
+  }
+  if (!bytes || bytes.length === 0) return { err: 'bad_photo' };
+  if (bytes.length > PHOTO_MAX_BYTES) return { err: 'photo_too_big' };
+  return { bytes: bytes };
+}
+
+// 새 파일을 만든 뒤 같은 이름의 이전 파일을 휴지통으로: 아기당 살아 있는 파일은 하나.
+function storePhoto_(babyId, bytes) {
+  const folder = photoFolder_();
+  const name = babyId + '.jpg';
+  const file = folder.createFile(Utilities.newBlob(bytes, 'image/jpeg', name));
+  const it = folder.getFilesByName(name);
+  while (it.hasNext()) {
+    const f = it.next();
+    if (f.getId() !== file.getId()) f.setTrashed(true);
+  }
+  return file.getId();
+}
+
+function validBaby_(b, old) {
+  const name = typeof b.name === 'string' ? b.name.trim() : '';
+  if (!name || name.length > 20) return { err: 'bad_name' };
+  if (b.sex !== '남아' && b.sex !== '여아') return { err: 'bad_sex' };
+  if (typeof b.birth !== 'number' || !isFinite(b.birth)) return { err: 'bad_birth' };
+  if (BABY_COLORS.indexOf(b.color) < 0) return { err: 'bad_color' };
+  const order = typeof b.order === 'number' && isFinite(b.order) ? b.order : (old ? old.order : readAll('아기').length);
+  const hidden = typeof b.hidden === 'boolean' ? b.hidden : (old ? old.hidden : false);
+  return { name: name, sex: b.sex, birth: b.birth, color: b.color, order: order, hidden: hidden };
+}
+
+// 아기 저장(새로 만들기·고치기). {ok, baby} 또는 {ok:false, err}.
+function saveBaby(member, baby, photoB64) {
+  if (!baby || typeof baby !== 'object') return { ok: false, err: 'bad_request' };
+  const hasPhoto = photoB64 !== undefined && photoB64 !== null && photoB64 !== '';
+  let decoded = null;
+  if (hasPhoto) {
+    decoded = decodePhoto_(photoB64);
+    if (decoded.err) return { ok: false, err: decoded.err };
+  }
+  return withLock_(function () {
+    let old = null;
+    if (baby.id !== undefined && baby.id !== null && baby.id !== '') {
+      const f = findRow('아기', 'id', baby.id);
+      if (!f) return { ok: false, err: 'not_found' };
+      old = babyFromRow(f.obj);
+    }
+    const v = validBaby_(baby, old);
+    if (v.err) return { ok: false, err: v.err };
+    const id = old ? old.id : newBabyId_();
+    const row = { id: id, 이름: v.name, 성별: v.sex, 태어난날: v.birth, 색: v.color, 순서: v.order, 숨김: v.hidden };
+    if (decoded) row['사진파일id'] = storePhoto_(id, decoded.bytes);
+    upsert('아기', row, 'id');
+    return { ok: true, baby: babyFromRow(findRow('아기', 'id', id).obj) };
+  });
+}
+
+// 아기에게 연결된 사진 파일만 읽는다(다른 드라이브 파일은 not_found).
+function photo(photoId) {
+  if (typeof photoId !== 'string' || !photoId) return { ok: false, err: 'not_found' };
+  const linked = readAll('아기').some(function (r) { return String(r['사진파일id']) === photoId; });
+  if (!linked) return { ok: false, err: 'not_found' };
+  try {
+    const file = DriveApp.getFileById(photoId);
+    if (file.isTrashed()) return { ok: false, err: 'not_found' };
+    return { ok: true, data: Utilities.base64Encode(file.getBlob().getBytes()) };
+  } catch (e) {
+    return { ok: false, err: 'not_found' };
+  }
+}
+
+// ---- siri.gs ----
+// 시리 단축어: {siri:<열쇠>, say:"하준 수면"} → 한 줄 글자 대답.
+
+const SIRI_ITEMS = ['분유', '모유', '수면', '소변', '대변'];
+const SIRI_ONCE = ['소변', '대변'];
+
+function stripSpace_(s) {
+  return String(s === undefined || s === null ? '' : s).replace(/\s/g, '');
+}
+
+// 설정에서 더한 버튼 중 시리로 되는 것: 켜진 시간·한 번 버튼. {이름: 종류}
+function siriCustom_(buttons) {
+  const m = {};
+  (buttons || []).forEach(function (b) {
+    if (!b.base && b.on && (b.kind === 'time' || b.kind === 'once')) m[stripSpace_(b.name)] = b.kind;
+  });
+  return m;
+}
+
+// 말에서 아기와 항목을 찾는다. 모르면 null. 이름이 서로 앞부분이면 긴 이름이 이긴다.
+// 새 시간 버튼은 뒤에 "시작"·"종료"를 붙여도 됨(verb). buttons: 설정의 버튼 목록(없으면 기본만).
+function parseSay(say, babies, buttons) {
+  const text = stripSpace_(say);
+  const custom = siriCustom_(buttons);
+  let best = null;
+  (babies || []).forEach(function (b) {
+    if (b.hidden) return;
+    const name = stripSpace_(b.name);
+    if (!name || text.indexOf(name) !== 0) return;
+    const rest = text.slice(name.length);
+    let item = null, verb = null;
+    if (SIRI_ITEMS.indexOf(rest) >= 0 || custom[rest]) item = rest;
+    else {
+      const v = rest.slice(-2), it = rest.slice(0, -2);
+      if ((v === '시작' || v === '종료') && custom[it] === 'time') { item = it; verb = v; }
+    }
+    if (!item) return;
+    if (!best || name.length > stripSpace_(best.baby.name).length) best = { baby: b, item: item, verb: verb, kind: custom[item] || null };
+  });
+  return best;
+}
+
+function memberBySiriKey_(key) {
+  if (typeof key !== 'string' || !key) return null;
+  const f = findRow('가족', '시리열쇠', key);
+  if (!f) return null;
+  const m = memberFromRow(f.obj);
+  return m.removed ? null : m;
+}
+
+function lastFormulaMl_(babyId) {
+  const list = allRecs_().filter(function (r) {
+    return !r.deleted && r.babyId === babyId && r.item === '분유' && typeof r.ml === 'number' && r.ml > 0;
+  }).sort(function (a, b) { return b.start - a.start; });
+  return list.length ? list[0].ml : null;
+}
+
+// 잠금 안에서 부른다. member는 시리 열쇠로 찾은 가족.
+function siriReply(member, say, now) {
+  const hit = parseSay(say, readAll('아기').map(babyFromRow), savedButtons_());
+  if (!hit) return '이름이나 항목 확인 필요';
+  const by = member.name + SIRI_TAG;
+  const name = hit.baby.name, item = hit.item, babyId = hit.baby.id;
+  if (hit.verb) { // 새 시간 버튼 "시작"·"종료": 이미 그 상태면 기록하지 않고 대답만
+    const open = allRecs_().some(function (r) { return isOpen_(r, babyId, item); });
+    if (hit.verb === '시작' && open) return name + ' ' + item + ' 이미 진행 중';
+    if (hit.verb === '종료' && !open) return name + ' ' + item + ' 진행 중 아님';
+  }
+  if (SIRI_ONCE.indexOf(item) >= 0 || hit.kind === 'once') {
+    saveRec_({
+      id: 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), babyId: babyId, item: item, start: now, end: now,
+      ml: null, poo: null, value: null, memo: '', by: by, created: now, updated: now, deleted: false,
+    });
+    return name + ' ' + item + ' 저장';
+  }
+  if (item === '분유') {
+    const ml = lastFormulaMl_(babyId);
+    if (ml === null) return '앱에서 양 입력 필요';
+    saveRec_({
+      id: 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), babyId: babyId, item: item, start: now, end: now,
+      ml: ml, poo: null, value: null, memo: '', by: by, created: now, updated: now, deleted: false,
+    });
+    return name + ' 분유 ' + ml + 'ml 저장';
+  }
+  const res = opToggle_({ id: member.id, name: by, role: member.role }, {
+    t: 'toggle', babyId: babyId, item: item, at: now, newId: 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 10),
+  }, now);
+  if (!res.ok) return '저장 실패';
+  if (res.rec.end === null) return name + ' ' + item + ' 시작';
+  return name + ' ' + item + ' 종료, ' + durText_((res.rec.end - res.rec.start) / 60000);
+}
+
+// doPost가 부르는 입구: 열쇠·권한을 보고, 잠금 안에서 처리하고, 글자만 돌려준다.
+function siriHandle(body) {
+  try {
+    const ready = readyTabs_();
+    if (!ready.ok) return '저장 실패';
+    const member = memberBySiriKey_(body.siri);
+    if (!member) return '열쇠 확인 필요';
+    if (!requireRole(member, '기록')) return '권한 확인 필요';
+    const out = withLock_(function () { return { ok: true, text: siriReply(member, body.say, nowMs()) }; });
+    return out.ok ? out.text : '저장 실패';
+  } catch (e) {
+    return '저장 실패';
+  }
+}
+
+// ---- main.gs ----
+// 웹 앱 진입점: 동작 이름으로 나누고, 열쇠로 가족을 찾아 권한을 확인한다.
+
+const TABS_VERSION = '1';
+
+function tabsReady_() {
+  if (PropertiesService.getScriptProperties().getProperty('tabsVersion') !== TABS_VERSION) return false;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  return Object.keys(TABS).every(function (t) { return !!ss.getSheetByName(t); });
+}
+
+// 탭이 없거나 버전이 다르면 잠금 안에서 만든다.
+function readyTabs_() {
+  if (tabsReady_()) return { ok: true };
+  return withLock_(function () {
+    if (!tabsReady_()) {
+      ensureTabs();
+      PropertiesService.getScriptProperties().setProperty('tabsVersion', TABS_VERSION);
+    }
+    return { ok: true };
+  });
+}
+
+function respond_(result) {
+  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// 열쇠가 필요한 동작: 최소 권한
+const ACTIONS = {
+  pull: '보기',
+  ops: '기록',
+  photo: '보기',
+  'baby.save': '기록',
+  'siri.key': '기록',
+  'settings.save': '관리자',
+  'family.update': '관리자',
+  'invite.create': '관리자',
+  'connect.create': '보기',
+  'me.rename': '보기',
+};
+
+function route_(body) {
+  const a = body.a;
+  const open = a === 'config' || a === 'setup' || a === 'login' || a === 'invite.peek' || a === 'connect.use';
+  if (!open && !ACTIONS[a]) return { ok: false, err: 'bad_action' };
+  const ready = readyTabs_();
+  if (!ready.ok) return ready;
+  if (a === 'config') return authConfig();
+  if (a === 'setup') return setupFamily(body);
+  if (a === 'login') return login(body);
+  if (a === 'invite.peek') return invitePeek(body);
+  if (a === 'connect.use') return connectUse(body);
+  const member = memberByKey(body.k);
+  if (!member) return { ok: false, err: 'bad_key' };
+  if (!requireRole(member, ACTIONS[a])) return { ok: false, err: 'forbidden' };
+  if (a === 'pull') return pull(member, body.since);
+  if (a === 'ops') return applyOps(member, body.ops);
+  if (a === 'photo') return photo(body.photoId);
+  if (a === 'baby.save') return saveBaby(member, body.baby, body.photo);
+  if (a === 'siri.key') return siriKeyNew(member);
+  if (a === 'settings.save') return settingsSave(member, body);
+  if (a === 'family.update') return familyUpdate(member, body);
+  if (a === 'connect.create') return connectCreate(member);
+  if (a === 'me.rename') return meRename(member, body);
+  return inviteCreate(member, body);
+}
+
+function doPost(e) {
+  let body;
+  try {
+    body = JSON.parse(e.postData.contents);
+  } catch (err) {
+    return respond_({ ok: false, err: 'bad_request' });
+  }
+  if (!body || typeof body !== 'object') return respond_({ ok: false, err: 'bad_request' });
+  if (body.siri !== undefined && body.a === undefined) return ContentService.createTextOutput(siriHandle(body));
+  let result;
+  try {
+    result = route_(body);
+  } catch (err) {
+    result = { ok: false, err: 'server' };
+  }
+  return respond_(result);
+}
+
+// 주소를 인터넷 창에서 열었을 때(처음 한 번 주인이 "허용"한 뒤): 돌아가라는 작은 페이지
+function doGet() {
+  const html = '<!DOCTYPE html><html lang="ko"><body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;'
+    + 'background:#F4F5F7;color:#191B20;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center">'
+    + '<div style="padding:24px"><div style="font-size:48px;line-height:1">✓</div>'
+    + '<h1 style="font-size:24px;margin:16px 0 8px">토닥 연결 완료</h1>'
+    + '<p style="font-size:17px;color:#5B606B;margin:0">이 창을 닫고 토닥으로 돌아가기</p></div></body></html>';
+  return HtmlService.createHtmlOutput(html).setTitle('토닥').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}

@@ -1,8 +1,9 @@
-// 처음 시작: 새 기록 → 시트 주소 → 카카오 → (바로 관리자) → 아기 추가
+// 처음 시작: 새 기록 → 구글로 시트 만들기(screens/setup-google.js) 또는 시트 주소 직접 입력 → 카카오 → (바로 관리자) → 아기 추가
 import { h } from '../ui/dom.js';
 import { icon, appIcon, brand } from '../ui/icons.js';
 import { registerScreen, showView } from '../shell.js';
 import * as auth from '../auth.js';
+import { googleReady, mountGoogleSetup, unmountGoogleSetup, clearProgress } from './setup-google.js';
 
 const ERRS = {
   already_setup: '이미 있는 기록',
@@ -34,10 +35,12 @@ function mountSetup(el, params = {}) {
       h('button', { type: 'button', class: 'lnk', onclick: () => showView('login') }, '처음으로')));
     run(async () => {
       await auth.completeSetup(params.code, '');
+      clearProgress(); // 구글로 만든 진행 상황은 다 씀
       showView('baby-edit');
     })();
     return;
   }
+  if (googleReady() && !params.manual) { mountGoogleSetup(el); return; }
   {
     title = '새 기록';
     f = field('시트 주소', { placeholder: 'https://script.google.com/…/exec', inputmode: 'url' });
@@ -53,11 +56,11 @@ function mountSetup(el, params = {}) {
   const go = run(onGo);
   f.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   el.append(h('div', { class: 'login setup' },
-    h('div', { class: 'sbk' }, h('button', { type: 'button', class: 'lnk back', 'aria-label': '뒤로', html: icon('left', 2), onclick: () => showView('login') })),
+    h('div', { class: 'sbk' }, h('button', { type: 'button', class: 'lnk back', 'aria-label': '뒤로', html: icon('left', 2), onclick: () => showView(params.manual ? 'setup' : 'login') })),
     h('div', { class: 'hero sm', html: appIcon() }),
     h('h3', {}, title),
     f.el, err,
     h('button', { type: 'button', class: 'kakao tap', onclick: go, html: brand('kakao') + cta })));
 }
 
-registerScreen('setup', { mount: mountSetup });
+registerScreen('setup', { mount: mountSetup, unmount: unmountGoogleSetup });
