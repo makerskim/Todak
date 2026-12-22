@@ -86,8 +86,13 @@ test('처음 사람: 시트 주소 → 카카오 → 바로 아기 추가, 관�
     assert.equal(st.settings.recordName, '');
     // 카카오에서 돌아온 주소는 code·state를 지움
     assert.doesNotMatch(page.url(), /code=|state=/);
-    // 사파리(홈 화면 앱 아님)에서는 연결 코드가 작게 보임
-    const cc = await page.locator('.ccline b').innerText();
+    // 카카오 로그인 직후 가운데 이름 창(아기가 없으면 관계만), 화면 아래 연결 코드 줄은 없음(설정 → 기기에만)
+    await page.locator('.sheet.namedlg [data-rel="엄마"]').click();
+    assert.equal(await page.locator('.sheet.namedlg').getByLabel('내 이름').inputValue(), '엄마');
+    await btn(page.locator('.sheet.namedlg'), '나중에').click();
+    await page.waitForSelector('.sheet', { state: 'detached' });
+    assert.equal(await page.locator('.ccline').count(), 0);
+    const cc = (await api('connect.create', { k: key })).code;
     assert.match(cc, /^\d{6}$/);
     shared.key = key; shared.ccCode = cc;
     assert.deepEqual(errors, []);
@@ -138,13 +143,13 @@ test('초대 링크로 연 다른 휴대폰: 로그인 → 참여 확인 → 홈
   } finally { await ctx.close(); }
 });
 
-test('초대 없이 가족이 아닌 사람: 초대 링크 필요, 이상한 초대: 초대 확인 필요', async () => {
+test('초대 없이 가족이 아닌 사람: 가족이 아님 안내, 이상한 초대: 초대 확인 필요', async () => {
   const { ctx, page } = await phone();
   try {
     srv.setKakaoUser({ id: 1003, nickname: '이웃' });
     await page.goto(`${srv.url}/#s=${encodeURIComponent(srv.execUrl)}`);
     await btn(page, '카카오로 시작').click();
-    await page.getByText('초대 링크 필요').waitFor();
+    await page.getByText('이 기록의 가족이 아님').waitFor();
     assert.equal(await page.locator('[data-view="login"] .msg span').count(), 1); // 한 줄 안내
     assert.equal(await lsGet(page, 'bl.key'), null);
     await page.goto(`${srv.url}/#s=${encodeURIComponent(srv.execUrl)}&i=nope`);
@@ -191,18 +196,68 @@ test('연결 코드: 사파리에서 로그인한 코드를 다른 곳(홈 화�
   } finally { await ctx.close(); }
 });
 
-test('홈 화면 앱(standalone)에서는 연결 코드 줄을 보이지 않음', async () => {
-  const ctx = await browser.newContext({ viewport: { width: 375, height: 720 }, serviceWorkers: 'block' });
-  await ctx.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); });
-  const page = await ctx.newPage();
+test('다른 기기에서 열기: 설정의 링크를 새 기기에서 열고 카카오로 시작 → 같은 기록 홈(초대 없이), 이름 창', async () => {
+  // 컴퓨터(관리자)에서 링크 받기
+  const pc = await phone(1024);
+  let link;
   try {
-    const inv = await api('invite.create', { k: shared.key, role: '보기' });
-    srv.setKakaoUser({ id: 1005, nickname: '할머니' });
-    await page.goto(`${srv.url}/#s=${encodeURIComponent(srv.execUrl)}&i=${inv.code}`);
+    await pc.ctx.addInitScript(([k, e]) => { if (!localStorage.getItem('bl.key')) { localStorage.setItem('bl.key', k); localStorage.setItem('bl.endpoint', e); } }, [shared.key, srv.execUrl]);
+    await pc.page.goto(srv.url + '/');
+    await pc.page.locator('#tabbar [data-tab="settings"]').click();
+    await pc.page.locator('[data-group="기기"] [data-row=open]').click();
+    await pc.page.locator('.sheet [data-qr] svg').waitFor();
+    link = await pc.page.locator('[data-open-link]').innerText();
+    assert.equal(link, `${srv.url}/#s=${encodeURIComponent(srv.execUrl)}`);
+    assert.ok(await pc.page.locator('.sheet [data-qr] path').getAttribute('d'));
+  } finally { await pc.ctx.close(); }
+  // 새 휴대폰: 링크로 열고 같은 카카오 계정
+  const { ctx, page, errors } = await phone(390);
+  try {
+    srv.setKakaoUser({ id: 1001, nickname: '엄마' });
+    await page.goto(link);
     await btn(page, '카카오로 시작').click();
-    await btn(page, '참여').click();
-    await page.waitForSelector('.tabbar button:visible');
-    await page.waitForTimeout(500);
-    assert.equal(await page.locator('.ccline').count(), 0);
+    await page.waitForSelector('[data-view="home"] .baby');
+    assert.deepEqual(await page.locator('.baby .bn').allInnerTexts(), ['하준', '서아']);
+    assert.equal(JSON.parse(await lsGet(page, 'bl.state')).me.id, 'kakao:1001');
+    await page.locator('.sheet.namedlg [data-rel="엄마"]').click();
+    assert.equal(await page.locator('.sheet.namedlg').getByLabel('내 이름').inputValue(), '하준·서아 엄마');
+    await btn(page.locator('.sheet.namedlg'), '저장').click();
+    await page.waitForSelector('.sheet', { state: 'detached' });
+    await page.locator('#tabbar [data-tab="settings"]').click();
+    await page.locator('[data-row=name] .v', { hasText: '하준·서아 엄마' }).waitFor();
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test('기록 주소가 없는 새 기기에서 카카오로 시작: 막다른 길 대신 고르는 창(처음이면 · 다른 기기 · 가족)', async () => {
+  const { ctx, page, errors } = await phone(320);
+  try {
+    await page.goto(srv.url + '/');
+    await btn(page, '카카오로 시작').click();
+    await page.locator('.sheet [data-which]').first().waitFor();
+    assert.deepEqual(await page.locator('.sheet [data-which] b').allInnerTexts(), ['처음이면', '다른 기기에서 쓰던 기록', '가족이면']);
+    await page.getByText('쓰던 기기의 설정 → 다른 기기에서 열기').waitFor();
+    assert.equal(await lsGet(page, 'bl.pending'), null, '카카오로 떠나지 않음');
+    assert.equal(await page.locator('[data-view="login"]').count(), 1);
+    await page.locator('.sheet [data-which=new]').click();
+    await page.getByLabel('시트 주소').waitFor();
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test('남아 있던 새 기록 표시(bl.pending step setup)로 돌아와도, 이미 시작된 기록이면 새 기록이 아니라 홈', async () => {
+  const { ctx, page, errors } = await phone();
+  try {
+    srv.setKakaoUser({ id: 1001, nickname: '엄마' });
+    const u = new URL(srv.execUrl.replace(/\/exec$/, '/kakao/authorize'));
+    u.searchParams.set('client_id', 'test-rest-key'); u.searchParams.set('redirect_uri', srv.url + '/'); u.searchParams.set('state', 'st1');
+    const code = new URL((await fetch(u, { redirect: 'manual' })).headers.get('location')).searchParams.get('code');
+    await page.goto(srv.url + '/');
+    await page.evaluate((s) => localStorage.setItem('bl.pending', JSON.stringify({ s, step: 'setup', state: 'st1' })), srv.execUrl);
+    await page.goto(`${srv.url}/?code=${code}&state=st1`);
+    await page.waitForSelector('[data-view="home"] .baby');
+    assert.equal(await page.locator('[data-view="setup"]').count(), 0);
+    assert.equal(JSON.parse(await lsGet(page, 'bl.state')).me.id, 'kakao:1001');
+    assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });

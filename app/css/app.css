@@ -4,6 +4,9 @@ html{-webkit-text-size-adjust:100%}
 html{background:var(--bg);color-scheme:light dark}
 body{font-family:var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.01em;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* 아이폰: 글 칸 기본 모양(안쪽 그림자·둥근 모서리)을 끄고, 16px보다 작은 글자 칸을 누르면 화면이 확대되는 것을 막음 */
+input,textarea,select{-webkit-appearance:none;appearance:none;border-radius:0;font-size:max(16px,1em)}
+input::placeholder,textarea::placeholder{color:var(--sub);opacity:1}
 body.has-tabs{padding-bottom:var(--tabh)}
 /* 화면 자리: 시안의 .phone 안쪽(.pg)이 이 자리를 채움 */
 #screen{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
@@ -13,7 +16,7 @@ body.lgn{background:radial-gradient(120% 60% at 0% 0%,var(--b1-tint) 0%,transpar
 p,.wrap{text-wrap:pretty}
 h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .num{font-variant-numeric:tabular-nums}
-.pg{padding:calc(env(safe-area-inset-top,0px) + 8px) 16px 16px;min-width:0}
+.pg{padding:calc(env(safe-area-inset-top,0px) + 8px) 16px 24px;min-width:0}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 4px 12px;min-height:60px}
 .top h3{font-weight:700;font-size:30px;line-height:1.25}
 .date{font-size:15px;font-weight:600;color:var(--sub);padding:8px 4px 16px}
@@ -50,7 +53,7 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 
 /* 아래 탭 (시안 .tabbar: 홈 · 오늘 · 통계 · 설정, 지금 탭은 선 굵기 2.2) */
 :root{--tabh:calc(54px + max(env(safe-area-inset-bottom,0px),10px))}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;min-height:var(--tabh);background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:10px 0 max(env(safe-area-inset-bottom,0px),10px)}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;min-height:var(--tabh);background:var(--card);box-shadow:0 -1px 0 var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:10px 0 max(env(safe-area-inset-bottom,0px),10px)}
 .tabbar[hidden]{display:none}
 .tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:44px;font-size:12px;font-weight:500;color:var(--sub)}
 .tabbar svg{width:24px;height:24px}
@@ -79,7 +82,7 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}.row2 .cta{margin:0}
 .cta.off{opacity:.35;pointer-events:none}
 .trow .dlt.bad,.trow .dlt.bad .dv{color:var(--del-ink);background:color-mix(in srgb,var(--del) 10%,var(--card))}
-.memo-in{margin-top:16px;width:100%;box-sizing:border-box;border:0;border-radius:14px;background:var(--well);color:var(--ink);font:500 15px/1.5 inherit;font-family:inherit;padding:12px 14px;resize:none;outline:none}
+.memo-in{margin-top:16px;width:100%;box-sizing:border-box;border:0;border-radius:14px;background:var(--well);color:var(--ink);font:500 16px/1.5 inherit;font-family:inherit;padding:12px 14px;resize:none;outline:none}
 .memo-in:focus{box-shadow:inset 0 0 0 2px var(--c)}
 .nlist{max-height:340px;overflow-y:auto;margin-top:12px}
 .nd{font-size:13px;font-weight:600;color:var(--sub);margin:12px 0 4px}
@@ -286,7 +289,7 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .gsteps i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--well);color:var(--sub);display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:700}
 .gsteps i svg{width:16px;height:16px}
 .gsteps li.on{color:var(--ink);border-color:var(--b1);box-shadow:0 0 0 1px var(--b1) inset}
-.gsteps li.on i{background:var(--b1);color:#fff}
+.gsteps li.on i{background:var(--b1-solid);color:#fff}
 .gsteps li.done i{background:var(--b1-tint);color:var(--b1-ink)}
 .gbtn{align-self:stretch;margin-top:16px;min-height:56px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:var(--lift);color:var(--ink);font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
 .gbtn svg{width:20px;height:20px;flex:none}
@@ -300,9 +303,6 @@ a.lnk{text-decoration:none}
 .cform{display:flex;flex-direction:column;gap:12px;padding-top:8px}
 .cform h4{font-size:20px;font-weight:700}
 .cform .inp{text-align:center;letter-spacing:.3em;font-size:24px;font-weight:700}
-.ccline{position:fixed;left:12px;right:12px;bottom:calc(var(--tabh) + 8px);z-index:20;display:flex;align-items:center;gap:8px;min-height:40px;padding:0 4px 0 14px;border-radius:14px;background:var(--card);box-shadow:var(--lift);font-size:12px;font-weight:500;color:var(--sub)}
-.ccline b{font-size:15px;font-weight:700;color:var(--ink);letter-spacing:.12em}
-.ccline button{margin-left:auto;min-height:40px;padding:0 12px;font-size:12px;font-weight:600;color:var(--sub)}
 .ph-login{background-image:url(../img/login.jpg)}
 .login h3+.cta{margin-top:20px}
 
@@ -402,10 +402,15 @@ button.row:last-child,a.row:last-child{border-bottom:0}
 .ph>div:last-child{min-width:0}
 .row .vin{margin-left:auto;min-width:0;max-width:62%;min-height:40px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:16px;font-weight:600;text-align:right;outline:none;font-variant-numeric:tabular-nums}
 .row .vin:focus{box-shadow:inset 0 -2px 0 var(--c)}
-.row .vin::-webkit-date-and-time-value{text-align:right}
-.row.dt{gap:8px}
-.row.dt .vin{margin-left:0;max-width:none;flex:1 1 0;width:0}
-.row.dt .vin+.vin{flex:0 0 auto;width:104px}
+/* 생일 줄: 누르면 바퀴 창(휴대폰 기본 날짜·시각 입력 대신) */
+.row.pick .v.strong{gap:6px;min-width:0}
+.row.pick .bv{white-space:nowrap}
+.row.pick:active{opacity:.6}
+.bpick .bph{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bpick .bph h4{font-size:20px;font-weight:700;line-height:1.25}
+.bpick .bph small{font-size:17px;font-weight:700;color:var(--cink);white-space:nowrap}
+.wheel.d3{grid-template-columns:1.25fr 1fr 1fr;column-gap:4px}
+.wheel.d3 .w8{font-size:20px}
 .sex button{min-height:40px;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--sub);border-radius:9px;white-space:nowrap}
 .sex button.sel{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .row.sws{gap:4px;flex-wrap:wrap}
@@ -613,3 +618,26 @@ a.cta{text-decoration:none}
 .unitrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media (max-width:340px){.icg{gap:4px}.addbtn .shh{gap:12px}}
 .a8 .an{max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+
+/* 설정 → 기기 → 다른 기기에서 열기: QR(어두운 모드에서도 흰 바탕) + 링크 + 공유·복사 */
+.olink .qr{width:min(220px,64vw);aspect-ratio:1;margin:20px auto 4px;border-radius:20px;overflow:hidden;background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
+.olink .qr svg{display:block;width:100%;height:100%}
+.olink .row2{margin-top:16px}
+.olink .row2.one{grid-template-columns:1fr}
+/* 로그인: 이 기기에 기록 주소가 없을 때 고르는 창 */
+.which h4{font-size:20px;font-weight:700;line-height:1.25;margin-bottom:12px}
+.wopt{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 12px;margin-top:8px;border-radius:16px;background:var(--well);color:var(--ink);text-align:left;text-decoration:none;font:inherit}
+.wopt .ri{width:40px;height:40px;border-radius:12px;background:var(--card);display:grid;place-items:center;flex:none}
+.wopt .ri svg{width:20px;height:20px}
+.wopt .wt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.wopt .wt b{font-size:16px;font-weight:700}
+.wopt .wt small{font-size:13px;font-weight:500;color:var(--sub);line-height:1.4}
+.wopt .ch{display:grid;color:var(--faint);flex:none}.wopt .ch svg{width:18px;height:18px}
+/* 내 이름: 관계 칩 */
+.namesh .chips.rel{margin:16px 0 0}
+.namesh .chips.rel>button{height:40px}
+.namesh .inp{margin-top:12px}
+.sheet.namedlg{left:16px;right:16px;max-width:440px;margin-inline:auto;text-align:left}
+.namedlg .row2{margin-top:16px}
+/* 좁은 폭(320): 목록 내용 칸의 "2시간 20분"이 "2시간…"으로 잘리지 않게 두 줄 허용(글 메모는 말줄임 그대로) */
+@media (max-width:350px){.c5 .ct:not(.txt):not(.live){white-space:normal;line-height:1.25;overflow:visible;text-overflow:clip;overflow-wrap:normal}}

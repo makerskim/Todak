@@ -1,10 +1,10 @@
-// 카카오 로그인 · 처음 시작 · 초대 참여 · 연결 코드. 화면은 screens/login.js, setup.js.
+// 카카오 로그인 · 처음 시작 · 초대 참여 · 연결 코드 · 다른 기기에서 열기 링크. 화면은 screens/login.js, setup.js.
+// 홈 화면 앱 연결 코드는 설정 → 기기에서만 보인다(로그인 직후 화면 아래에 띄우던 줄은 없앰).
 import { call, setEndpoint, setKey, getEndpoint } from './api.js';
 import * as store from './store.js';
 import * as sync from './sync.js';
 import * as outbox from './outbox.js';
 import * as shell from './shell.js';
-import { h } from './ui/dom.js';
 
 const PENDING = 'bl.pending';
 const ENDPOINT = 'bl.endpoint';
@@ -41,6 +41,9 @@ export async function checkAddress(url) {
   try { const cfg = await call('config'); ls().setItem(ENDPOINT, url); return cfg; } catch (e) { setEndpoint(before); return null; }
 }
 
+/** 다른 기기에서 열기 링크: 앱 주소 + #s=시트주소 (초대 링크와 같은 모양, 초대 코드 없음) */
+export const openLink = () => location.origin + location.pathname + '#s=' + encodeURIComponent(getEndpoint());
+
 const randomState = () => Array.from(globalThis.crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 /** 카카오로 보냄. 돌아오면 주소 뒤(#)가 사라지므로 {s, i, step, state}를 먼저 저장. step: 'login' | 'setup' */
@@ -74,9 +77,12 @@ export function finishKakao() {
 }
 
 let stopSync = null;
+const loggedIn = [];
+/** 로그인이 끝날 때마다(처음 시작·로그인·초대·연결 코드) 부를 함수: 설정의 이름 창 */
+export function onLoggedIn(fn) { loggedIn.push(fn); }
 
 /** 로그인·처음 시작·연결 코드가 끝난 뒤 공통: 열쇠 저장, 사본 받기, 받아오기 시작, 화면 정하기 */
-export async function afterLogin(res, { showCode = false } = {}) {
+export async function afterLogin(res) {
   const exec = getEndpoint();
   try { ls().setItem(ENDPOINT, exec); } catch (e) { store.saveFailed(e); }
   setKey(res.k);
@@ -88,7 +94,7 @@ export async function afterLogin(res, { showCode = false } = {}) {
   outbox.flush();
   location.hash = '#s=' + encodeURIComponent(exec);
   shell.start();
-  if (showCode && !isStandalone()) connectCode().then(showConnectLine).catch(() => {});
+  for (const fn of loggedIn) { try { fn(res.me); } catch (e) { console.error(e); } }
   return res.me;
 }
 
@@ -120,12 +126,12 @@ export function resume() {
 
 export async function completeSetup(code, recordName) {
   const res = await call('setup', { code, redirect: redirectUri(), recordName });
-  return afterLogin(res, { showCode: true });
+  return afterLogin(res);
 }
 
 export async function completeLogin(code, invite) {
   const res = await call('login', { code, redirect: redirectUri(), ...(invite ? { invite } : {}) });
-  return afterLogin(res, { showCode: true });
+  return afterLogin(res);
 }
 
 export const invitePeek = (invite) => call('invite.peek', { invite });
@@ -142,13 +148,3 @@ export async function useConnectCode(code) {
 }
 
 export const isStandalone = () => navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches);
-
-// 사파리에서 로그인한 직후, 홈 화면 앱에 넣을 코드를 작은 줄로 보임(5분 뒤 또는 닫으면 사라짐)
-function showConnectLine(code) {
-  document.querySelector('.ccline')?.remove();
-  const line = h('div', { class: 'ccline', role: 'status' },
-    h('span', {}, '홈 화면 앱 연결 코드'), h('b', {}, code),
-    h('button', { type: 'button', 'aria-label': '닫기', onclick: () => line.remove() }, '닫기'));
-  document.body.append(line);
-  setTimeout(() => line.remove(), 5 * 60 * 1000);
-}

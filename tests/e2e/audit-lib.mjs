@@ -223,6 +223,7 @@ function auditInPage() {
 
   // ── 7) 금지 문구: ~요 · ~했어요 · ~하기, 그리고 null/undefined/NaN
   const OKYO = new Set(['필요', '중요', '주요', '수요', '개요', '요구', '요']);
+  const OKHAGI = new Set(['허용하기']); // 구글 새 기록의 단계 이름: 그림 안내(start.html)와 같은 말
   const texts = [];
   for (const r of roots) {
     const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
@@ -236,7 +237,7 @@ function auditInPage() {
   }
   for (const [el, t] of texts) {
     for (const word of t.split(/[\s·,.!?()~:;/\-–]+/).filter(Boolean)) {
-      if ((/요$/.test(word) && !OKYO.has(word)) || /하기$/.test(word)) add('문구', el, `"${word}"`);
+      if ((/요$/.test(word) && !OKYO.has(word)) || (/하기$/.test(word) && !OKHAGI.has(word))) add('문구', el, `"${word}"`);
       if (/^(null|undefined|NaN|\[object)/.test(word)) add('문구', el, `"${word}"`);
     }
   }
@@ -252,4 +253,137 @@ export function fmt(fails) {
     if (g) g.n++; else groups.set(key, { f, n: 1 });
   }
   return [...groups.values()].map(({ f, n }) => `[${f.view}] ${f.kind} ${f.sel} → ${f.detail}${n > 1 ? ` (같은 자리 ${n}곳)` : ''}`);
+}
+
+/**
+ * 배치 검사(실기기 다듬기): 글자가 자기 칸 밖으로 넘치거나 잘림(한 줄 글자·값·입력 칸), 글자끼리 겹침,
+ * 맨 아래까지 내렸을 때 탭 줄 뒤에 가려진 내용, 좌우 스크롤. → [{view, kind, sel, detail}]
+ */
+export async function layoutView(page, view) {
+  await settle(page);
+  const fails = await page.evaluate(layoutInPage);
+  return fails.map((f) => ({ view, ...f }));
+}
+
+// 브라우저 안에서 실행됨
+async function layoutInPage() {
+  const out = [];
+  const pathOf = (el) => {
+    const parts = [];
+    let e = el;
+    for (let i = 0; e && e.nodeType === 1 && i < 3 && e !== document.body; i++, e = e.parentElement) {
+      let s = e.tagName.toLowerCase();
+      const cls = [...e.classList].filter((c) => !/^(sel|on|off|show|hide|play)$/.test(c)).slice(0, 2);
+      if (cls.length) s += '.' + cls.join('.');
+      parts.unshift(s);
+    }
+    const t = (el.textContent || el.value || '').trim().replace(/\s+/g, ' ').slice(0, 16);
+    return parts.join(' > ') + (t ? ` "${t}"` : '');
+  };
+  const add = (kind, el, detail) => out.push({ kind, sel: pathOf(el), detail: String(detail) });
+  const visible = (e) => {
+    for (let a = e; a && a !== document.documentElement; a = a.parentElement) {
+      const c = getComputedStyle(a);
+      if (c.display === 'none' || c.visibility === 'hidden' || parseFloat(c.opacity) === 0) return false;
+    }
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const sheets = [...document.querySelectorAll('.sheet:not(.closing)')];
+  const tab = document.getElementById('tabbar');
+  const roots = [];
+  if (sheets.length) roots.push(sheets[sheets.length - 1]);
+  else { const s = document.getElementById('screen'); if (s) roots.push(s); if (tab && !tab.hidden) roots.push(tab); }
+  for (const t of document.querySelectorAll('.toast:not(.hide)')) roots.push(t);
+  const skip = (e) => !!e.closest('.wheel, .ruler, script, style, .it.swiped .fg, .it.dragging, [data-user]');
+
+  // 1) 넘침·잘림: 한 줄 글자(줄바꿈 없음)가 칸보다 넓음. 말줄임은 숫자가 든 짧은 값(시각·양)이 잘릴 때만
+  const ownText = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+  for (const r of roots) {
+    for (const e of [r, ...r.querySelectorAll('*')]) {
+      if (skip(e) || !visible(e) || e.closest('svg')) continue;
+      const cs = getComputedStyle(e);
+      const tag = e.tagName.toLowerCase();
+      if (tag === 'input' && !/^(file|hidden|checkbox|radio)$/.test(e.type)) {
+        if (e.value && e.scrollWidth > e.clientWidth + 1) add('값잘림', e, `입력 칸 ${e.scrollWidth} > ${e.clientWidth}`);
+        continue;
+      }
+      if (!ownText(e) || cs.display === 'inline' || !/nowrap|pre/.test(cs.whiteSpace)) continue;
+      const txt = e.textContent.trim();
+      if (cs.textOverflow === 'ellipsis') {
+        if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && /\d/.test(txt) && txt.length <= 14) add('값잘림', e, `말줄임 ${e.scrollWidth} > ${e.clientWidth}`);
+        continue;
+      }
+      // 자기 글자(직접 든 글자)가 안쪽 칸(여백 제외) 밖으로 나감
+      const er = e.getBoundingClientRect();
+      const inL = er.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft), inR = er.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+      let l = Infinity, r = -Infinity;
+      for (const n of e.childNodes) {
+        if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+        const rg = document.createRange(); rg.selectNodeContents(n);
+        for (const rc of rg.getClientRects()) { l = Math.min(l, rc.left); r = Math.max(r, rc.right); }
+      }
+      if (r > inR + 1 || l < inL - 1) add('넘침', e, `글자 ${l.toFixed(0)}~${r.toFixed(0)} / 칸 ${inL.toFixed(0)}~${inR.toFixed(0)}`);
+    }
+  }
+
+  // 2) 겹침: 보이는 글자 줄 상자끼리(같은 범위 안에서만). 위아래 2px·좌우 1px은 여유
+  const boxes = [];
+  roots.forEach((r, ri) => {
+    const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) {
+      const p = n.parentElement;
+      if (!p || !n.textContent.trim() || skip(p) || p.closest('svg') || !visible(p)) continue;
+      const rg = document.createRange(); rg.selectNodeContents(n);
+      for (const rc of rg.getClientRects()) if (rc.width > 1 && rc.height > 1) boxes.push({ ri, el: p, n, l: rc.left + 1, r: rc.right - 1, t: rc.top + 2, b: rc.bottom - 2 });
+    }
+    for (const t of r.querySelectorAll('svg text')) {
+      if (!visible(t) || !t.textContent.trim()) continue;
+      const rc = t.getBoundingClientRect();
+      boxes.push({ ri, el: t, n: t, l: rc.left + 1, r: rc.right - 1, t: rc.top + 2, b: rc.bottom - 2 });
+    }
+  });
+  const seen = new Set();
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    if (a.ri !== b.ri || a.n === b.n) continue;
+    const w = Math.min(a.r, b.r) - Math.max(a.l, b.l), hh = Math.min(a.b, b.b) - Math.max(a.t, b.t);
+    if (w > 1 && hh > 1) {
+      const key = pathOf(a.el) + '|' + pathOf(b.el);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      add('겹침', a.el, `"${(b.n.textContent || '').trim().slice(0, 12)}" 와 ${w.toFixed(0)}x${hh.toFixed(0)}px`);
+    }
+  }
+
+  // 3) 탭 줄 뒤: 맨 아래까지 내렸을 때 화면 내용의 끝이 탭 줄 위에 있어야 함
+  if (!sheets.length && tab && !tab.hidden) {
+    const y0 = scrollY;
+    scrollTo(0, document.documentElement.scrollHeight);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const top = tab.getBoundingClientRect().top;
+    let worst = null;
+    // 보이는 내용만: 글자, 누르는 것·입력·그림, 배경·테두리·그림자가 있는 상자(카드). 바깥 틀(.view, .pg)의 여백은 제외
+    const content = (e) => {
+      if (ownText(e) || /^(button|input|textarea|select|img|svg|canvas|a)$/.test(e.tagName.toLowerCase())) return true;
+      const c = getComputedStyle(e);
+      return !/rgba\(0, 0, 0, 0\)|transparent/.test(c.backgroundColor) || c.boxShadow !== 'none' || parseFloat(c.borderBottomWidth) > 0;
+    };
+    for (const e of document.getElementById('screen').querySelectorAll('*')) {
+      if (!visible(e) || e.closest('svg') && e.tagName.toLowerCase() !== 'svg' || !content(e)) continue;
+      let fixed = false;
+      for (let a = e; a && a.id !== 'screen'; a = a.parentElement) if (getComputedStyle(a).position === 'fixed') { fixed = true; break; }
+      if (fixed) continue;
+      const b = e.getBoundingClientRect().bottom;
+      if (b > top + 0.5 && (!worst || b > worst.b)) worst = { e, b };
+    }
+    if (worst) add('탭뒤가림', worst.e, `내용 끝 ${worst.b.toFixed(0)} > 탭 줄 ${top.toFixed(0)}`);
+    scrollTo(0, y0);
+  }
+
+  // 4) 좌우 스크롤
+  const de = document.documentElement;
+  if (de.scrollWidth > innerWidth || document.body.scrollWidth > innerWidth) add('좌우스크롤', document.body, `${de.scrollWidth} > ${innerWidth}`);
+  return out;
 }

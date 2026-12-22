@@ -53,14 +53,14 @@ async function bigJpeg(page) {
 }
 const saves = (page) => { const out = []; page.on('request', (r) => { if (r.method() !== 'POST') return; try { const b = JSON.parse(r.postData()); if (b.a === 'baby.save') out.push(b); } catch {} }); return out; };
 
-test('설정 화면: 그룹 4개, 아기 줄(남아 · D+49), 가족 줄과 권한 태그, 기록 줄, 내 정보', async () => {
+test('설정 화면: 그룹 5개, 아기 줄(남아 · D+49), 가족 줄과 권한 태그, 기록 줄, 내 정보', async () => {
   const { fam } = await boot();
   const dad = await joinAs(srv, fam.k, '기록', { id: 1002, nickname: '아빠' });
   await joinAs(srv, fam.k, '보기', { id: 1003, nickname: '할머니' });
   const { page, errors } = await phone(fam.k);
   await gotoSettings(page);
   const labels = await page.locator('[data-view=settings] .gl').evaluateAll((els) => els.map((e) => e.firstChild.textContent.trim()));
-  assert.deepEqual(labels, ['아기', '가족', '기록', '내 정보']);
+  assert.deepEqual(labels, ['아기', '가족', '기록', '기기', '내 정보']);
   assert.equal(await page.locator('[data-view=settings] .top h3').innerText(), '설정');
   assert.equal(await babyRow(page, '하준').locator('.v').innerText(), '남아 · D+49');
   assert.equal(await babyRow(page, '서아').locator('.v').innerText(), '여아 · D+49');
@@ -76,7 +76,8 @@ test('설정 화면: 그룹 4개, 아기 줄(남아 · D+49), 가족 줄과 권�
   assert.equal(await sheetLink.getAttribute('target'), '_blank');
   assert.equal(await sheetLink.locator('.v').innerText(), '열기');
   assert.equal(await page.locator('[data-row=siri] .v').innerText(), '설정');
-  assert.deepEqual(await page.locator('[data-group="내 정보"] .row').evaluateAll((els) => els.map((e) => e.firstChild.textContent)), ['내 이름', '홈 화면 앱 연결 코드', '로그아웃', '다른 기록으로 바꾸기']);
+  assert.deepEqual(await page.locator('[data-group="기기"] .row').evaluateAll((els) => els.map((e) => e.textContent.trim())), ['다른 기기에서 열기', '홈 화면 앱 연결 코드만들기']);
+  assert.deepEqual(await page.locator('[data-group="내 정보"] .row').evaluateAll((els) => els.map((e) => e.firstChild.textContent)), ['내 이름', '로그아웃', '다른 기록으로 바꾸기']);
   assert.equal(await page.locator('[data-row=name] .v').innerText(), '엄마');
   void dad;
   await noHScroll(page);
@@ -101,8 +102,25 @@ test('아기 추가: 2000px 사진 → 80KB 이하·400px, 다음 안 쓴 색, �
   assert.equal(await page.locator('[data-say]').innerText(), '"하늘 분유"');
   assert.equal(await btn(page, '저장').getAttribute('aria-disabled'), 'false');
   await btn(page, '여아').click();
-  await page.getByLabel('생일 날짜').fill(kstDate(birth));
-  await page.getByLabel('생일 시각').fill('10:14');
+  // 생일: 줄을 누르면 바퀴 창(연·월·일 / 시:분), 확인으로 넣음
+  const [by, bm, bd] = kstDate(birth).split('-').map(Number);
+  await page.locator('[data-birth=date]').click();
+  const ds = page.locator('.sheet:not(.closing)');
+  await ds.locator('.col.y .w8', { hasText: `${by}년` }).waitFor();
+  await ds.locator('.col.y').evaluate((c, y) => { c.scrollTop = [...c.querySelectorAll('.w8')].findIndex((e) => e.textContent === `${y}년`) * 40; }, by);
+  await ds.locator('.col.mo').evaluate((c, i) => { c.scrollTop = i * 40; }, bm - 1);
+  await page.waitForTimeout(200);
+  await ds.locator('.col.d').evaluate((c, i) => { c.scrollTop = i * 40; }, bd - 1);
+  await ds.locator('[data-pick-value]', { hasText: `${by}년 ${bm}월 ${bd}일` }).waitFor();
+  await btn(ds, '확인').click();
+  await page.waitForSelector('.sheet', { state: 'detached' });
+  await page.locator('[data-birth=time]').click();
+  await ds.locator('.col.h').evaluate((c) => { c.scrollTop = 10 * 40; });
+  await ds.locator('.col.m').evaluate((c) => { c.scrollTop = 14 * 40; });
+  await ds.locator('[data-pick-value]', { hasText: '오전 10:14' }).waitFor();
+  await btn(ds, '확인').click();
+  await page.waitForSelector('.sheet', { state: 'detached' });
+  assert.equal(await page.locator('[data-birth=time] .bv').innerText(), '오전 10:14');
   assert.equal(await page.locator('[data-d]').innerText(), 'D+49');
   assert.equal(await page.locator('[data-ms="100"]').innerText(), '백일까지 51일');
   assert.match(await page.locator('[data-ms="dol"]').innerText(), /^돌까지 \d+일$/);

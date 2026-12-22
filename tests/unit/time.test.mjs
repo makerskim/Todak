@@ -21,3 +21,13 @@ test('milestones: 아기 추가 화면의 백일·돌 두 줄(11월 2일생, 12�
   assert.deepEqual(T.milestones(b, K('2027-11-02T09:00')), ['', '오늘 돌']);
   assert.deepEqual(T.milestones(b, K('2027-11-03T09:00')), ['', '']);
 });
+
+test('아기 추가의 생일 줄 글자: 날짜(요일)와 오전·오후 시각, 저장 값 모양은 그대로', async () => {
+  const { dateText, timeText, birthMs } = await import('../../app/js/screens/baby-edit.js');
+  assert.equal(dateText('2026-11-01'), '2026년 11월 1일 (일)');
+  assert.equal(timeText('07:22'), '오전 7:22');
+  assert.equal(timeText('00:05'), '오전 12:05');
+  assert.equal(timeText('12:00'), '오후 12:00');
+  assert.equal(timeText('19:22'), '오후 7:22');
+  assert.equal(birthMs('2026-11-01', '07:22'), Date.parse('2026-11-01T07:22:00+09:00'));
+});

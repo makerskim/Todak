@@ -60,7 +60,7 @@ test('안내에 앱 문구 규칙에 어긋나는 따옴표 안 낱말이 없다
 
 test('안내에 앱에 없는 버튼 이름을 쓰지 않는다: 시리 화면·설정에 실제로 있는 글자', () => {
   const src = [path.join(APP, 'js/screens/siri.js'), path.join(APP, 'js/screens/settings.js')].map(read).join('\n');
-  for (const label of ['열쇠 만들기', '새 열쇠 만들기', '안내 보기', '홈 화면 앱 연결 코드', '로그아웃', '다른 기록으로 바꾸기']) {
+  for (const label of ['열쇠 만들기', '새 열쇠 만들기', '안내 보기', '홈 화면 앱 연결 코드', '다른 기기에서 열기', '로그아웃', '다른 기록으로 바꾸기']) {
     assert.ok(src.includes(label), '앱에 없는 글자: ' + label);
   }
   const login = read(path.join(APP, 'js/screens/login.js')) + read(path.join(APP, 'js/screens/setup.js'));
