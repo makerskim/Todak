@@ -1,4 +1,4 @@
-// 새 기록 → 구글로 시트 만들기: 구글 연결 → 시트·서버 만들기(꺼져 있으면 스위치 켜기) → 허용하기 → 카카오로 시작.
+// 새 기록 → 구글로 시트 만들기: 구글 연결 → 시트·서버 만들기(꺼져 있으면 스위치 켜기) → 허용 → 카카오로 시작.
 // 구글 쪽 일은 google-setup.js, 토큰은 google-token.js. 진행 상황은 bl.gsetup에 저장해 다시 시도해도 시트가 두 개 생기지 않는다.
 import { h } from '../ui/dom.js';
 import { icon, appIcon, brand } from '../ui/icons.js';
@@ -20,7 +20,7 @@ const ERRS = { api_off: '스위치 켜기 필요', busy: '잠시 뒤 다시', ne
 /** 구글 오류 → 짧은 한 줄 */
 export const googleErrText = (e) => ERRS[e && e.code] || '구글 연결 필요';
 
-const STEPS = ['구글 연결', '시트·서버 만들기', '허용하기', '카카오로 시작'];
+const STEPS = ['구글 연결', '시트·서버 만들기', '허용', '카카오로 시작'];
 const STEP_OF = { start: 0, api_off: 1, allow: 2, kakao: 3 };
 
 const ls = () => globalThis.localStorage;
@@ -67,7 +67,7 @@ export function mountGoogleSetup(el) {
     }
     if (phase === 'allow') {
       return [
-        h('button', { type: 'button', class: 'cta ink tap', onclick: () => { window.open(endpoint, '_blank', 'noopener'); } }, '허용하기'),
+        h('button', { type: 'button', class: 'cta ink tap', onclick: () => { window.open(endpoint, '_blank', 'noopener'); } }, '허용'),
         h('button', { type: 'button', class: 'cta soft tap', onclick: () => { pollUntil = Date.now() + POLL_FOR_MS; poll(true); } }, '확인')];
     }
     return [h('button', { type: 'button', class: 'kakao tap', onclick: kakao, html: brand('kakao') + '카카오로 시작' })];
@@ -136,7 +136,7 @@ export function mountGoogleSetup(el) {
     }
   }
 
-  // 허용하기: 주인이 새 창에서 허용할 때까지 3초마다 config를 물어봄(이 단계가 보일 때만, 최대 3분)
+  // 허용: 주인이 새 창에서 허용할 때까지 3초마다 config를 물어봄(이 단계가 보일 때만, 최대 3분)
   async function poll(manual) {
     clearTimeout(pollTimer); pollTimer = null;
     if (!alive || phase !== 'allow' || checking) return;
@@ -149,7 +149,7 @@ export function mountGoogleSetup(el) {
       set('kakao');
       return;
     }
-    if (manual || Date.now() >= pollUntil) { err = { t: '허용 필요', hint: '허용하기 → 내 계정 → 허용' }; draw(); }
+    if (manual || Date.now() >= pollUntil) { err = { t: '허용 필요', hint: '허용 → 새 창에서 내 계정 → 허용' }; draw(); }
     if (Date.now() < pollUntil) pollTimer = setTimeout(() => poll(false), POLL_MS);
   }
 

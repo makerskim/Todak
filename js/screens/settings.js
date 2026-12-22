@@ -109,9 +109,9 @@ function render() {
       liveCode ? h('div', { class: 'row code', 'data-code': liveCode.value }, h('b', { class: 'num' }, liveCode.value), h('span', { class: 'v num', 'data-left': '' }, mmss(liveCode.until - now))) : null),
     group('내 정보'),
     h('div', { class: 'list', 'data-group': '내 정보' },
-      h('button', { type: 'button', class: 'row', 'data-row': 'name', onclick: () => nameSheet((me() && me().name) || '') }, '내 이름', h('span', { class: 'v strong' }, (me() && me().name) || '', h('span', { html: chev() }))),
-      h('button', { type: 'button', class: 'row', 'data-row': 'logout', onclick: () => leave(true) }, '로그아웃'),
-      h('button', { type: 'button', class: 'row', 'data-row': 'switch', onclick: () => leave(false) }, '다른 기록으로 바꾸기'))));
+      h('button', { type: 'button', class: 'row', 'data-row': 'name', onclick: () => nameSheet((me() && me().name) || '') }, h('span', { class: 'ri', html: icon('user') }), '내 이름', h('span', { class: 'v strong' }, (me() && me().name) || '', h('span', { html: chev() }))),
+      h('button', { type: 'button', class: 'row', 'data-row': 'logout', onclick: () => leave(true) }, h('span', { class: 'ri', html: icon('logout') }), '로그아웃'),
+      h('button', { type: 'button', class: 'row', 'data-row': 'switch', onclick: () => leave(false) }, h('span', { class: 'ri', html: icon('swap') }), '다른 기록으로 바꾸기'))));
 }
 
 function schedule() { queueMicrotask(render); }

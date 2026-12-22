@@ -125,7 +125,7 @@ function mount(el, params = {}) {
     m1.textContent = a; m2.textContent = b;
   };
 
-  const nameIn = h('input', { class: 'vin strong', type: 'text', maxlength: '20', 'aria-label': '이름', placeholder: '이름', value: f.name, autocomplete: 'off', enterkeyhint: 'done' });
+  const nameIn = h('input', { class: 'vin strong', type: 'text', maxlength: '20', 'aria-label': '이름', placeholder: '예: 하준', value: f.name, autocomplete: 'off', enterkeyhint: 'done' });
   const say = h('span', { class: 'q', 'data-say': '' });
   const paintSay = () => { say.textContent = `"${nameIn.value.trim() || '이름'} 분유"`; };
   nameIn.addEventListener('input', () => { f.name = nameIn.value; paintSay(); paintSave(); });

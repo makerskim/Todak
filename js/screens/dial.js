@@ -70,7 +70,7 @@ export function summary(babies, records, day, now) {
   const sums = babies.map((b) => daySummary(records, b.id, day, now));
   const cols = babies.length > 2 ? `grid-template-columns:72px repeat(${babies.length},minmax(0,1fr))` : null;
   const row = (label, f, cls) => h('div', { class: 'r' + (cls ? ' ' + cls : ''), style: cols }, h('span', {}, label), sums.map((x, i) => f(x, babies[i])));
-  return h('div', { class: 'sum num' },
+  return h('div', { class: 'sum num' + (babies.length > 2 ? ' many' : '') },
     row('', (x, b) => h('b', { style: babyVars(b) + ';color:var(--cink)', title: b.name }, b.name), 'h'),
     row('수유', (x) => h('b', {}, `${x.feedMl}ml`)),
     row('수면', (x) => h('b', {}, sleepText(x.sleepMin))),

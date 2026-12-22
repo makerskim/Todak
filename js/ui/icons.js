@@ -22,6 +22,10 @@ gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><cir
 handle:'<path d="M6 9h12M6 15h12"/>',
 qr:'<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.5"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.5"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 20.5h1M20.5 14v1"/>',
 phone:'<rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 18.5h3"/>',
+user:'<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.8-3.8 3.8-6 7.5-6s6.7 2.2 7.5 6"/>',
+logout:'<path d="M14 4.5H7A2.5 2.5 0 0 0 4.5 7v10A2.5 2.5 0 0 0 7 19.5h7"/><path d="M11 12h9.5M17 8.5l3.5 3.5-3.5 3.5"/>',
+swap:'<path d="M4.5 8.5h14M15 5l3.5 3.5L15 12"/><path d="M19.5 15.5h-14M9 12l-3.5 3.5L9 19"/>',
+ruler:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M7 7h4M7 11h2.5M7 15h4M7 19h2.5"/>',
 // 새 버튼 아이콘 12개(9판 시안, 설계 14.6) — CUSTOM_ICONS 순서
 blocks:'<rect x="3.5" y="12.5" width="8" height="8" rx="2"/><rect x="12.5" y="12.5" width="8" height="8" rx="2"/><rect x="8" y="3.5" width="8" height="8" rx="2"/>',
 bath:'<path d="M3.5 12h17v2a5.5 5.5 0 0 1-5.5 5.5H9A5.5 5.5 0 0 1 3.5 14Z"/><path d="M6.5 12V6.2a2.2 2.2 0 0 1 4.2-.9"/><path d="M7.5 19.5 6.5 21.5M16.5 19.5l1 2"/>',

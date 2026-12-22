@@ -63,19 +63,21 @@ function render(replay = false) {
   parts.body.classList.toggle('two', both);
   const babies = visibleBabies();
   const records = store.list();
+  body.classList.toggle('one', babies.length < 2);
   if (both) {
     if (filter && !babies.some((b) => b.id === filter)) filter = null;
     const ids = new Set(babies.filter((b) => !filter || b.id === filter).map((b) => b.id));
+    const recs = dayRecords(records, ids, day, now);
     body.replaceChildren(
       h('div', { class: 'tcol', 'data-col': 'dial' }, dialPane(babies, records, now)),
-      h('div', { class: 'tcol', 'data-col': 'list' }, filterChips(babies), listHead(), timeline(dayRecords(records, ids, day, now), babyById, now, canEdit() ? on : null, swiped)));
+      h('div', { class: 'tcol', 'data-col': 'list' }, filterChips(babies, recs.length), listHead(), timeline(recs, babyById, now, canEdit() ? on : null, swiped)));
   } else if (mode === 0) {
     body.replaceChildren(...dialPane(babies, records, now));
   } else {
     if (filter && !babies.some((b) => b.id === filter)) filter = null;
-    const chips = filterChips(babies);
     const ids = new Set(babies.filter((b) => !filter || b.id === filter).map((b) => b.id));
     const recs = dayRecords(records, ids, day, now);
+    const chips = filterChips(babies, recs.length);
     body.replaceChildren(chips, listHead(), timeline(recs, babyById, now, canEdit() ? on : null, swiped));
   }
   if (replay) playScreen();
@@ -89,10 +91,13 @@ function dialPane(babies, records, now) {
   return [h('div', { class: 'dialcard' }, svg, legend(babies)), summary(babies, records, day, now)];
 }
 
-function filterChips(babies) {
+// 아기가 한 명이면 거를 것이 없어 칩 없이 [+]만(이름 칸도 숨김: .one)
+function filterChips(babies, n) {
+  const one = babies.length < 2;
   return h('div', { class: 'filt' },
-    h('button', { type: 'button', class: 'tap' + (filter === null ? ' sel' : ''), 'aria-pressed': String(filter === null), onclick: () => setFilter(null) }, '전체'),
-    babies.map((b) => h('button', { type: 'button', class: 'tap' + (filter === b.id ? ' sel' : ''), 'aria-pressed': String(filter === b.id), onclick: () => setFilter(b.id) },
+    one ? h('span', { class: 'fcnt num' }, `기록 ${n}개`) : null,
+    one ? null : h('button', { type: 'button', class: 'tap' + (filter === null ? ' sel' : ''), 'aria-pressed': String(filter === null), onclick: () => setFilter(null) }, '전체'),
+    one ? null : babies.map((b) => h('button', { type: 'button', class: 'tap' + (filter === b.id ? ' sel' : ''), 'aria-pressed': String(filter === b.id), onclick: () => setFilter(b.id) },
       h('i', { style: babyVars(b) + ';background:var(--c)' }), b.name)),
     canEdit() ? h('button', { type: 'button', class: 'addp tap', 'aria-label': '지난 기록 추가', html: icon('plus'), onclick: () => openRecordEdit(null, { day }) }) : null);
 }

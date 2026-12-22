@@ -1,6 +1,6 @@
 // 서비스 워커: 앱 파일과 글꼴은 저장해 둔 것을 먼저 쓰고(없으면 받아서 저장), 다른 출처(앱스 스크립트·구글)와 POST, server/ 는 건드리지 않는다.
 // 앱 파일을 고친 뒤에는 `npm run sw:version`으로 VERSION을 새로 계산해야 휴대폰이 새로 받는다(안 하면 tests/unit/sw-version.test.mjs가 실패).
-const VERSION = 'todak-b2e2e66098';
+const VERSION = 'todak-2e7a35b775';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'fonts/pretendard/pretendard.css',
   'css/tokens.css', 'css/app.css', 'css/motion.css', 'css/tablet.css',
