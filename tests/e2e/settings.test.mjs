@@ -63,14 +63,14 @@ test('설정 화면: 맨 위 내 정보 카드(이름·권한·로그인), 그�
   assert.deepEqual(labels, ['아기', '가족', '기록', '기기', '계정']);
   // 맨 위 내 정보 카드: 설정 제목 바로 아래
   assert.equal(await page.locator('[data-view=settings] .top + .mecard[data-row=name]').count(), 1);
-  assert.equal(await page.locator('.mecard .mi small').innerText(), '관리자 · 카카오로 로그인');
+  assert.equal(await page.locator('.mecard .mi small').innerText(), '관리 · 카카오로 로그인');
   assert.equal(await page.locator('.mecard [data-kind=kakao] svg').count(), 1);
   assert.equal(await page.locator('[data-view=settings] .top h3').innerText(), '설정');
   assert.equal(await babyRow(page, '하준').locator('.v').innerText(), '남아 · D+49');
   assert.equal(await babyRow(page, '서아').locator('.v').innerText(), '여아 · D+49');
   assert.equal(await babyRow(page, '하준').locator('.ph0').count(), 1, '사진 자리는 빈 그림');
   assert.deepEqual(await page.locator('[data-member]').evaluateAll((els) => els.map((e) => [e.querySelector('.nm').textContent, e.querySelector('.tag').textContent, e.querySelector('.person').firstChild.textContent, !!e.querySelector('.mk svg')])),
-    [['엄마', '관리자', '엄', true], ['아빠', '기록', '아', true], ['할머니', '보기', '할', true]]);
+    [['엄마', '관리', '엄', true], ['아빠', '기록', '아', true], ['할머니', '보기', '할', true]]);
   assert.equal(await page.locator('.tag.own').count(), 1);
   assert.equal(await page.locator('[data-row=night] .v').innerText(), '19:00–07:00');
   const sheetLink = page.locator('[data-row=sheet]');
@@ -233,6 +233,9 @@ test('권한 바꾸기: 관리자가 할머니를 보기로 → 할머니 홈 �
   await gotoSettings(admin.page);
   await member(admin.page, '할머니').click();
   await btn(sheet(admin.page), '보기').click();
+  // 고르기만으로는 안 바뀜 → [확인]을 눌러야 바뀜
+  assert.equal((await pull(fam.k)).family.find((m) => m.name === '할머니').role, '기록');
+  await btn(sheet(admin.page), '확인').click();
   await member(admin.page, '할머니').locator('.tag', { hasText: '보기' }).waitFor();
   assert.equal((await pull(fam.k)).family.find((m) => m.name === '할머니').role, '보기');
   await sheet(admin.page).waitFor({ state: 'detached' });
@@ -292,8 +295,9 @@ test('마지막 관리자는 낮출 수 없음, 내 줄에는 내보내기 없�
   await member(page, '엄마').click();
   assert.equal(await btn(sheet(page), '내보내기').count(), 0);
   await btn(sheet(page), '기록').click();
+  await btn(sheet(page), '확인').click();
   await sheet(page).locator('.msgline').filter({ hasText: '마지막 관리자' }).waitFor();
-  assert.equal(await member(page, '엄마').locator('.tag').innerText(), '관리자');
+  assert.equal(await member(page, '엄마').locator('.tag').innerText(), '관리');
   assert.equal((await pull(fam.k)).me.role, '관리자');
 });
 

@@ -747,3 +747,6 @@ a.cta{text-decoration:none}
 .pg.solo .acts8 .a8{height:clamp(76px,16dvh,148px);font-size:18px}
 .pg.solo .acts8 .a8 svg{width:34px;height:34px}
 @media (max-width:340px){.pg.solo .acts8 .a8{font-size:15px}.pg.solo .acts8 .a8 svg{width:28px;height:28px}}
+.row2.one{grid-template-columns:1fr}
+/* 창 아래 나란한 [내보내기]·[확인]: 내보내기도 버튼 모양(옅은 빨강) */
+.row2 .cta.del{background:color-mix(in srgb,var(--del) 10%,var(--card));margin:0}
