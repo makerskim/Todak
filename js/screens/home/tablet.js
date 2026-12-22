@@ -77,14 +77,14 @@ function profile(baby, ctx, S, o = {}) {
 
 /** 진행 중 항목 하나. hero: 가운데 정렬 큰 칸 / inline: 한 줄(왼쪽 글, 오른쪽 버튼) */
 /** 진행·최근 칸이 좁으면(세로 태블릿 아기 3명의 왼쪽 칸 등) 버튼을 글자 아래로 */
-const narrow = (L) => L.shape === 'side' && L.leftMode === 'tall' && L.sw < 360;
+const narrow = (L) => L.shape === 'side' && L.leftMode === 'tall' && L.sw < 360 && L.liveH >= 180; // 칸 높이가 넉넉할 때만
 // 진행·최근 칸(태블릿): 휴대폰과 같은 두 줄 + 오른쪽 가운데 버튼. hero(큰 칸)는 글자만 큼.
 function liveItem(baby, r, hero, ctx, S, L) {
   const { now, editable, on } = ctx;
   const lh = h('div', { class: 'lh' }, h('i'), h('span', { class: 'it' }, r.item), h('span', { class: 'tm num', 'data-start': String(r.start) }, clock(now - r.start)));
   const sub = h('div', { class: 'when num' }, `${hm(r.start)} 시작`);
   const btn = button('btn solid tap', '종료', () => on.stop(baby, r), { disabled: !editable });
-  return h('div', { class: 'lv r2 ' + (hero ? 'lvh' : 'inline' + (S.compact ? ' cp' : '')) + (narrow(L) ? ' stk' : ''), 'data-id': r.id, 'data-item': r.item }, h('div', { class: 'l' }, lh, sub), btn);
+  return h('div', { class: 'lv r2 ' + (hero ? 'lvh' : 'inline' + (S.compact ? ' cp' : '')) + (hero && narrow(L) ? ' stk' : ''), 'data-id': r.id, 'data-item': r.item }, h('div', { class: 'l' }, lh, sub), btn);
 }
 function doneItem(baby, r, hero, ctx, S, L) {
   const { now, editable, on } = ctx;
@@ -96,7 +96,7 @@ function doneItem(baby, r, hero, ctx, S, L) {
   const lh = h('div', { class: 'lh' }, h('span', { class: 'it' }, r.item), t.value ? h('span', { class: 'tm num' + (t.hot ? ' hot' : '') + (t.text ? ' txt' : '') }, t.value) : null);
   const sub = h('div', { class: 'when num' }, t.when);
   const btn = button('btn ghost tap', '수정', () => on.edit(baby, r), { disabled: !editable });
-  return h('div', { class: 'lv done r2 ' + (hero ? 'lvh' : 'inline' + (S.compact ? ' cp' : '')) + (narrow(L) ? ' stk' : ''), 'data-id': r.id, 'data-item': r.item }, h('div', { class: 'l' }, lh, sub), btn);
+  return h('div', { class: 'lv done r2 ' + (hero ? 'lvh' : 'inline' + (S.compact ? ' cp' : '')) + (hero && narrow(L) ? ' stk' : ''), 'data-id': r.id, 'data-item': r.item }, h('div', { class: 'l' }, lh, sub), btn);
 }
 
 function liveBlock(baby, live, last, ctx, S, L) {
