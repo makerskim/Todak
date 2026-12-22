@@ -143,6 +143,7 @@ function dropAll() {
 
 async function run(max) {
   let needPull = false;
+  await store.whenLoaded(); // 답을 사본에 넣기 전에 저장된 기록부터 다 읽음
   if (queue.length && beforeSend) {
     let ok = false;
     try { ok = await beforeSend(); } catch (e) { ok = false; }

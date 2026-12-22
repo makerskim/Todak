@@ -11,6 +11,7 @@ outbox.setOnNeedPull(() => pull());
 
 export async function pull() {
   try {
+    await store.whenLoaded(); // 저장된 기록을 다 읽은 뒤에 받은 시각을 씀(비었으면 처음부터 받음)
     const res = await call('pull', { since: store.state.since });
     if (!getKey()) return null; // 받는 사이 나갔으면 버림
     store.merge(res, outbox.touches);

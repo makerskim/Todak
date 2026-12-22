@@ -446,6 +446,34 @@ test('예전 사본(기록이 localStorage 안)은 처음 열 때 IndexedDB로 �
   assert.deepEqual(errors, []);
 });
 
+test('시작 직후(저장된 기록을 읽는 중)에는 홈을 그리지 않음: 바로 눌러도 진행 중 수면을 끝냄(새로 시작 안 함)', async () => {
+  await addRecs(srv, fam.k, [{ babyId: babies[0].id, item: '수면', start: T0 - 40 * MIN }]);
+  const init = () => {
+    if (!localStorage.getItem('t.slow')) return;
+    const orig = IDBObjectStore.prototype.getAll;
+    IDBObjectStore.prototype.getAll = function (...a) {
+      const req = orig.apply(this, a);
+      const tx = this.transaction;
+      // 읽기 답을 1.5초 늦춤(느린 휴대폰 흉내): 트랜잭션 완료 알림을 늦게 넘김
+      const add = tx.addEventListener.bind(tx);
+      Object.defineProperty(tx, 'oncomplete', { set(fn) { add('complete', (e) => setTimeout(() => fn(e), 1500)); }, configurable: true });
+      return req;
+    };
+  };
+  const { page, errors } = await phone({ init });
+  await live(page, '하준', '수면').waitFor();
+  await waitSaved(page, (rs) => rs.some((r) => r.item === '수면' && r.end === null));
+  await page.evaluate(() => localStorage.setItem('t.slow', '1'));
+  await page.reload();
+  await page.waitForSelector('[data-loading]');
+  assert.equal(await page.locator('.baby').count(), 0, '읽는 중에는 버튼 없음');
+  await page.waitForSelector('[data-view="home"] .baby');
+  await act(page, '하준', '수면').click();
+  await until(async () => { const s = await recsOf('수면', babies[0].id); return s.length === 1 && s[0].end !== null && s[0].end !== ''; });
+  await until(async () => (await card(page, '하준').locator('.now:not(.done)').count()) === 0);
+  assert.deepEqual(errors, []);
+});
+
 test('휴대폰 저장 공간이 차면 "저장 공간 부족" 알림, 누른 기록은 서버로 감', async () => {
   const init = () => { IDBObjectStore.prototype.put = function () { throw new DOMException('가득 참', 'QuotaExceededError'); }; };
   const { page, errors } = await phone({ init });

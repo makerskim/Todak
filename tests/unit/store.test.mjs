@@ -184,3 +184,30 @@ test('이미 받은 사본이 있는데 다시 load해도(로그인 직후 받�
   assert.equal(STORE.state.records.size, 2);
   assert.deepEqual([...db.recs.keys()].sort(), ['a', 'b']);
 });
+
+test('시작 직후: 저장소를 읽는 동안은 isLoaded false, 받아오기·보내기는 다 읽을 때까지 기다림(진행 중 수면을 빈 목록으로 판단하지 않게)', async () => {
+  const sleep = rec('s1', { item: '수면', start: 5, end: null, updated: 5 });
+  await db.write([sleep], []);
+  mem.set('bl.state', JSON.stringify({ since: 50, babies: [{ id: 'b1', name: '하준' }], me: { id: 'm1', name: '엄마' } }));
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const slowGetAll = db.getAll;
+  db.getAll = async () => { await gate; return slowGetAll(); };
+  const asked = [];
+  globalThis.fetch = async (url, init) => { asked.push(JSON.parse(init.body)); return { ok: true, text: async () => JSON.stringify({ ok: true, now: 60, records: [], babies: [{ id: 'b1', name: '하준' }], family: [], settings: {}, me: { id: 'm1', name: '엄마' } }) }; };
+  STORE.load(); OUTBOX.load();
+  assert.equal(STORE.isLoaded(), false);
+  const p = SYNC.pull();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(asked.length, 0, '읽기 전에는 받아오지 않음');
+  release();
+  await p;
+  assert.equal(STORE.isLoaded(), true);
+  assert.equal(asked[0].since, 50);
+  // 다 읽은 뒤 누르면 진행 중인 수면을 끝냄(새로 시작하지 않음)
+  const t = SYNC.toggle('b1', '수면');
+  assert.equal(t.created, undefined);
+  assert.equal(t.rec.id, 's1');
+  assert.notEqual(t.rec.end, null);
+  globalThis.fetch = async () => { throw new TypeError('offline'); };
+});
