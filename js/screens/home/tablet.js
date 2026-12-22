@@ -122,7 +122,7 @@ function card(baby, recs, ctx, S, L) {
   const last = latestDone(mine);
   const lv = () => liveBlock(baby, live, last, ctx, S, L);
   let inner;
-  if (L.shape === 'stack') inner = h('div', { class: 'cin' }, profile(baby, ctx, S), lv(), L.showSum ? totals(baby, recs, ctx.now, L.n === 1 ? 'tall' : '') : null, tiles);
+  if (L.shape === 'stack') inner = h('div', { class: 'cin' }, profile(baby, ctx, S, S.bigProf ? { big: true, h: L.prof } : { h: L.prof }), lv(), L.showSum ? totals(baby, recs, ctx.now, L.n === 1 ? 'tall' : '') : null, tiles);
   else if (L.shape === 'strip') {
     inner = h('div', { class: 'cin' }, h('div', { class: 'strip', style: `height:${L.liveH}px;flex:none` },
       profile(baby, ctx, S, { noMore: true, short: L.sw < 200 }), lv(),
@@ -130,10 +130,10 @@ function card(baby, recs, ctx, S, L) {
   } else if (L.shape === 'side' && L.leftMode === 'wide') {
     inner = h('div', { class: 'cin side' }, h('div', { class: 'colL', style: '--sw:240px' }, profile(baby, ctx, S), totals(baby, recs, ctx.now, 'rows')), h('div', { class: 'colM' }, lv()), tiles);
   } else if (L.shape === 'side') {
-    inner = h('div', { class: 'cin side' }, h('div', { class: 'colL' }, profile(baby, ctx, S), lv()),
+    inner = h('div', { class: 'cin side' }, h('div', { class: 'colL' }, profile(baby, ctx, S, { short: L.sw < 300 }), lv()),
       h('div', { class: 'colR' }, L.sumPos === 'right' ? totals(baby, recs, ctx.now) : null, tiles));
   } else {
-    inner = h('div', { class: 'cin side' }, h('div', { class: 'colL' }, profile(baby, ctx, S, { big: true, h: L.prof }), totals(baby, recs, ctx.now, L.sumPos === 'rows' ? 'rows' : 'col')),
+    inner = h('div', { class: 'cin side' }, h('div', { class: 'colL' }, profile(baby, ctx, S, { big: true, h: L.prof }), totals(baby, recs, ctx.now, 'rows')),
       h('div', { class: 'colR' }, lv(), tiles));
   }
   return h('div', { class: 'tcard' + (live.length ? ' live' : ''), 'data-baby': baby.id, style: babyVars(baby) }, inner);
