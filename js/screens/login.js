@@ -8,7 +8,7 @@ import * as auth from '../auth.js';
 
 // 서버 오류 코드 → 제목, 한 줄 안내
 const MSGS = {
-  not_member: ['초대 링크 필요', '초대한 사람에게 링크 요청'],
+  not_member: ['초대 링크 필요', '처음 시작이면 아래 새 기록'],
   bad_invite: ['초대 확인 필요', '초대한 사람에게 새 링크 요청'],
   invite_expired: ['초대 만료', '초대한 사람에게 새 링크 요청'],
   kakao: ['카카오 확인 필요', '처음부터 다시 시작'],
