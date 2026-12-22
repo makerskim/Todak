@@ -1,4 +1,6 @@
 // 홈 공통: 아기 색, 사진, 시트 머리, 기록 찾기·글자.
+import { resizePhoto } from '../../photo.js';
+import { toast } from '../../ui/toast.js';
 import * as store from '../../store.js';
 import { call } from '../../api.js';
 import { h } from '../../ui/dom.js';
@@ -41,6 +43,33 @@ export function ava(baby, onLoad) {
   return h('span', { class: 'ava' }, url
     ? h('span', { class: 'phimg', role: 'img', 'aria-label': `${baby.name} 사진`, style: { backgroundImage: `url("${url}")` } })
     : h('span', { class: 'ph0', role: 'img', 'aria-label': `${baby.name} 사진 없음`, style: 'background:var(--tint);color:var(--cink)', html: icon('image', 1.8) }));
+}
+
+/** 홈 카드 사진 + 오른쪽 아래 카메라 단추: 누르면 사진을 골라 바로 바꿈(보기 권한은 단추 없음) */
+export function photoAva(baby, onLoad, editable) {
+  const pic = ava(baby, onLoad);
+  if (!editable) return pic;
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: '', 'aria-label': `${baby.name} 사진 고르기`, 'data-photo-input': baby.id });
+  const cam = h('button', { type: 'button', class: 'pcam tap', 'aria-label': `${baby.name} 사진 변경`, 'data-photo-change': baby.id, html: icon('camera', 2), onclick: () => file.click() });
+  file.addEventListener('change', async () => {
+    const x = file.files && file.files[0];
+    file.value = '';
+    if (!x) return;
+    cam.classList.add('busy');
+    try {
+      const r = await resizePhoto(x);
+      const res = await call('baby.save', { baby: { ...baby }, photo: r.b64 });
+      if (res.baby.photoId) photos.set(res.baby.photoId, 'data:image/jpeg;base64,' + r.b64);
+      store.state.babies = store.state.babies.map((b) => (b.id === res.baby.id ? res.baby : b));
+      store.changed();
+      toast('사진 변경됨');
+    } catch (e) {
+      const m = e.err || e.message;
+      toast(m === 'photo_too_big' ? '사진이 큼' : m === 'network' ? '연결 필요' : m === 'forbidden' ? '권한 없음' : '사진 확인 필요');
+    }
+    cam.classList.remove('busy');
+  });
+  return h('span', { class: 'pwrap' }, pic, cam, file);
 }
 
 /** 시트 머리: 사진 + 제목 + 작은 글 */

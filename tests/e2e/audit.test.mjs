@@ -41,7 +41,7 @@ async function waitSheet(page, title) {
 const goTab = async (page, tab, ready) => { await page.locator(`#tabbar [data-tab="${tab}"]`).click(); await page.waitForSelector(ready); };
 
 /** 한 화면 검사하고 실패를 모음 */
-const SHOT_VIEWS = new Set(['홈', '홈 더보기', '홈 특이사항 모아보기', '오늘 그래프', '오늘 목록', '오늘 수정 창', '통계 그래프 1개월', '통계 목록 1개월', '설정', '로그인', '아기 수정']);
+const SHOT_VIEWS = new Set(['홈', '홈 특이사항 모아보기', '오늘 그래프', '오늘 목록', '오늘 수정 창', '통계 그래프 1개월', '통계 목록 1개월', '설정', '로그인', '아기 수정']);
 function makeAuditor(tag = '') {
   const fails = [];
   const seen = new Set();
@@ -80,21 +80,6 @@ async function bootFamily() {
 async function homeViews(page, A, label = '') {
   const L = (s) => `${label}${s}`;
   await A.check(page, L('홈'));
-  // 더보기와 그 안의 창들
-  const more = () => card(page, '하준').getByRole('button', { name: '더보기', exact: true }).click();
-  await more();
-  await waitSheet(page, '하준 더보기');
-  await A.check(page, L('홈 더보기'));
-  for (const item of ['유축수유', '유축', '약', '키', '메모', '지난 기록 추가']) {
-    await top(page).locator('.fields .f').filter({ has: page.locator('b', { hasText: new RegExp(`^${item}$`) }) }).click();
-    const title = item === '지난 기록 추가' ? item : (item === '유축' ? '유축' : `하준 ${item}`);
-    await waitSheet(page, title);
-    await A.check(page, L(`홈 더보기 ${item}`));
-    await closeAll(page);
-    await more();
-    await waitSheet(page, '하준 더보기');
-  }
-  await closeAll(page);
   // 진행 중 칸의 [종료]: 분유 → 양 창
   await card(page, '서아').locator('.now[data-item="분유"]').getByRole('button', { name: '종료', exact: true }).click();
   await waitSheet(page, '서아 분유');

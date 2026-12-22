@@ -488,17 +488,6 @@ test('보기 권한: 지난 기록·수정·삭제 없음', async () => {
   assert.deepEqual(errors, []);
 });
 
-test('홈 더보기에 [지난 기록 추가]가 있고 누르면 그 아기의 추가 창', async () => {
-  await seed();
-  const { page, errors } = await phone();
-  await page.locator('.baby', { has: page.locator('.bn', { hasText: /^서아$/ }) }).getByRole('button', { name: '더보기', exact: true }).click();
-  assert.deepEqual(await sheets(page).locator('.fields .f').allInnerTexts(), ['유축수유', '유축', '약', '키', '메모', '지난 기록 추가']);
-  await btn(sheets(page), '지난 기록 추가').click();
-  await page.locator('.sheet .shh h4', { hasText: '지난 기록 추가' }).waitFor();
-  assert.equal(await top(page).locator('.chips.who .sel').innerText(), '서아');
-  assert.deepEqual(errors, []);
-});
-
 test('폭 320: 아기 셋이어도 옆으로 밀리지 않음(그래프·목록·창), 고리는 안쪽으로 쌓임', async () => {
   const three = await seedBabies(srv, fam.k, [{ name: '이름이긴아기', birth: BIRTH }]);
   babies.push(...three);

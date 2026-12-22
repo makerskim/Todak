@@ -185,53 +185,19 @@ test('소변은 바로 저장, 대변은 저장 후 색·묽기 창([건너뛰�
   assert.deepEqual(errors, []);
 });
 
-test('더보기: 유축수유·유축·약·키·메모 저장, 지난 기록 추가는 연결될 때만', async () => {
+test('사진 옆 카메라 단추: 더보기(⋯) 없음, 사진을 고르면 바로 바뀜, 보기 권한은 단추 없음', async () => {
   const { page, errors } = await phone();
-  const more = () => card(page, '하준').getByRole('button', { name: '더보기', exact: true }).click();
-  await more();
-  let sh = sheet(page);
-  assert.equal(await sh.locator('.shh h4').innerText(), '하준 더보기');
-  assert.deepEqual(await sh.locator('.fields .f').allInnerTexts(), ['유축수유', '유축', '약', '키', '메모', '지난 기록 추가']);
-  await pill(sh, '유축수유').click();
-  sh = sheet(page);
-  await until(async () => (await sh.locator('.mv').innerText()) === '120');
-  await sh.locator('.ruler .rs').evaluate((e) => { e.scrollTop -= 24; });
-  await until(async () => (await sh.locator('.mv').innerText()) === '140');
-  await pill(sh, '저장').click();
-  await toastIs(page, '하준 유축수유 140ml 저장', '03:12');
-  await more(); await pill(sheet(page), '유축').click();
-  await until(async () => (await sheet(page).locator('.mv').innerText()) === '120');
-  await pill(sheet(page), '저장').click();
-  await toastIs(page, '유축 120ml 저장', '03:12');
-  await more(); await pill(sheet(page), '약').click();
-  await sheet(page).getByLabel('약 이름').fill('해열제');
-  await pill(sheet(page), '저장').click();
-  await toastIs(page, '하준 약 저장', '03:12 · 해열제');
-  await more(); await pill(sheet(page), '키').click();
-  await sheet(page).getByLabel('키', { exact: true }).fill('52.5');
-  await pill(sheet(page), '저장').click();
-  await toastIs(page, '하준 키 52.5cm 저장', '03:12');
-  await more(); await pill(sheet(page), '메모').click();
-  await sheet(page).locator('textarea').fill('목욕');
-  await pill(sheet(page), '저장').click();
-  await toastIs(page, '하준 메모 저장', '03:12 · 목욕');
-  const all = await until(async () => { const r = await serverRecs(srv, fam.k); return r.length === 5 && r; });
-  const by = (item) => all.find((r) => r.item === item);
-  assert.equal(by('유축수유').ml, 140);
-  assert.equal(by('유축').ml, 120);
-  assert.equal(by('약').memo, '해열제');
-  assert.equal(Number(by('키').value), 52.5);
-  assert.equal(await page.locator('.fields .f', { hasText: '키몸무게' }).count(), 0);
-  assert.equal(by('메모').memo, '목욕');
-  assert.ok(all.every((r) => r.babyId === babies[0].id && r.end === null));
-  // 지난 기록 추가: Task 12가 setMoreExtras로 연결
-  await page.evaluate(async () => {
-    const m = await import('./js/screens/home.js');
-    m.setMoreExtras((baby) => [{ label: '지난 기록 추가', run: () => { window.__extra = baby.name; } }]);
-  });
-  await more();
-  await pill(sheet(page), '지난 기록 추가').click();
-  await until(async () => (await page.evaluate(() => window.__extra)) === '하준');
+  assert.equal(await page.getByRole('button', { name: '더보기', exact: true }).count(), 0, '⋯ 없음');
+  const cam = card(page, '하준').getByRole('button', { name: '하준 사진 변경', exact: true });
+  await cam.waitFor();
+  // 1×1 PNG
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), cam.click()]);
+  await chooser.setFiles({ name: 'a.png', mimeType: 'image/png', buffer: png });
+  await page.locator('.toast', { hasText: '사진 변경됨' }).waitFor();
+  await card(page, '하준').locator('.ava .phimg').waitFor();
+  const st = await api(srv, 'pull', { k: fam.k, since: 0 });
+  assert.ok(st.babies.find((b) => b.id === babies[0].id).photoId, '서버에 사진 저장');
   assert.deepEqual(errors, []);
 });
 

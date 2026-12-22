@@ -4,7 +4,7 @@ import { icon } from '../../ui/icons.js';
 import { hm, clock, dPlus, milestone, durText, dayStart } from '../../time.js';
 import { daySummary } from '../../stats.js';
 import * as store from '../../store.js';
-import { babyVars, ava, liveOf, latest, doneText, button } from './common.js';
+import { babyVars, photoAva, liveOf, latest, doneText, button } from './common.js';
 import { homeButtons, itemOf } from './buttons.js';
 
 /**
@@ -16,10 +16,10 @@ export function babyCard(baby, ctx) {
   const ms = milestone(baby.birth, now);
   const cel = ms === '오늘 백일' || ms === '오늘 돌';
   return h('div', { class: 'baby' + (live.length ? ' live' : ''), 'data-baby': baby.id, style: babyVars(baby) },
-    h('div', { class: 'bh' }, ava(baby, ctx.onLoad),
+    h('div', { class: 'bh' }, photoAva(baby, ctx.onLoad, editable),
       h('div', {}, h('div', { class: 'bn' }, baby.name),
         h('div', { class: 'bsub' }, h('b', { class: 'num' }, `D+${dPlus(baby.birth, now)}`), h('span', { class: 'num' + (cel ? ' cel' : '') }, ms))),
-      editable ? h('button', { type: 'button', class: 'ibtn tap', 'aria-label': '더보기', html: icon('more'), onclick: () => on.more(baby) }) : null),
+      ),
     h('div', { class: 'lives' }, live.length ? live.map((r) => liveRow(baby, r, ctx)) : doneRow(baby, ctx)),
     h('div', { class: 'acts8' }, homeButtons().map((b) => h('button', {
       type: 'button', class: 'a8 tap' + (live.some((r) => r.item === itemOf(b)) ? ' on' : ''), 'data-item': itemOf(b), disabled: !editable,

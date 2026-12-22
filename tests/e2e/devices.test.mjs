@@ -159,13 +159,9 @@ async function homeViews(page, A) {
       await closeAll(page);
     } else await A.check(page, `홈 ${names[i]} 누른 뒤`);
   }
-  // 진행 중 칸의 종료, 더보기
+  // 진행 중 칸의 종료
   const end = card.getByRole('button', { name: '종료', exact: true }).first();
   if (await end.count()) { await end.click(); await page.waitForTimeout(450); await A.check(page, '홈 종료 누른 뒤'); await closeAll(page); }
-  await card.getByRole('button', { name: '더보기', exact: true }).click();
-  await top(page).locator('.fields').waitFor();
-  await A.check(page, '홈 더보기');
-  await closeAll(page);
 }
 
 async function todayViews(page, A) {
