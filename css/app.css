@@ -277,6 +277,26 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .login.setup .hero.sm svg{width:48px;height:48px}
 .login.setup .cta,.login.setup .kakao{align-self:stretch;margin-top:16px}
 .lnk.back svg{width:24px;height:24px}
+/* 새 기록 → 구글로 시트 만들기: 순서 4칸, 구글 버튼 */
+.gsetup .hero.sm{margin:8px 0 16px}
+.gsetup h3{margin-bottom:4px}
+.login .gsub{font-size:15px;margin-bottom:20px}
+.gsteps{align-self:stretch;list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;text-align:left}
+.gsteps li{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 16px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:15px;font-weight:600;color:var(--sub)}
+.gsteps i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--well);color:var(--sub);display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:700}
+.gsteps i svg{width:16px;height:16px}
+.gsteps li.on{color:var(--ink);border-color:var(--b1);box-shadow:0 0 0 1px var(--b1) inset}
+.gsteps li.on i{background:var(--b1);color:#fff}
+.gsteps li.done i{background:var(--b1-tint);color:var(--b1-ink)}
+.gbtn{align-self:stretch;margin-top:16px;min-height:56px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:var(--lift);color:var(--ink);font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
+.gbtn svg{width:20px;height:20px;flex:none}
+.gbtn.off{opacity:.55;pointer-events:none}
+.gsetup .lnks{margin-top:16px}
+a.lnk{text-decoration:none}
+/* 설정 → 서버 줄 */
+.row .pill.upd{min-height:36px;padding:0 14px;border-radius:10px;background:var(--b1);color:#fff;font-size:14px}
+.row[aria-busy] .pill.upd{opacity:.55}
+.row .serr{color:var(--del-ink);font-size:13px;font-weight:600}
 .cform{display:flex;flex-direction:column;gap:12px;padding-top:8px}
 .cform h4{font-size:20px;font-weight:700}
 .cform .inp{text-align:center;letter-spacing:.3em;font-size:24px;font-weight:700}

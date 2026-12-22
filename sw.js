@@ -1,10 +1,12 @@
-// 서비스 워커: 앱 파일과 글꼴은 저장해 둔 것을 먼저 쓰고(없으면 받아서 저장), 다른 출처(앱스 스크립트)와 POST는 건드리지 않는다.
+// 서비스 워커: 앱 파일과 글꼴은 저장해 둔 것을 먼저 쓰고(없으면 받아서 저장), 다른 출처(앱스 스크립트·구글)와 POST, server/ 는 건드리지 않는다.
 // 앱 파일을 고친 뒤에는 `npm run sw:version`으로 VERSION을 새로 계산해야 휴대폰이 새로 받는다(안 하면 tests/unit/sw-version.test.mjs가 실패).
-const VERSION = 'todak-d3a9afdb84';
+const VERSION = 'todak-a020113cdd';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'fonts/pretendard/pretendard.css',
   'css/tokens.css', 'css/app.css', 'css/motion.css', 'css/tablet.css',
-  'js/main.js', 'js/shell.js', 'js/auth.js', 'js/screens/login.js', 'js/screens/setup.js', 'js/screens/home.js', 'js/screens/home/common.js', 'js/screens/home/card.js', 'js/screens/home/actions.js', 'js/screens/home/sheets.js', 'js/screens/home/memo.js', 'js/screens/home/temp.js', 'js/screens/home/buttons.js', 'js/screens/home/layout.js', 'js/screens/home/tablet.js', 'js/screens/home/weight.js', 'js/screens/home/more.js', 'js/screens/home/value.js', 'js/screens/today.js', 'js/screens/dial.js', 'js/screens/stats.js', 'js/screens/stats-data.js', 'js/screens/stats-range.js', 'js/screens/rings.js', 'js/screens/chart.js', 'js/screens/timeline.js', 'js/screens/record-edit.js', 'js/screens/settings.js', 'js/screens/settings/sheets.js', 'js/screens/settings/buttons.js', 'js/screens/baby-edit.js', 'js/screens/siri.js', 'js/photo.js', 'guide/siri.html', 'img/login.jpg', 'js/api.js', 'js/store.js', 'js/records-db.js', 'js/outbox.js', 'js/sync.js', 'js/time.js', 'js/rules.js', 'js/stats.js',
+  'js/main.js', 'js/shell.js', 'js/auth.js', 'js/screens/login.js', 'js/screens/setup.js', 'js/screens/setup-google.js', 'js/config.js', 'js/google-setup.js', 'js/google-token.js', 'js/server-version.js', 'js/screens/home.js', 'js/screens/home/common.js', 'js/screens/home/card.js', 'js/screens/home/actions.js', 'js/screens/home/sheets.js', 'js/screens/home/memo.js', 'js/screens/home/temp.js', 'js/screens/home/buttons.js', 'js/screens/home/layout.js', 'js/screens/home/tablet.js', 'js/screens/home/weight.js', 'js/screens/home/more.js', 'js/screens/home/value.js', 'js/screens/today.js', 'js/screens/dial.js', 'js/screens/stats.js', 'js/screens/stats-data.js', 'js/screens/stats-range.js', 'js/screens/rings.js', 'js/screens/chart.js', 'js/screens/timeline.js', 'js/screens/record-edit.js', 'js/screens/settings.js', 'js/screens/settings/sheets.js', 'js/screens/settings/buttons.js', 'js/screens/settings/server.js', 'js/screens/baby-edit.js', 'js/screens/siri.js', 'js/photo.js', 'guide/siri.html', 'guide/start.html', 'guide/google-setup.html', 'guide/guide.css',
+  'guide/img/start-1-login.webp', 'guide/img/start-2-google.webp', 'guide/img/start-4-switch.webp', 'guide/img/start-5-allow.webp', 'guide/img/start-6-done.webp', 'guide/img/start-7-kakao.webp', 'guide/img/start-8-baby.webp', 'guide/img/owner-server-update.webp',
+  'img/login.jpg', 'js/api.js', 'js/store.js', 'js/records-db.js', 'js/outbox.js', 'js/sync.js', 'js/time.js', 'js/rules.js', 'js/stats.js',
   'js/ui/dom.js', 'js/ui/icons.js', 'js/ui/sheet.js', 'js/ui/toast.js', 'js/ui/wheel.js', 'js/ui/ruler.js', 'js/ui/seg.js', 'js/ui/swipe.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
@@ -22,6 +24,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.includes('/server/')) return; // 서버 코드(server/ 폴더)는 늘 새로 받음
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     // 주소 뒤 ?code= 같은 것이 붙은 첫 화면도 같은 index.html

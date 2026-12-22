@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>구글 연결 준비 · 토닥</title>
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111215" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<link rel="stylesheet" href="../fonts/pretendard/pretendard.css">
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<main>
+  <header>
+    <div class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg></div>
+    <div><h1>구글 연결 준비</h1><p>앱을 만든 사람이 한 번만 · 컴퓨터로 20분</p></div>
+  </header>
+
+  <div class="tip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3zM9.5 21h5"/></svg><span>이걸 해 두면 다른 집은 <b>"구글로 시트 만들기"</b> 버튼 하나로 시작합니다. 코드 붙여넣기가 필요 없습니다. 주황 테두리가 누를 곳입니다.</span></div>
+
+  <nav class="toc" aria-label="차례">
+    <a href="#a">프로젝트</a><a href="#b">API</a><a href="#c">동의 화면</a><a href="#d">범위</a><a href="#e">게시</a><a href="#f">클라이언트 ID</a><a href="#g">카카오</a><a href="#h">우리 시트</a>
+  </nav>
+
+  <section id="a">
+    <h2><span class="tag">A</span>구글 클라우드 프로젝트 만들기</h2>
+    <p>구글 클라우드는 구글 기능을 앱에 연결하는 관리 화면입니다. 무료입니다.</p>
+    <ol>
+      <li>컴퓨터에서 크롬을 열고 주소 칸에 <code>console.cloud.google.com</code> 을 입력하고 엔터를 누릅니다.</li>
+      <li>구글 계정으로 로그인합니다. 처음이면 약관에 동의하고 "동의 및 계속하기"를 누릅니다.</li>
+      <li>왼쪽 위 "Google Cloud" 글자 옆의 <b>프로젝트 고르기 칸</b>을 누릅니다.</li>
+      <li>뜬 창의 오른쪽 위 <b>"새 프로젝트"</b>를 누릅니다.</li>
+      <li>프로젝트 이름에 <code>토닥</code> 을 적고 <b>"만들기"</b>를 누릅니다.</li>
+      <li>잠시 뒤 오른쪽 위 종 모양 알림에서 "토닥"을 눌러 그 프로젝트로 들어갑니다.</li>
+    </ol>
+    <div class="mock" role="img" aria-label="새 프로젝트 화면 그림">
+      <div class="bar">Google Cloud · 새 프로젝트</div>
+      <div class="fld"><small>프로젝트 이름</small><span>토닥</span></div>
+      <div class="btns"><span class="mb">취소</span><span class="mb p ring">만들기</span></div>
+    </div>
+    <p class="cap">실제 화면은 조금 다를 수 있음</p>
+  </section>
+
+  <section id="b">
+    <h2><span class="tag">B</span>API 두 개 켜기</h2>
+    <p>API는 앱이 구글 기능을 쓰게 해 주는 문입니다. 두 개를 엽니다.</p>
+    <ol>
+      <li>위쪽 검색 칸에 <code>Apps Script API</code> 를 입력하고 엔터를 누릅니다.</li>
+      <li>결과에서 "Apps Script API"를 누릅니다.</li>
+      <li>파란 <b>"사용"</b> 버튼을 누릅니다.</li>
+      <li>다시 위쪽 검색 칸에 <code>Google Sheets API</code> 를 입력하고 엔터를 누릅니다.</li>
+      <li>"Google Sheets API"를 누르고 <b>"사용"</b>을 누릅니다.</li>
+    </ol>
+    <div class="mock" role="img" aria-label="API 사용 화면 그림">
+      <div class="bar">Google Cloud · API 라이브러리</div>
+      <h4>Apps Script API</h4>
+      <p>Google</p>
+      <div class="btns" style="justify-content:flex-start"><span class="mb p ring">사용</span><span class="mb">API 사용해 보기</span></div>
+    </div>
+    <p class="cap">실제 화면은 조금 다를 수 있음</p>
+  </section>
+
+  <section id="c">
+    <h2><span class="tag">C</span>동의 화면 만들기</h2>
+    <p>가족이 구글 창에서 보게 될 앱 이름을 정합니다.</p>
+    <ol>
+      <li>왼쪽 위 메뉴(가로줄 세 개) → <b>"API 및 서비스"</b> → <b>"OAuth 동의 화면"</b>을 누릅니다. (새 화면에서는 "Google 인증 플랫폼"이라고 나옵니다. OAuth는 "구글 계정으로 허락받기"라는 뜻입니다.)</li>
+      <li><b>"시작하기"</b>를 누릅니다.</li>
+      <li>앱 이름에 <code>토닥</code>, 사용자 지원 이메일에 내 지메일을 고르고 "다음"을 누릅니다.</li>
+      <li>대상에서 <b>"외부"</b>를 고르고 "다음"을 누릅니다.</li>
+      <li>연락처 정보에 내 지메일을 적고 "다음"을 누릅니다.</li>
+      <li>정책 동의에 체크하고 "계속" → <b>"만들기"</b>를 누릅니다.</li>
+    </ol>
+    <div class="mock" role="img" aria-label="앱 정보 입력 화면 그림">
+      <div class="bar">Google 인증 플랫폼 · 프로젝트 구성</div>
+      <div class="fld"><small>앱 이름</small><span>토닥</span></div>
+      <div class="fld"><small>사용자 지원 이메일</small><span>me@example.com</span></div>
+      <div class="chk" style="margin-top:8px"><span class="tog" style="width:20px;height:20px;border-radius:50%"></span><span><b>외부</b> · Google 계정이 있는 누구나</span></div>
+      <div class="btns"><span class="mb p ring">만들기</span></div>
+    </div>
+    <p class="cap">실제 화면은 조금 다를 수 있음</p>
+  </section>
+
+  <section id="d">
+    <h2><span class="tag">D</span>권한 세 개 넣기</h2>
+    <p>토닥이 가족의 구글에서 할 수 있는 일입니다. 토닥이 만든 파일만 다룹니다.</p>
+    <ol>
+      <li>왼쪽 메뉴의 <b>"데이터 액세스"</b>를 누릅니다.</li>
+      <li><b>"범위 추가 또는 삭제"</b>를 누릅니다. 오른쪽에 창이 열립니다.</li>
+      <li>창 아래쪽 <b>"직접 범위 추가"</b> 칸에 아래 세 줄을 그대로 붙여넣습니다.</li>
+      <li><b>"표에 추가"</b> → <b>"업데이트"</b>를 누릅니다.</li>
+      <li>아래쪽 <b>"저장"</b>을 누릅니다.</li>
+    </ol>
+    <pre>https://www.googleapis.com/auth/drive.file
+https://www.googleapis.com/auth/script.projects
+https://www.googleapis.com/auth/script.deployments</pre>
+  </section>
+
+  <section id="e">
+    <h2><span class="tag">E</span>앱 게시하기</h2>
+    <p>게시하지 않으면 내가 등록한 시험 사용자만 쓸 수 있습니다.</p>
+    <ol>
+      <li>왼쪽 메뉴의 <b>"대상"</b>을 누릅니다.</li>
+      <li>게시 상태 "테스트" 아래 <b>"앱 게시"</b>를 누릅니다.</li>
+      <li>뜬 창에서 <b>"확인"</b>을 누릅니다. 게시 상태가 "프로덕션 단계"로 바뀝니다.</li>
+    </ol>
+    <div class="mock" role="img" aria-label="앱 게시 화면 그림">
+      <div class="bar">Google 인증 플랫폼 · 대상</div>
+      <p>게시 상태</p>
+      <h4>테스트 중</h4>
+      <div class="btns" style="justify-content:flex-start"><span class="mb p ring">앱 게시</span></div>
+    </div>
+    <p class="cap">실제 화면은 조금 다를 수 있음</p>
+    <div class="note">구글 심사는 받지 않아도 됩니다. 대신 가족 화면에 "확인되지 않은 앱"이 나오고 "고급"을 눌러 넘어갑니다. 심사 없이 100명까지 쓸 수 있습니다.</div>
+  </section>
+
+  <section id="f">
+    <h2><span class="tag o">F</span>클라이언트 ID 만들기</h2>
+    <p>토닥 앱이 "나는 토닥이다"라고 구글에 알리는 이름표입니다.</p>
+    <ol>
+      <li>왼쪽 메뉴의 <b>"클라이언트"</b>를 누릅니다. (예전 화면: "사용자 인증 정보" → "사용자 인증 정보 만들기" → "OAuth 클라이언트 ID")</li>
+      <li><b>"클라이언트 만들기"</b>를 누릅니다.</li>
+      <li>애플리케이션 유형에서 <b>"웹 애플리케이션"</b>을 고릅니다.</li>
+      <li>이름에 <code>토닥</code> 을 적습니다.</li>
+      <li>"승인된 자바스크립트 원본" 아래 <b>"URI 추가"</b>를 누르고 아래 주소를 적습니다. 맨 끝에 <code>/</code> 를 붙이지 않습니다.</li>
+      <li>"승인된 리디렉션 URI"는 비워 둡니다. <b>"만들기"</b>를 누릅니다.</li>
+      <li>뜬 창의 <b>"클라이언트 ID"</b> 옆 복사 버튼을 누릅니다. <code>숫자-글자.apps.googleusercontent.com</code> 모양입니다.</li>
+      <li>Claude에게 붙여넣어 보냅니다. Claude가 앱에 넣고 다시 올립니다.</li>
+    </ol>
+    <pre>https://makerskim.github.io</pre>
+    <div class="mock" role="img" aria-label="클라이언트 만들기 화면 그림">
+      <div class="bar">Google 인증 플랫폼 · 클라이언트 만들기</div>
+      <div class="fld"><small>애플리케이션 유형</small><span>웹 애플리케이션</span></div>
+      <div class="fld"><small>이름</small><span>토닥</span></div>
+      <p style="margin-top:12px"><b>승인된 자바스크립트 원본</b></p>
+      <div class="fld ring" data-n="5"><small>URI 1</small><span>https://makerskim.github.io</span></div>
+      <div class="btns"><span class="mb p ring" data-n="6">만들기</span></div>
+    </div>
+    <p class="cap">실제 화면은 조금 다를 수 있음</p>
+    <div class="note warn">같은 창의 "클라이언트 보안 비밀번호"는 쓰지 않습니다. 누구에게도 보내지 않습니다.</div>
+  </section>
+
+  <section id="g">
+    <h2><span class="tag o">G</span>카카오 클라이언트 시크릿 끄기</h2>
+    <p>새로 만들어지는 서버에는 비밀 값을 넣지 않으므로 카카오에서 이 확인을 끕니다.</p>
+    <ol>
+      <li>주소 칸에 <code>developers.kakao.com</code> 을 입력하고 로그인합니다.</li>
+      <li>위쪽 "내 애플리케이션" → <b>"토닥"</b>을 누릅니다.</li>
+      <li>왼쪽 메뉴 <b>"앱 키"</b>(새 화면은 "앱" → <b>"플랫폼 키"</b>)를 누릅니다.</li>
+      <li><b>"REST API 키"</b> 줄을 누릅니다. 이 키도 복사해 Claude에게 보냅니다(앱에 넣는 값).</li>
+      <li>그 안의 <b>"클라이언트 시크릿"</b> 칸에서 "활성화" 스위치를 눌러 <b>끕니다(OFF)</b>.</li>
+      <li><b>"저장"</b>을 누릅니다.</li>
+    </ol>
+    <div class="mock k" role="img" aria-label="카카오 클라이언트 시크릿 화면 그림">
+      <div class="bar">카카오 디벨로퍼스 · 플랫폼 키 · REST API 키</div>
+      <h4>클라이언트 시크릿</h4>
+      <div class="row ring" data-n="5" style="justify-content:space-between"><span><b>활성화</b><small>눌러서 끄기</small></span><span class="tog off" aria-hidden="true"></span></div>
+      <div class="btns"><span class="mb y ring" data-n="6">저장</span></div>
+    </div>
+    <p class="cap">실제 화면은 조금 다를 수 있음 · 왼쪽 메뉴에 "보안"이 없으면 3~5처럼 키 화면 안에 있습니다</p>
+  </section>
+
+  <section id="h">
+    <h2><span class="tag">H</span>우리 집 시트 코드 바꾸기 (한 번만)</h2>
+    <p>우리 집처럼 예전에 직접 만든 시트는 한 번만 새 코드로 바꿉니다. 그 뒤로는 앱의 "업데이트" 버튼으로 됩니다.</p>
+    <ol>
+      <li>아래 "새 서버 코드 열기"를 누르고, 열린 글을 모두 고르고(키보드 <b>Ctrl + A</b>, 맥은 <b>Command + A</b>) 복사합니다(<b>Ctrl + C</b>).</li>
+      <li>구글 드라이브에서 <b>"토닥 기록"</b> 시트를 엽니다.</li>
+      <li>위쪽 메뉴 <b>"확장 프로그램"</b> → <b>"Apps Script"</b>를 누릅니다.</li>
+      <li>글상자를 누르고 모두 고른 뒤(<b>Ctrl + A</b>) 붙여넣습니다(<b>Ctrl + V</b>).</li>
+      <li>맨 위 <code>const KAKAO_REST_KEY = '';</code> 의 따옴표 사이에 REST API 키를 붙여넣습니다.</li>
+      <li>둘째 줄 <code>const KAKAO_CLIENT_SECRET = '';</code> 은 <b>비워 둡니다</b>.</li>
+      <li>디스크 모양 <b>"프로젝트 저장"</b>을 누릅니다.</li>
+      <li>오른쪽 위 <b>"배포"</b> → <b>"배포 관리"</b> → 연필 모양 <b>"수정"</b>을 누릅니다.</li>
+      <li>"버전"에서 <b>"새 버전"</b>을 고르고 <b>"배포"</b>를 누릅니다. ("새 배포"를 누르면 주소가 바뀌니 누르지 않습니다.)</li>
+    </ol>
+    <a class="go" href="../server/code.gs.txt" target="_blank" rel="noopener">새 서버 코드 열기</a>
+    <div class="note">다음부터 코드가 바뀌면: 토닥 → "설정" → "기록" 묶음의 <b>"서버"</b> 줄 → <b>"업데이트"</b>. 구글 창에서 3~5(시작 안내)처럼 허용하면 끝입니다. 주소는 그대로입니다.</div>
+    <div class="pics"><figure class="pic"><img src="img/owner-server-update.webp" width="750" height="1624" alt="설정 화면, 서버 줄의 업데이트 버튼에 주황 테두리" loading="lazy"></figure></div>
+  </section>
+
+  <a class="back" href="../index.html">토닥으로 돌아가기</a>
+</main>
+</body>
+</html>
