@@ -109,22 +109,31 @@ export function openLinkSheet() {
   return s;
 }
 
-/** 가족 한 명: 권한 고르기 [관리자|기록|보기] + [내보내기](내 줄은 없음). 고르면 바로 저장. */
+/** 권한 이름(보이는 글자): 저장 값 "관리자"는 화면에 "관리"로 */
+export const roleLabel = (r) => (r === '관리자' ? '관리' : r);
+
+/** 가족 한 명: 권한 고르기 [관리|기록|보기] → [확인]을 눌러야 바뀜. 아래 [내보내기]·[확인] 두 버튼(내 줄은 [확인]만). */
 export function memberSheet(m, { self, onRemove }) {
   const ROLES = ['관리자', '기록', '보기'];
-  let cur = ROLES.indexOf(m.role), busy = false;
+  const cur = ROLES.indexOf(m.role);
+  let pick = cur, busy = false;
   const segEl = h('div', {});
   const slot = h('div', { class: 'msgline', role: 'alert' });
-  const s = sheet(null, h('div', {}, head(m.name, '권한'), segEl, slot,
-    self ? null : button('cta del tap', '내보내기', () => { if (s.close(true)) onRemove(); }, { style: 'margin-top:12px' })));
-  const ctl = seg(segEl, ROLES, cur, async (i) => {
-    if (busy) return; busy = true; slot.textContent = '';
+  const ok = async () => {
+    if (busy) return;
+    if (pick === cur) { s.close(); return; }
+    busy = true; slot.textContent = '';
     try {
-      const r = await call('family.update', { id: m.id, role: ROLES[i] });
+      const r = await call('family.update', { id: m.id, role: ROLES[pick] });
       if (s.close(true)) applyMember(r.member);
-    } catch (e) { ctl.set(cur); slot.textContent = errText(e); }
+    } catch (e) { slot.textContent = errText(e); }
     busy = false;
-  });
+  };
+  const row = h('div', { class: 'row2' + (self ? ' one' : '') },
+    self ? null : button('cta del tap', '내보내기', () => { if (s.close(true)) onRemove(); }),
+    button('cta ink tap', '확인', ok));
+  const s = sheet(null, h('div', {}, head(m.name, '권한'), segEl, slot, row));
+  seg(segEl, ROLES.map(roleLabel), cur, (i) => { pick = i; slot.textContent = ''; });
   return s;
 }
 

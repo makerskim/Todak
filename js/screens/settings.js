@@ -9,7 +9,7 @@ import { icon, brand } from '../ui/icons.js';
 import { toast } from '../ui/toast.js';
 import { dPlus, hhmmOf } from '../time.js';
 import { ava, babyVars, sheetOpen, setOnSheetClosed } from './home/common.js';
-import { inviteSheet, memberSheet, nameSheet, nightSheet, confirmSheet, openLinkSheet, applyMember, errText } from './settings/sheets.js';
+import { inviteSheet, memberSheet, nameSheet, nightSheet, confirmSheet, openLinkSheet, applyMember, errText, roleLabel } from './settings/sheets.js';
 import { homeButtons } from './home/buttons.js';
 import './settings/buttons.js';
 import { initServerRow, serverRows } from './settings/server.js';
@@ -40,7 +40,7 @@ function meCard() {
     h('span', { class: 'person big' }, [...name][0] || '·', h('span', { class: 'mk' + (k === '구글' ? ' g' : ''), 'data-kind': k === '구글' ? 'google' : 'kakao', html: brand(k === '구글' ? 'google' : 'kakao') })),
     h('span', { class: 'mi' },
       h('b', { class: 'v' }, name || '이름 정하기'),
-      h('small', {}, `${role()} · ${k}로 로그인`)),
+      h('small', {}, `${roleLabel(role())} · ${k}로 로그인`)),
     h('span', { class: 'edit' }, '수정'));
 }
 
@@ -59,7 +59,7 @@ function memberRow(m) {
   const kids = [
     h('span', { class: 'person' }, [...m.name][0] || '·', h('span', { class: 'mk' + (kindOf(m) === '구글' ? ' g' : ''), 'data-kind': kindOf(m) === '구글' ? 'google' : 'kakao', html: brand(kindOf(m) === '구글' ? 'google' : 'kakao') })),
     h('span', { class: 'nm' }, m.name),
-    h('span', { class: 'v' }, h('span', { class: 'tag' + (m.role === '관리자' ? ' own' : '') }, m.role), admin ? h('span', { html: chev() }) : null),
+    h('span', { class: 'v' }, h('span', { class: 'tag' + (m.role === '관리자' ? ' own' : '') }, roleLabel(m.role)), admin ? h('span', { html: chev() }) : null),
   ];
   const attrs = { 'data-member': m.id };
   return admin
