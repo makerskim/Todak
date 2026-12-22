@@ -37,7 +37,7 @@ function render() {
   const babies = visibleBabies();
   viewKey = curKey();
   if (isTablet()) root.replaceChildren(tabletHome(babies, { ...ctx, title: dateHead(now) }, innerWidth, innerHeight));
-  else root.replaceChildren(h('div', { class: 'pg' + (babies.length === 1 ? ' solo' : '') }, h('div', { class: 'date' }, dateHead(now)),
+  else root.replaceChildren(h('div', { class: 'pg' + (babies.length === 1 ? ' solo' : babies.length === 2 ? ' duo' : '') }, h('div', { class: 'date' }, dateHead(now)),
     h('div', { class: 'babies' }, babies.map((b) => babyCard(b, ctx)))));
   if (bump) {
     const ab = root.querySelector(`[data-baby="${CSS.escape(bump.id)}"] :is(.a8,.tl8)[data-item="${CSS.escape(bump.item)}"]`);

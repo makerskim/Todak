@@ -1,7 +1,7 @@
 // 서비스 워커: 첫 화면(index.html)은 인터넷에서 먼저 받고(안 되면 저장해 둔 것), 나머지 앱 파일과 글꼴은 저장해 둔 것을 먼저 쓴다(없으면 받아서 저장).
 // 다른 출처(앱스 스크립트·구글)와 POST, server/ 는 건드리지 않는다.
 // 앱 파일을 고친 뒤에는 `npm run sw:version`으로 VERSION을 새로 계산해야 휴대폰이 새로 받는다(안 하면 tests/unit/sw-version.test.mjs가 실패).
-const VERSION = 'todak-a481e5a618';
+const VERSION = 'todak-7a2d69db8a';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'fonts/pretendard/pretendard.css',
   'css/tokens.css', 'css/app.css', 'css/motion.css', 'css/tablet.css',
