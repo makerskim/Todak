@@ -61,6 +61,6 @@ export async function googleSignIn({ invite, pick, token: given } = {}) {
     await new Promise((r) => setTimeout(r, 1500));
     try { res = await login(); } catch (e2) { throw e2 && e2.err === 'bad_action' ? new ApiError('old_server') : e2; }
   }
-  await auth.afterLogin(res);
+  await auth.afterLogin(res, 'google');
   return res;
 }

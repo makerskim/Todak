@@ -47,7 +47,7 @@ function mountLogin(el, params = {}) {
   const msg = h('div', { class: 'msgslot' }, params.err ? msgBox(params.err) : null);
   const g = googleOn();
   // 카카오는 초대 링크로 왔거나, 이 기기에서 카카오로 들어온 적이 있을 때만(주인·구글 가족은 구글로 시작만)
-  const kakaoToo = !g || !!hash.i || (() => { try { return localStorage.getItem('bl.kakao') === '1'; } catch (e) { return false; } })();
+  const kakaoToo = !g || !!hash.i || (() => { try { return localStorage.getItem('bl.kakao2') === '1'; } catch (e) { return false; } })();
   let busy = false;
   const say = (e) => { msg.replaceChildren(msgBox((e && (e.err || e.code)) || 'network')); busy = false; };
   const kakao = async () => {
