@@ -2,17 +2,12 @@
 // 홈(9판)은 아기 수·방향에 따라 칸 배치가 바뀜(한 화면, 정사각 타일 8개), 오늘 가로는 시계·목록 나란히, 통계는 2칸 이상, 설정·로그인은 가운데 640px, 창·알림은 560px.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
 import { chromium } from './pw.mjs';
 import { startServer } from './server.mjs';
-import { setupFamily, seedBabies, addRecs, openPhone, noHScroll } from './helpers.mjs';
+import { setupFamily, joinAs, seedBabies, addRecs, openPhone, noHScroll, shot } from './helpers.mjs';
 import { seedDays } from './seed.mjs';
 import { auditView, settle } from './audit-lib.mjs';
 
-// 그림 저장은 SHOTS_DIR 환경 변수가 있을 때만
-const SHOTS_DIR = process.env.SHOTS_DIR;
-if (SHOTS_DIR) mkdirSync(SHOTS_DIR, { recursive: true });
-const shot = (page, name) => (SHOTS_DIR ? page.screenshot({ path: `${SHOTS_DIR.replace(/\/?$/, '/')}${name}` }) : null);
 const MIN = 60e3;
 const K = (s) => Date.parse(s + '+09:00');
 const NOW = K('2026-12-20T21:40');
@@ -28,7 +23,7 @@ after(async () => { await browser?.close(); });
 async function boot(n, { days = 0, busy = false } = {}) {
   const srv = await startServer();
   const fam = await setupFamily(srv);
-  const babies = await seedBabies(srv, fam.k, NAMES.slice(0, n).map((name, i) => ({ name, sex: i % 2 ? '여아' : '남아', birth: BIRTH, color: i % 2 ? '#E86A32' : '#3366E6' }))); // 초록 아기 색의 흰 글자 대비는 폰에서도 같은 기존 색 문제라 최종 점검에서
+  const babies = await seedBabies(srv, fam.k, NAMES.slice(0, n).map((name, i) => ({ name, sex: i % 2 ? '여아' : '남아', birth: BIRTH, color: i % 2 ? '#E86A32' : '#3366E6' })));
   if (days) await seedDays(srv, fam.k, babies, { days, now: NOW });
   const recs = [];
   babies.forEach((b, i) => {
@@ -336,6 +331,27 @@ test('오늘 목록: 체온 줄은 온도계 그림(특이사항 그림 아님),
       assert.ok(p.w <= 640.5 && Math.abs(p.l - p.r) < 2, JSON.stringify(p));
     } finally { await ctx.close(); }
   } finally { await srv.close(); }
+});
+
+test('보기 권한 태블릿: 타일은 눌리지 않지만 마지막 기록 글자는 흐리지 않음(아이콘·이름만 흐림)', async () => {
+  const { srv, fam } = await boot(2);
+  const viewer = await joinAs(srv, fam.k, '보기', { id: 1005, nickname: '할머니' });
+  const { page, errors } = await openPhone(browser, srv, { k: viewer.k, width: 1180, height: 820, clock: NOW });
+  await page.locator('.tl8 .w:not(:empty)').first().waitFor();
+  assert.equal(await page.locator('.tl8:not([disabled])').count(), 0);
+  const seen = await page.locator('.tl8').evaluateAll((els) => els.map((e) => {
+    const op = (x) => (x ? getComputedStyle(x).opacity : null);
+    return { tile: op(e), ab: op(e.querySelector('.ab')), b: op(e.querySelector('b')), v: op(e.querySelector('.v')), w: op(e.querySelector('.w')), on: e.classList.contains('on') };
+  }));
+  for (const t of seen) {
+    assert.deepEqual([t.tile, t.v, t.w], ['1', '1', '1'], JSON.stringify(t));
+    assert.deepEqual([t.ab, t.b], t.on ? ['0.8', '0.8'] : ['0.55', '0.55'], JSON.stringify(t));
+  }
+  assert.ok(seen.some((t) => t.on) && seen.some((t) => !t.on));
+  assert.deepEqual(await fails(page, '보기 태블릿 홈'), []);
+  assert.deepEqual(errors, []);
+  await page.context().close();
+  await srv.close();
 });
 
 test('타일 안 글: 마지막 기록 한 줄, 38.0도 이상은 경고 색, 진행 중·기록 없음, 누르면 같은 창', async () => {

@@ -58,7 +58,7 @@ function lastFormulaMl_(babyId) {
 function siriReply(member, say, now) {
   const hit = parseSay(say, readAll('아기').map(babyFromRow), savedButtons_());
   if (!hit) return '이름이나 항목 확인 필요';
-  const by = member.name + '(시리)';
+  const by = member.name + SIRI_TAG;
   const name = hit.baby.name, item = hit.item, babyId = hit.baby.id;
   if (hit.verb) { // 새 시간 버튼 "시작"·"종료": 이미 그 상태면 기록하지 않고 대답만
     const open = allRecs_().some(function (r) { return isOpen_(r, babyId, item); });

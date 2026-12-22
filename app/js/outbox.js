@@ -19,11 +19,22 @@ let onDropped = null;
 let beforeSend = null;
 let held = null;
 
-function persist() { const s = ls(); if (s) s.setItem(KEY, JSON.stringify(queue)); }
+// 보낼 목록 저장. 자리가 없으면 사본 쪽 자리를 비우고 한 번 더. 그래도 안 되면 알림(목록은 메모리에 있어 이번엔 보냄).
+function persist() {
+  const s = ls();
+  if (!s) return true;
+  const text = JSON.stringify(queue);
+  try { s.setItem(KEY, text); return true; } catch (e) {
+    if (store.makeRoom()) { try { s.setItem(KEY, text); return true; } catch { /* 아래 */ } }
+    store.saveFailed(e);
+    return false;
+  }
+}
 
 export function load() {
   const s = ls();
   try { queue = JSON.parse((s && s.getItem(KEY)) || '[]'); } catch (e) { queue = []; }
+  if (!Array.isArray(queue)) queue = [];
 }
 export function reset() {
   queue = []; running = null; again = false; failures = 0;
@@ -62,7 +73,10 @@ export function touches(rec) {
   });
 }
 
+// 내 임시 기록(from)이 서버에서 남의 기록(to)과 합쳐짐: 뒤의 op가 to를 가리키게.
+// 단, 내 임시 기록을 지우기·되살리기([취소] 등)는 버림 — 남이 시작한 기록을 지우지 않게.
 function remap(from, to) {
+  queue = queue.filter((op) => !((op.t === 'delete' || op.t === 'restore') && op.id === from));
   for (const op of queue) {
     if (op.undo) {
       op.undo = { remove: (op.undo.remove || []).map((i) => (i === from ? to : i)), restore: (op.undo.restore || []).map((r) => (r.id === from ? { ...r, id: to } : r)) };
@@ -82,13 +96,13 @@ function scheduleRetry() {
 }
 
 function applyResult(op, res) {
-  for (const e of res.ended || []) store.upsertLocal(e);
+  for (const e of res.ended || []) store.upsertLocal(e, true);
   if (res.rec) {
     if (op.t === 'toggle' && res.rec.id !== op.newId) {
       store.removeLocal(op.newId);
       remap(op.newId, res.rec.id);
     }
-    store.upsertLocal(res.rec);
+    store.upsertLocal(res.rec, true);
   }
 }
 

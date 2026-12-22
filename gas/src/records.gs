@@ -183,6 +183,17 @@ function isOpen_(rec, babyId, item) {
   return !rec.deleted && rec.babyId === babyId && rec.item === item && rec.end === null;
 }
 
+// 기록한 사람이 이 가족인지: 기록에는 이름만 남으므로, 시리가 붙인 "(시리)"를 떼고 가족 이름으로 견준다.
+// (앱에서 시작한 것을 시리로, 시리로 시작한 것을 앱에서 2분 안에 끝낼 수 있게)
+const SIRI_TAG = '(시리)';
+function ownerName_(name) {
+  const s = String(name === undefined || name === null ? '' : name);
+  return s.slice(-SIRI_TAG.length) === SIRI_TAG ? s.slice(0, -SIRI_TAG.length) : s;
+}
+function sameOwner_(by, member) {
+  return ownerName_(by) === ownerName_(member.name);
+}
+
 function opToggle_(member, op, now) {
   const babyId = op.babyId, item = op.item, at = op.at;
   if (!isTimedItem_(item)) return { ok: false, err: 'bad_item' };
@@ -193,7 +204,7 @@ function opToggle_(member, op, now) {
   const open = recs.filter(function (r) { return isOpen_(r, babyId, item); })[0];
   if (open) {
     if (at <= open.start) return { ok: true, rec: open, ended: [] };
-    if (at - open.start < DUP_WINDOW_MS && open.by !== member.name) return { ok: true, rec: open, ended: [] };
+    if (at - open.start < DUP_WINDOW_MS && !sameOwner_(open.by, member)) return { ok: true, rec: open, ended: [] };
     open.end = at;
     open.updated = now;
     return { ok: true, rec: saveRec_(open), ended: [] };

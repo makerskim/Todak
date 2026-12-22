@@ -1,17 +1,14 @@
 // 통계 탭(9판): 사용자처럼 누르기. 60일치 기록 + 체온·체중을 넣고, 화면 숫자를 시험 안에서 stats.js 로 다시 계산한 값과 견줌.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
 import { chromium } from './pw.mjs';
 import { startServer } from './server.mjs';
-import { setupFamily, seedBabies, addRecs, serverRecs, openPhone, noHScroll } from './helpers.mjs';
+import { setupFamily, seedBabies, addRecs, serverRecs, openPhone, noHScroll, shot } from './helpers.mjs';
 import { seedDays } from './seed.mjs';
 import { auditView } from './audit-lib.mjs';
 import { periodRange, feedStats, sleepStats, diaperStats, tempStats, weightStats, change } from '../../app/js/stats.js';
 import { kstParts, dayStart } from '../../app/js/time.js';
 
-const SHOTS = '/tmp/claude-0/s/454356523940/scratchpad/';
-mkdirSync(SHOTS, { recursive: true });
 const K = (s) => Date.parse(s + '+09:00');
 const NOW = K('2026-12-20T21:40');
 const BIRTH = Date.UTC(2026, 10, 1, 15);
@@ -413,7 +410,7 @@ test('화면 찍기(375 밝게·어둡게 그래프·목록, 기간 창, 320 그
     const { page, ctx } = await phone({ width, scheme });
     await goStats(page, mode === '목록' ? '목록' : null);
     await settled(page);
-    await page.screenshot({ path: `${SHOTS}stats-${mode === '목록' ? 'list' : 'graph'}-${width}-${scheme}.png`, fullPage: true });
+    await shot(page, `stats-${mode === '목록' ? 'list' : 'graph'}-${width}-${scheme}.png`, { fullPage: true });
     await ctx.close();
   }
 });

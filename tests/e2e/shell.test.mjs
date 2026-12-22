@@ -1,11 +1,9 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
 import { chromium } from './pw.mjs';
 import { startServer } from './server.mjs';
+import { shot } from './helpers.mjs';
 
-const SHOTS = '/tmp/claude-0/s/454356523940/scratchpad/';
-mkdirSync(SHOTS, { recursive: true });
 
 let srv, browser;
 before(async () => { srv = await startServer(); browser = await chromium.launch(); });
@@ -76,7 +74,7 @@ for (const width of [375, 320]) {
         });
         assert.ok(sw.active);
         await page.waitForTimeout(1400); // 등장 움직임이 끝난 뒤
-        await page.screenshot({ path: `${SHOTS}shell-login-${width}-${scheme}.png` });
+        await shot(page, `shell-login-${width}-${scheme}.png`);
         assert.deepEqual(errors, []);
       } finally { await ctx.close(); }
     });
@@ -100,7 +98,7 @@ for (const width of [375, 320]) {
         // 글자 12px 이상
         assert.ok(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.tabbar button')).fontSize) >= 12));
         await page.evaluate(() => { window.__mark = 1; });
-        await page.screenshot({ path: `${SHOTS}shell-tabs-${width}-${scheme}.png` });
+        await shot(page, `shell-tabs-${width}-${scheme}.png`);
         // 화면 등록: 붙임/떼기, 새로고침 없음, 연결 정보(#) 유지
         const log = await page.evaluate(async () => {
           const { registerScreen } = await import('/js/shell.js');
@@ -142,7 +140,7 @@ for (const width of [375, 320]) {
         const bb = await page.locator('.toast').boundingBox();
         assert.ok(bb.x >= 0 && bb.x + bb.width <= width, JSON.stringify(bb));
         await page.waitForTimeout(600);
-        await page.screenshot({ path: `${SHOTS}shell-toast-${width}-${scheme}.png` });
+        await shot(page, `shell-toast-${width}-${scheme}.png`);
         await page.locator('.toast button', { hasText: '수정' }).click();
         assert.equal(await page.evaluate(() => window.__fn), 1);
         await page.waitForSelector('.toast', { state: 'detached' });
@@ -164,7 +162,7 @@ for (const width of [375, 320]) {
         await page.waitForSelector('.sheet #in-sheet');
         const s2 = await noHScroll(page); assert.ok(s2.sw <= s2.iw, JSON.stringify(s2));
         await page.waitForTimeout(550);
-        await page.screenshot({ path: `${SHOTS}shell-sheet-${width}-${scheme}.png` });
+        await shot(page, `shell-sheet-${width}-${scheme}.png`);
         await page.mouse.click(width / 2, 20);
         await page.waitForSelector('.sheet', { state: 'detached' });
         assert.equal(await page.evaluate(() => window.__closed), 1);

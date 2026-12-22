@@ -20,6 +20,14 @@ export { registerScreen } from './shell.js';
 store.subscribe((st) => { if (st.status === 'auth' && getKey()) auth.logout({ keepEndpoint: true }); });
 // 권한이 보기로 내려가 못 보낸 기록은 버림(로그아웃하지 않음)
 outbox.setOnDropped((n) => toast('권한 변경', { sub: `보내지 않은 기록 ${n}개 취소` }));
+// 휴대폰에 저장을 못 함(저장 공간 부족 등): 조용히 잃지 않게 알림(1분에 한 번)
+let lastSaveToast = 0;
+store.setOnSaveError(() => {
+  const now = Date.now();
+  if (now - lastSaveToast < 60000) return;
+  lastSaveToast = now;
+  toast('저장 공간 부족', { sub: '휴대폰 저장 공간 확인' });
+});
 
 store.load();
 auth.initEndpoint();

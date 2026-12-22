@@ -1,13 +1,10 @@
 // 설정 · 아기 추가 · 가족 · 초대 · 시리 열쇠: 사용자처럼 누르기 (폭 375, 320 확인).
 import test, { before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
 import { chromium } from './pw.mjs';
 import { startServer } from './server.mjs';
-import { api, setupFamily, joinAs, seedBabies, addRecs, openPhone, noHScroll } from './helpers.mjs';
+import { api, setupFamily, joinAs, seedBabies, addRecs, openPhone, noHScroll, shot } from './helpers.mjs';
 
-const SHOTS = '/tmp/claude-0/s/454356523940/scratchpad/';
-mkdirSync(SHOTS, { recursive: true });
 const DAY = 86400e3;
 const kstDate = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
 
@@ -525,20 +522,20 @@ test('화면 그림: 설정·아기 추가·시리 (375, 밝게·어둡게)', as
     const { page } = await phone(fam.k, { scheme });
     await gotoSettings(page);
     await page.waitForTimeout(1900); // 등장 움직임이 끝난 뒤
-    await page.screenshot({ path: `${SHOTS}task14-settings-375-${scheme}.png` });
+    await shot(page, `task14-settings-375-${scheme}.png`);
     await btn(page.locator('[data-view=settings]'), '추가').click();
     await page.waitForSelector('[data-view="baby-edit"]');
     await page.getByLabel('이름', { exact: true }).fill('하늘');
     await page.waitForTimeout(1900);
-    await page.screenshot({ path: `${SHOTS}task14-baby-edit-375-${scheme}.png` });
+    await shot(page, `task14-baby-edit-375-${scheme}.png`);
     await page.getByRole('button', { name: '뒤로' }).click();
     await page.locator('[data-row=siri]').click();
     if (scheme === 'light') await btn(page, '열쇠 만들기').click();
     else { await btn(page, '새 열쇠 만들기').click(); await btn(sheet(page), '만들기').click(); }
     await page.locator('[data-key-row]').first().waitFor();
     await page.waitForTimeout(1900);
-    if (scheme === 'light') await page.screenshot({ path: `${SHOTS}task14-siri-375-${scheme}.png` });
-    else await page.screenshot({ path: `${SHOTS}task14-siri-375-${scheme}.png` });
+    if (scheme === 'light') await shot(page, `task14-siri-375-${scheme}.png`);
+    else await shot(page, `task14-siri-375-${scheme}.png`);
   }
 });
 
@@ -848,7 +845,7 @@ test('버튼 화면·추가 창: 폭 320 넘침 없음, 누르는 곳 40px·글�
     await sheet(page).getByLabel('이름', { exact: true }).fill('터미타임놀이시');
     await check(page, `추가 창 320 ${scheme}`, '.sheet');
     await page.waitForTimeout(700);
-    await page.screenshot({ path: `${SHOTS}21/settings-buttons-add-320-${scheme}.png` });
+    await shot(page, `21/settings-buttons-add-320-${scheme}.png`);
     await page.keyboard.press('Escape');
     await sheet(page).waitFor({ state: 'detached' });
     await gotoHome(page);

@@ -89,6 +89,22 @@ test('시리: 다른 사람이 2분 안에 이미 시작한 수면은 그대로 
   assert.equal(recs()[0]['종료'], null);
 });
 
+test('시리로 2분 안에 시작한 내 수면은 앱에서 바로 끝낼 수 있다(남의 것만 2분 보호)', () => {
+  const { g, gas, say, recs, hajun, admin } = setup();
+  assert.equal(say('하준 수면').text, '하준 수면 시작');
+  g.setNow(T0 + 30000);
+  const r = post(gas, { a: 'ops', k: admin.key, ops: [{ opId: 'o1', t: 'toggle', babyId: hajun.id, item: '수면', at: T0 + 30000, newId: 'n1' }] }).json;
+  assert.equal(r.results[0].ok, true);
+  assert.equal(recs().length, 1);
+  assert.equal(recs()[0]['종료'], T0 + 30000);
+  // 반대로 앱에서 시작한 내 수면도 시리로 2분 안에 끝낼 수 있다
+  g.setNow(T0 + 60000);
+  post(gas, { a: 'ops', k: admin.key, ops: [{ opId: 'o2', t: 'toggle', babyId: hajun.id, item: '수면', at: T0 + 60000, newId: 'n2' }] });
+  g.setNow(T0 + 90000);
+  assert.equal(say('하준 수면').text, '하준 수면 종료, 1분');
+  assert.equal(recs().find((x) => x.id === 'n2')['종료'], T0 + 90000);
+});
+
 test('시리: 분유는 지난번 양으로 저장, 지난 양이 없으면 기록 안 함', () => {
   const { g, gas, say, recs, hajun } = setup();
   assert.equal(say('하준 분유').text, '앱에서 양 입력 필요');

@@ -66,7 +66,7 @@ export async function openPhone(browser, srv, { k, width = 375, height = 760, sc
   await ctx.addInitScript(([key, exec]) => {
     try { if (!localStorage.getItem('bl.key')) { localStorage.setItem('bl.key', key); localStorage.setItem('bl.endpoint', exec); } } catch {}
   }, [k, srv.execUrl]);
-  if (init) await ctx.addInitScript(init);
+  if (init) await (Array.isArray(init) ? ctx.addInitScript(init[0], init[1]) : ctx.addInitScript(init));
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -80,3 +80,40 @@ export const noHScroll = async (page) => {
   const s = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, bw: document.body.scrollWidth, iw: window.innerWidth }));
   assert.ok(s.sw <= s.iw && s.bw <= s.iw, JSON.stringify(s));
 };
+
+/** 휴대폰에 저장된 기록 사본(IndexedDB bl-records) */
+export function savedRecords(page) {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const q = indexedDB.open('bl-records', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('records', { keyPath: 'id' });
+    q.onerror = () => reject(q.error);
+    q.onsuccess = () => {
+      const db = q.result;
+      const g = db.transaction('records').objectStore('records').getAll();
+      g.onsuccess = () => { db.close(); resolve(g.result); };
+      g.onerror = () => { db.close(); reject(g.error); };
+    };
+  }));
+}
+
+/** 저장된 기록 사본이 조건을 맞출 때까지(최대 ms) */
+export async function waitSaved(page, pred, ms = 10000) {
+  const until = Date.now() + ms;
+  for (;;) {
+    const recs = await savedRecords(page);
+    if (pred(recs)) return recs;
+    if (Date.now() > until) throw new Error('저장된 사본이 조건과 다름: ' + JSON.stringify(recs).slice(0, 400));
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
+/** 화면 그림 저장: SHOTS 환경 변수(폴더)가 있을 때만. 없으면 찍지 않음. */
+export async function shot(target, name, opts = {}) {
+  const dir = process.env.SHOTS;
+  if (!dir) return null;
+  const { mkdirSync } = await import('node:fs');
+  const { join, dirname } = await import('node:path');
+  const path = join(dir, name);
+  mkdirSync(dirname(path), { recursive: true });
+  return target.screenshot({ ...opts, path });
+}

@@ -128,3 +128,20 @@ test('예전 키몸무게 기록의 값(kg, 문자열이어도)도 체중 카드
   assert.equal(m.rows[0].trend.weight.length, 2);
   assert.equal(m.rows[1].has.weight, false);
 });
+
+test('진행 중인 수면: 오늘 시계(daySummary)와 통계(오늘·1주 하루 최대·추세선)가 같은 값(지금까지 셈)', async () => {
+  const { daySummary } = await import('../../app/js/stats.js');
+  const { dayStart } = await import('../../app/js/time.js');
+  const today = dayStart(NOW);
+  const recs = [
+    { id: 's1', babyId: 'a', item: '수면', start: today + 60 * MIN, end: today + 480 * MIN, deleted: false }, // 7시간
+    { id: 's2', babyId: 'a', item: '수면', start: NOW - 60 * MIN, end: null, deleted: false }, // 지금 1시간째
+  ];
+  const sum = daySummary(recs, 'a', today, NOW).sleepMin;
+  assert.equal(sum, 480);
+  const day = buildStats({ records: recs, babies, period: 'day', now: NOW });
+  assert.equal(day.rows[0].sleep[0].dailyMin, sum);
+  const week = buildStats({ records: recs, babies, period: '1w', now: NOW });
+  assert.equal(week.rows[0].sleep[0].maxMin, sum);
+  assert.equal(week.rows[0].sleep[0].nightMaxMin, 420, '밤잠 최장은 끝난 수면만(진행 중 1시간은 빼고)');
+});

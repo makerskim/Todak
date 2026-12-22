@@ -1,14 +1,11 @@
 // 홈: 사용자처럼 누르기 (폭 375, 320 확인). 시계는 page.clock으로 12월 20일 03:12(한국)부터 흐름.
 import test, { before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
 import { chromium } from './pw.mjs';
 import { startServer } from './server.mjs';
-import { api, setupFamily, joinAs, seedBabies, addRecs, serverRecs, openPhone, noHScroll } from './helpers.mjs';
+import { api, setupFamily, joinAs, seedBabies, addRecs, serverRecs, openPhone, noHScroll, waitSaved, shot } from './helpers.mjs';
 import { settle } from './audit-lib.mjs';
 
-const SHOTS = '/tmp/claude-0/s/454356523940/scratchpad/';
-mkdirSync(SHOTS, { recursive: true });
 const MIN = 60e3, H = 60 * MIN;
 const T0 = Date.UTC(2026, 11, 19, 18, 12); // 2026-12-20 03:12 한국
 const K = (s) => Date.parse(s + '+09:00');
@@ -415,6 +412,9 @@ test('보기 권한: 버튼 8개·[종료]·[수정]은 눌리지 않음(진행 
   await done(page, '서아').waitFor();
   assert.equal(await page.locator('.baby .acts8 .a8').count(), 16);
   assert.equal(await page.locator('.baby .acts8 .a8:not([disabled])').count(), 0);
+  // 흐린 것은 아이콘·이름뿐(버튼 바탕은 그대로)
+  const op = await page.locator('.baby .acts8 .a8').first().evaluate((e) => [getComputedStyle(e).opacity, getComputedStyle(e.querySelector('.ab')).opacity, getComputedStyle(e.querySelector('.an')).opacity]);
+  assert.deepEqual(op, ['1', '0.55', '0.55']);
   assert.equal(await pill(live(page, '하준', '수면'), '종료').isDisabled(), true);
   assert.equal(await pill(done(page, '서아'), '수정').isDisabled(), true);
   assert.equal(await page.locator('.baby .ibtn').count(), 0, '더보기 없음');
@@ -429,6 +429,32 @@ test('보기 권한: 버튼 8개·[종료]·[수정]은 눌리지 않음(진행 
   assert.equal(await card(page, '서아').locator('.ava .ph0').count(), 1);
   assert.deepEqual(errors, []);
 });
+test('예전 사본(기록이 localStorage 안)은 처음 열 때 IndexedDB로 옮기고 작은 저장소를 줄임', async () => {
+  const old = { id: 'old1', babyId: babies[0].id, item: '소변', start: T0 - 30 * MIN, end: T0 - 30 * MIN, ml: null, poo: null, value: null, memo: '', by: '엄마', created: T0 - 30 * MIN, updated: T0 - 30 * MIN, deleted: false };
+  const init = ([o, b]) => {
+    if (localStorage.getItem('t.seeded')) return;
+    localStorage.setItem('t.seeded', '1');
+    localStorage.setItem('bl.state', JSON.stringify({ records: [o], babies: b, family: [], settings: {}, me: null, since: 0, held: [] }));
+  };
+  const { page, errors } = await phone({ init: [init, [old, babies]] });
+  await waitSaved(page, (rs) => rs.some((r) => r.id === 'old1'));
+  await until(() => page.evaluate(() => JSON.parse(localStorage.getItem('bl.state')).records === undefined));
+  assert.match(await done(page, '하준').innerText(), /소변/);
+  await page.reload();
+  await page.waitForSelector('[data-view="home"] .baby');
+  await until(async () => /소변/.test(await done(page, '하준').innerText()));
+  assert.deepEqual(errors, []);
+});
+
+test('휴대폰 저장 공간이 차면 "저장 공간 부족" 알림, 누른 기록은 서버로 감', async () => {
+  const init = () => { IDBObjectStore.prototype.put = function () { throw new DOMException('가득 참', 'QuotaExceededError'); }; };
+  const { page, errors } = await phone({ init });
+  await act(page, '하준', '소변').click();
+  await toastIs(page, '저장 공간 부족', '휴대폰 저장 공간 확인');
+  await until(async () => (await recsOf('소변', babies[0].id)).length === 1);
+  assert.deepEqual(errors, []);
+});
+
 test('인터넷 끊고 수면 → 화면 즉시, 다시 연결하면 서버에 1줄', async () => {
   const { page, ctx, errors } = await phone();
   await ctx.setOffline(true);
@@ -491,7 +517,7 @@ test('화면: 날짜, D+49, 백일까지 51일, 숨긴 아기 없음, 375 밝게
         await toastIs(page, '서아 모유 저장', '03:00 – 03:12 · 12분');
       }
       await page.waitForTimeout(900);
-      await page.screenshot({ path: `${SHOTS}task11-home-375-${scheme}.png` });
+      await shot(page, `task11-home-375-${scheme}.png`);
     }
     assert.deepEqual(errors, []);
     await page.context().close();
@@ -528,7 +554,8 @@ test('[저장]을 빠르게 두 번 눌러도 한 번만: 특이사항·체온·
   assert.equal(all.find((r) => r.item === '체온').value, '37.2'); // 서버 칸은 글자, 화면 사본은 숫자(R24)
   assert.equal(ops.filter((o) => o.t === 'add').length, 2);
   assert.equal(ops.filter((o) => o.t === 'update').length, 1);
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('bl.state')).records.find((r) => r.item === '체온').value), 37.2);
+  await waitSaved(page, (rs) => rs.find((r) => r.item === '체온')?.value === 37.2);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('bl.state')).records), undefined); // 기록은 IndexedDB에
   assert.deepEqual(errors, []);
 });
 
@@ -638,11 +665,11 @@ test('체온 38도 이상 경고 색: 폭 320 넘침 없음, 밝게·어둡게 �
     const small = await page.evaluate(() => [...document.querySelectorAll('.acts8 button, .acts8 button *')].filter((e) => { const r = e.getBoundingClientRect(); return (e.tagName === 'BUTTON' && r.height < 39.5) || ([...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12); }).length);
     assert.equal(small, 0);
     if (width === 375) {
-      await page.screenshot({ path: `${SHOTS}temp-${scheme}.png` });
+      await shot(page, `temp-${scheme}.png`);
       if (scheme === 'light') {
         await tempRow(page, '하준').click();
         await settle(page);
-        await page.screenshot({ path: `${SHOTS}temp-sheet.png` });
+        await shot(page, 'temp-sheet.png');
       }
     } else {
       await tempRow(page, '서아').click();
@@ -782,17 +809,17 @@ test('체중 창·최근 기록 칸·8버튼: 폭 320 넘침 없음, 밝게·어
       return out;
     });
     assert.deepEqual(bad, []);
-    if (width === 375) await page.screenshot({ path: `${SHOTS}home-9-${scheme}.png` });
+    if (width === 375) await shot(page, `home-9-${scheme}.png`);
     await act(page, '하준', '체중').click();
     await until(async () => (await mv(page).innerText()) === '5.18');
     await settle(page);
     await noHScroll(page);
     if (width === 375 && scheme === 'light') {
-      await page.screenshot({ path: `${SHOTS}weight-9.png` });
+      await shot(page, 'weight-9.png');
       await sheet(page).getByRole('button', { name: 'g', exact: true }).click();
       await until(async () => (await mv(page).innerText()) === '5180');
       await settle(page);
-      await page.screenshot({ path: `${SHOTS}weight-9-g.png` });
+      await shot(page, 'weight-9-g.png');
     }
     assert.deepEqual(errors, []);
     await page.context().close();
@@ -889,7 +916,7 @@ test('버튼 9개 이상: 태블릿 타일 3줄(정사각, 64px 이상, 칸끼�
       tiles.forEach((t, i) => assert.ok(Math.abs(t.t - s.cards[0][i].t) <= 1 && Math.abs(t.l - s.cards[0][i].l) <= 1, `${tag}: 칸끼리 줄 맞음`));
     }
     if (!s.scrolls) assert.ok(s.sh <= s.ih, `${tag}: 한 화면 ${s.sh} > ${s.ih}`);
-    if (w === 1180) await page.screenshot({ path: `${SHOTS}21/tablet-custom-1180x820.png` });
+    if (w === 1180) await shot(page, '21/tablet-custom-1180x820.png');
     assert.deepEqual(errors, []);
     await ctx.close();
   }

@@ -1,13 +1,10 @@
 // 시리 안내 페이지(app/guide/siri.html): 폭 320·375, 밝게·어둡게에서 좌우 스크롤 없음·글자 12px 이상·글꼴, 시리 화면의 링크로 열림.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
 import { chromium } from './pw.mjs';
 import { startServer } from './server.mjs';
-import { setupFamily } from './helpers.mjs';
+import { setupFamily, shot } from './helpers.mjs';
 
-const SHOTS = '/tmp/claude-0/s/454356523940/scratchpad/16/';
-mkdirSync(SHOTS, { recursive: true });
 
 let srv, browser;
 before(async () => { srv = await startServer(); browser = await chromium.launch(); });
@@ -39,8 +36,8 @@ for (const width of [320, 375]) {
         const out = await page.evaluate(() => [...document.querySelectorAll('section,pre,.tbl,.note,.tip')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 0.5).map((e) => e.className || e.tagName));
         assert.deepEqual(out, []);
         if (width === 375) {
-          await page.screenshot({ path: `${SHOTS}siri-guide-375-${scheme}-top.png` });
-          await page.screenshot({ path: `${SHOTS}siri-guide-375-${scheme}-full.png`, fullPage: true });
+          await shot(page, `siri-guide-375-${scheme}-top.png`);
+          await shot(page, `siri-guide-375-${scheme}-full.png`, { fullPage: true });
         }
         assert.deepEqual(errors, []);
       } finally { await ctx.close(); }

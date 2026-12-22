@@ -332,6 +332,17 @@ function isOpen_(rec, babyId, item) {
   return !rec.deleted && rec.babyId === babyId && rec.item === item && rec.end === null;
 }
 
+// 기록한 사람이 이 가족인지: 기록에는 이름만 남으므로, 시리가 붙인 "(시리)"를 떼고 가족 이름으로 견준다.
+// (앱에서 시작한 것을 시리로, 시리로 시작한 것을 앱에서 2분 안에 끝낼 수 있게)
+const SIRI_TAG = '(시리)';
+function ownerName_(name) {
+  const s = String(name === undefined || name === null ? '' : name);
+  return s.slice(-SIRI_TAG.length) === SIRI_TAG ? s.slice(0, -SIRI_TAG.length) : s;
+}
+function sameOwner_(by, member) {
+  return ownerName_(by) === ownerName_(member.name);
+}
+
 function opToggle_(member, op, now) {
   const babyId = op.babyId, item = op.item, at = op.at;
   if (!isTimedItem_(item)) return { ok: false, err: 'bad_item' };
@@ -342,7 +353,7 @@ function opToggle_(member, op, now) {
   const open = recs.filter(function (r) { return isOpen_(r, babyId, item); })[0];
   if (open) {
     if (at <= open.start) return { ok: true, rec: open, ended: [] };
-    if (at - open.start < DUP_WINDOW_MS && open.by !== member.name) return { ok: true, rec: open, ended: [] };
+    if (at - open.start < DUP_WINDOW_MS && !sameOwner_(open.by, member)) return { ok: true, rec: open, ended: [] };
     open.end = at;
     open.updated = now;
     return { ok: true, rec: saveRec_(open), ended: [] };
@@ -628,6 +639,12 @@ function familyUpdate(member, body) {
       readAll('기기').forEach(function (d) {
         if (String(d['가족id']) === target.id) upsert('기기', { 열쇠: d['열쇠'], 가족id: null }, '열쇠');
       });
+      // 내보낸 사람이 아직 살아 있는 옛 초대 링크로 다시 들어오지 못하게, 살아 있는 초대를 모두 끝낸다.
+      // (다른 사람에게 보낸 링크도 같이 끝나므로 필요하면 새 링크를 만든다.)
+      const now = nowMs();
+      readAll('초대').forEach(function (inv) {
+        if (typeof inv['만료'] === 'number' && inv['만료'] >= now) upsert('초대', { 코드: inv['코드'], 만료: now - 1 }, '코드');
+      });
     }
     upsert('가족', patch, 'id');
     return { ok: true, member: memberById_(target.id) };
@@ -888,7 +905,7 @@ function lastFormulaMl_(babyId) {
 function siriReply(member, say, now) {
   const hit = parseSay(say, readAll('아기').map(babyFromRow), savedButtons_());
   if (!hit) return '이름이나 항목 확인 필요';
-  const by = member.name + '(시리)';
+  const by = member.name + SIRI_TAG;
   const name = hit.baby.name, item = hit.item, babyId = hit.baby.id;
   if (hit.verb) { // 새 시간 버튼 "시작"·"종료": 이미 그 상태면 기록하지 않고 대답만
     const open = allRecs_().some(function (r) { return isOpen_(r, babyId, item); });

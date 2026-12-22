@@ -78,9 +78,9 @@ let stopSync = null;
 /** 로그인·처음 시작·연결 코드가 끝난 뒤 공통: 열쇠 저장, 사본 받기, 받아오기 시작, 화면 정하기 */
 export async function afterLogin(res, { showCode = false } = {}) {
   const exec = getEndpoint();
-  ls().setItem(ENDPOINT, exec);
+  try { ls().setItem(ENDPOINT, exec); } catch (e) { store.saveFailed(e); }
   setKey(res.k);
-  ls().removeItem('bl.state'); // 다른 사람의 사본이 남아 있지 않게
+  store.clearSaved(); // 다른 사람의 사본이 남아 있지 않게
   store.reset();
   store.merge(await call('pull', { since: 0 }));
   if (stopSync) stopSync();
@@ -101,7 +101,8 @@ export function logout({ keepEndpoint = true } = {}) {
   outbox.reset();
   setKey(null);
   const s = ls();
-  if (s) { s.removeItem('bl.state'); s.removeItem('bl.outbox'); s.removeItem('bl.buttonsq'); s.removeItem(PENDING); if (!keepEndpoint) s.removeItem(ENDPOINT); }
+  store.clearSaved();
+  if (s) { s.removeItem('bl.outbox'); s.removeItem('bl.buttonsq'); s.removeItem(PENDING); if (!keepEndpoint) s.removeItem(ENDPOINT); }
   store.reset();
   if (!keepEndpoint) {
     setEndpoint('');

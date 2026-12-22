@@ -8,10 +8,9 @@ import { hm, durText, relDay, ago } from '../../time.js';
 import { isTimedItem, unitOf } from './buttons.js';
 
 export const MIN = 60e3, DAY = 24 * 3600e3;
-export const FEEDS = ['분유', '모유', '유축수유'];
 
-// 시안의 아기 색 두 벌(--b1, --b2). 다른 색은 같은 모양으로 섞어 만듦.
-const SETS = { '#3366E6': 'b1', '#E86A32': 'b2' };
+// 아기 색 다섯 벌(tokens.css --b1~--b5: 밝은·어두운 모드별 진한 바탕·연한 바탕·글자색). 모르는 색은 같은 모양으로 섞어 만듦.
+const SETS = { '#3366E6': 'b1', '#E86A32': 'b2', '#1F9D6B': 'b3', '#C2458A': 'b4', '#8A6A3D': 'b5' };
 export function babyVars(b) {
   const k = SETS[String(b.color || '').toUpperCase()];
   if (k) return `--c:var(--${k});--cs:var(--${k}-solid);--tint:var(--${k}-tint);--cink:var(--${k}-ink);--cs-fg:#fff`;

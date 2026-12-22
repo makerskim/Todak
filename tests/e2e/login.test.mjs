@@ -2,8 +2,8 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from './pw.mjs';
 import { startServer } from './server.mjs';
+import { shot } from './helpers.mjs';
 
-const SHOTS = '/tmp/claude-0/s/454356523940/scratchpad/';
 let srv, browser;
 const shared = {}; // 앞 시험에서 만든 관리자 열쇠와 초대 코드
 before(async () => { srv = await startServer(); browser = await chromium.launch(); });
@@ -41,7 +41,7 @@ test('로그인 화면: 문구, 사진이 서서히 나타남, 좌우 스크롤 
       assert.match(bg, /img\/login\.jpg/);
       const r = await page.evaluate(() => fetch('img/login.jpg').then((x) => x.blob()).then((b) => ({ n: b.size, t: b.type })));
       assert.equal(r.t, 'image/jpeg');
-      if (width === 375) await page.screenshot({ path: SHOTS + 'task10-login-375.png' });
+      if (width === 375) await shot(page, 'task10-login-375.png');
       assert.deepEqual(errors, []);
     } finally { await ctx.close(); }
   }
@@ -142,7 +142,7 @@ test('초대 링크로 연 다른 휴대폰: 로그인 → 참여 확인 → 홈
     assert.doesNotMatch(page.url(), /code=|state=/);
     await noHScroll(page);
     await page.waitForTimeout(1200);
-    await page.screenshot({ path: SHOTS + 'task10-invite-375.png' });
+    await shot(page, 'task10-invite-375.png');
     await btn(page, '참여').click();
     await page.waitForSelector('.tabbar button:visible');
     assert.equal(await page.locator('[data-view="home"]').count(), 1);

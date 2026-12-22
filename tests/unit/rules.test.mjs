@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TOGGLE_CASES } from '../shared/toggle-cases.mjs';
-import { localToggle, overdue, validRange, wheelToMs } from '../../app/js/rules.js';
+import { localToggle, validRange, wheelToMs } from '../../app/js/rules.js';
 
 const K = (s) => Date.parse(s + ':00+09:00');
 const MIN = 60000;
@@ -29,15 +29,12 @@ test('localToggle 삭제된 진행 중 기록은 무시', () => {
   assert.equal(r.created.id, 'n');
 });
 
-test('overdue', () => {
-  const now = K('2026-12-20T12:00');
-  assert.equal(overdue({ item: '분유', start: now - 61 * MIN, end: null }, now), true);
-  assert.equal(overdue({ item: '분유', start: now - 59 * MIN, end: null }, now), false);
-  assert.equal(overdue({ item: '모유', start: now - 60 * MIN, end: null }, now), true);
-  assert.equal(overdue({ item: '수면', start: now - 479 * MIN, end: null }, now), false);
-  assert.equal(overdue({ item: '수면', start: now - 480 * MIN, end: null }, now), true);
-  assert.equal(overdue({ item: '수면', start: now - 900 * MIN, end: now }, now), false);
-  assert.equal(overdue({ item: '소변', start: now - 900 * MIN, end: null }, now), false);
+test('2분 안이라도 내가 시리로 시작한 것은 앱에서 끝남(남의 것만 보호)', () => {
+  const open = { id: 'x', babyId: 'b1', item: '수면', start: 1000, end: null, deleted: false, by: '엄마(시리)' };
+  const mine = localToggle([open], { babyId: 'b1', item: '수면', at: 31000, newId: 'n', by: '엄마' });
+  assert.equal(mine.rec.end, 31000);
+  const other = localToggle([open], { babyId: 'b1', item: '수면', at: 31000, newId: 'n', by: '아빠' });
+  assert.equal(other.rec.end, null);
 });
 
 test('validRange (Review 5)', () => {

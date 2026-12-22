@@ -1,14 +1,11 @@
 // 오늘 탭: 사용자처럼 누르기 (폭 375, 320 확인). 시계는 page.clock으로 12월 20일 21:40(한국)부터 흐름.
 import test, { before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
 import { chromium } from './pw.mjs';
 import { startServer } from './server.mjs';
-import { setupFamily, joinAs, seedBabies, addRecs, serverRecs, openPhone, noHScroll } from './helpers.mjs';
+import { setupFamily, joinAs, seedBabies, addRecs, serverRecs, openPhone, noHScroll, shot } from './helpers.mjs';
 import { settle } from './audit-lib.mjs';
 
-const SHOTS = '/tmp/claude-0/s/454356523940/scratchpad/';
-mkdirSync(SHOTS, { recursive: true });
 const MIN = 60e3, H = 60 * MIN;
 const K = (s) => Date.parse(s + '+09:00');
 const T1 = K('2026-12-20T21:40');
@@ -529,19 +526,19 @@ test('모양: 375 그래프·목록, 밝은·어두운 화면 사진', async () 
     const { page, errors } = await phone({ scheme });
     await goToday(page);
     await page.waitForTimeout(1900);
-    await page.screenshot({ path: `${SHOTS}today-graph-${scheme}.png` });
+    await shot(page, `today-graph-${scheme}.png`);
     await btn(page, '목록').click();
     await page.waitForTimeout(1900);
-    await page.screenshot({ path: `${SHOTS}today-list-${scheme}.png` });
+    await shot(page, `today-list-${scheme}.png`);
     await rowAt(page, '18:30').locator('.fg').click();
     await page.waitForTimeout(900);
-    await page.screenshot({ path: `${SHOTS}today-edit-${scheme}.png` });
+    await shot(page, `today-edit-${scheme}.png`);
     await page.mouse.click(5, 5);
     await page.locator('.scrim').waitFor({ state: 'detached' });
     await btn(page, '지난 기록 추가').click();
     await btn(top(page), '대변').click();
     await page.waitForTimeout(900);
-    await page.screenshot({ path: `${SHOTS}today-add-${scheme}.png` });
+    await shot(page, `today-add-${scheme}.png`);
     assert.deepEqual(errors, []);
   }
 });

@@ -110,7 +110,7 @@ function auditInPage() {
     if (disabled(e) || e.closest('.scrim') || e.matches('.wheel .w8:not(.on)')) return;
     let bg = backdrop(e);
     // 고르기 칸의 고른 칸: 글자 뒤 판은 칸 틀의 ::before(움직이는 판)
-    const segBox = e.closest('.seg, .seg2, .segc');
+    const segBox = e.closest('.seg');
     if (segBox && e.closest('.sel')) { const b = parse(getComputedStyle(segBox, '::before').backgroundColor); if (b[3] > 0) bg = over(b, backdrop(segBox) || [255, 255, 255, 1]); }
     if (!bg) return;
     const fg = parse(color);

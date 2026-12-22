@@ -92,7 +92,7 @@ test('끊김 중 toggle 3번: 사본 즉시, 목록 3개, 연결되면 순서대
   assert.equal(JSON.parse(mem.get('bl.outbox')).length, 0);
 });
 
-test('서버가 기존 기록을 돌려주면 임시 기록이 서버 기록으로 바뀜, 대기 중 ops의 id도 바뀜', async () => {
+test('서버가 기존 기록을 돌려주면 임시 기록이 서버 기록으로 바뀜, 대기 중 ops의 id도 바뀜(지우기·되살리기는 버림)', async () => {
   const real = { id: 'REAL', babyId: 'b1', item: '수면', start: 500, end: null, ml: null, poo: null, value: null, memo: '', by: '아빠', created: 500, updated: 500, deleted: false };
   online = false;
   const t = SYNC.toggle('b1', '수면');
@@ -109,9 +109,24 @@ test('서버가 기존 기록을 돌려주면 임시 기록이 서버 기록으�
   assert.ok(!STORE.state.records.has(tmp));
   assert.ok(STORE.state.records.has('REAL'));
   const sent = calls.filter((c) => c.body.a === 'ops').map((c) => c.body.ops[0]);
-  assert.deepEqual(sent.map((o) => o.t), ['toggle', 'update', 'delete', 'restore']);
+  assert.deepEqual(sent.map((o) => o.t), ['toggle', 'update']);
   assert.ok(sent.slice(1).every((o) => o.id === 'REAL'), JSON.stringify(sent));
   assert.equal(OUTBOX.size(), 0);
+});
+
+test('[취소]: 내 시작이 남이 막 시작한 기록과 합쳐지면 지우기를 보내지 않음(남의 기록이 지워지지 않게)', async () => {
+  const real = { id: 'REAL', babyId: 'b1', item: '수면', start: 500, end: null, ml: null, poo: null, value: null, memo: '', by: '아빠', created: 500, updated: 500, deleted: false };
+  online = false;
+  const t = SYNC.toggle('b1', '수면');
+  SYNC.deleteRecord(t.rec.id); // 토스트의 [취소]
+  onOps = (op) => (op.t === 'toggle' ? { opId: op.opId, ok: true, rec: real, ended: [] } : { opId: op.opId, ok: true, rec: { ...real, deleted: true, updated: 9 }, ended: [] });
+  await new Promise((r) => setImmediate(r));
+  online = true; calls = [];
+  await OUTBOX.flush();
+  const sent = calls.filter((c) => c.body.a === 'ops').flatMap((c) => c.body.ops);
+  assert.deepEqual(sent.map((o) => o.t), ['toggle']);
+  assert.equal(OUTBOX.size(), 0);
+  assert.equal(STORE.state.records.get('REAL').deleted, false);
 });
 
 test('앱 재시작: 남은 목록과 사본이 다시 읽히고 다시 보내짐', async () => {

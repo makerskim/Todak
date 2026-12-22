@@ -167,6 +167,12 @@ function familyUpdate(member, body) {
       readAll('기기').forEach(function (d) {
         if (String(d['가족id']) === target.id) upsert('기기', { 열쇠: d['열쇠'], 가족id: null }, '열쇠');
       });
+      // 내보낸 사람이 아직 살아 있는 옛 초대 링크로 다시 들어오지 못하게, 살아 있는 초대를 모두 끝낸다.
+      // (다른 사람에게 보낸 링크도 같이 끝나므로 필요하면 새 링크를 만든다.)
+      const now = nowMs();
+      readAll('초대').forEach(function (inv) {
+        if (typeof inv['만료'] === 'number' && inv['만료'] >= now) upsert('초대', { 코드: inv['코드'], 만료: now - 1 }, '코드');
+      });
     }
     upsert('가족', patch, 'id');
     return { ok: true, member: memberById_(target.id) };

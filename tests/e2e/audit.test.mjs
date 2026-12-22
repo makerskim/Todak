@@ -2,15 +2,12 @@
 // 두 휴대폰 동시 수면 · 비행기 모드 5개 기록을 끝에서 끝까지 확인한다. 시계는 12월 20일 21:40(한국)에서 흐름.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
 import { chromium } from './pw.mjs';
 import { startServer } from './server.mjs';
-import { api, setupFamily, joinAs, seedBabies, addRecs, serverRecs, openPhone } from './helpers.mjs';
+import { api, setupFamily, joinAs, seedBabies, addRecs, serverRecs, openPhone, waitSaved, shot } from './helpers.mjs';
 import { seedDays } from './seed.mjs';
 import { auditView, settle, fmt } from './audit-lib.mjs';
 
-const SHOTS = '/tmp/claude-0/s/454356523940/scratchpad/';
-mkdirSync(SHOTS, { recursive: true });
 const MIN = 60e3;
 const K = (s) => Date.parse(s + '+09:00');
 const NOW = K('2026-12-20T21:40');
@@ -53,7 +50,7 @@ function makeAuditor(tag = '') {
     fails, views,
     async check(page, view) {
       views.push(view);
-      if (tag && SHOT_VIEWS.has(view)) await page.screenshot({ path: `${SHOTS}task15-${view.replace(/ /g, '-')}-${tag}.png` });
+      if (tag && SHOT_VIEWS.has(view)) await shot(page, `task15-${view.replace(/ /g, '-')}-${tag}.png`);
       for (const f of await auditView(page, view)) { const key = `${f.kind}|${f.sel}|${f.detail}|${f.view}`; if (!seen.has(key)) { seen.add(key); fails.push(f); } }
     },
   };
@@ -371,8 +368,7 @@ test('엄마·아빠가 같은 아기 수면을 1초 차이로 시작 → 서버
     // 두 화면: 받아오기를 재촉한 뒤 하나씩만
     for (const p of [mom, pa]) await p.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     for (const p of [mom, pa]) {
-      await p.page.waitForFunction((id) => JSON.parse(localStorage.getItem('bl.state') || '{}').records?.filter((r) => r.item === '수면' && !r.end && !r.deleted).length === 1
-        && JSON.parse(localStorage.getItem('bl.state')).records.some((r) => r.id === id), recs[0].id);
+      await waitSaved(p.page, (rs) => rs.filter((r) => r.item === '수면' && !r.end && !r.deleted).length === 1 && rs.some((r) => r.id === recs[0].id));
       assert.equal(await live(p).count(), 1);
     }
     assert.deepEqual(mom.errors, []);
@@ -479,7 +475,7 @@ test('오늘 목록 카드 모서리에 붉은 기운 없음(밝은·어두운),
       await bk.locator('.d').waitFor({ state: 'visible' });
       const w = await bk.locator('button').evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().width)));
       assert.deepEqual(w, [72, 72], '버튼 폭');
-      await page.locator('.tl').first().screenshot({ path: `${SHOTS}task15-today-list-corner-${scheme}.png`, clip: undefined }).catch(() => {});
+      await shot(page.locator('.tl').first(), `task15-today-list-corner-${scheme}.png`, { clip: undefined }).catch(() => {});
     }
   } finally { for (const c of ctxs) await c.close().catch(() => {}); await srv.close(); }
 });

@@ -202,6 +202,23 @@ test('내보낸 사람은 초대로 복귀(옛 열쇠는 되살아나지 않음)
   assert.equal(gas.readAll('가족').length, 2);
 });
 
+test('내보낸 사람은 내보내기 전 초대 링크로 다시 못 들어온다(내보내면 살아 있던 초대는 모두 만료)', () => {
+  const { gas, admin, inv } = family('기록');
+  const other = call(gas, { a: 'invite.create', k: admin.key, role: '보기' });
+  call(gas, { a: 'family.update', k: admin.key, id: 'kakao:1002', removed: true });
+  assert.equal(login(gas, 'code-dad', inv.code).err, 'invite_expired');
+  assert.equal(login(gas, 'code-dad', other.code).err, 'invite_expired');
+  assert.equal(call(gas, { a: 'invite.peek', invite: inv.code }).err, 'invite_expired');
+  assert.equal(plain(gas.readAll('가족')).find((f) => f.id === 'kakao:1002')['내보냄'], true);
+  // 새로 만든 초대는 다른 사람(할머니)에게 그대로 쓰인다
+  const fresh = call(gas, { a: 'invite.create', k: admin.key, role: '보기' });
+  assert.equal(login(gas, 'code-gma', fresh.code).ok, true);
+  // 권한만 바꾸면 초대는 그대로
+  const keep = call(gas, { a: 'invite.create', k: admin.key, role: '기록' });
+  call(gas, { a: 'family.update', k: admin.key, id: 'kakao:1003', role: '기록' });
+  assert.equal(login(gas, 'code-bob', keep.code).ok, true);
+});
+
 test('마지막 관리자는 내리거나 내보낼 수 없다', () => {
   const { g, gas } = boot();
   const { key } = setupAdmin(g, gas);

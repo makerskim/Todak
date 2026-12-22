@@ -1,4 +1,4 @@
-// 화면이 쓰는 입구: 사본에 먼저 반영하고, 보낼 목록에 넣고, 15초마다 받아옴.
+// 화면이 쓰는 입구: 보낼 목록에 먼저 넣고(저장), 사본에 반영하고, 15초마다 받아옴.
 import { call, getKey, ApiError } from './api.js';
 import * as store from './store.js';
 import * as outbox from './outbox.js';
@@ -30,9 +30,9 @@ export function toggle(babyId, item) {
   const r = localToggle([...store.state.records.values()], { babyId, item, at, newId, by: meName() });
   const before = new Map([...store.state.records].filter(([id]) => id === r.rec.id || r.ended.some((e) => e.id === id)));
   const undo = { remove: r.created ? [newId] : [], restore: [...before.values()] };
+  outbox.enqueue({ t: 'toggle', babyId, item, at, newId }, undo); // 보낼 목록을 먼저 저장(사본 저장이 실패해도 잃지 않게)
   for (const e of r.ended) store.upsertLocal(e);
   store.upsertLocal(r.rec);
-  outbox.enqueue({ t: 'toggle', babyId, item, at, newId }, undo);
   outbox.kick();
   return { created: r.created, ended: r.ended, rec: r.rec };
 }
@@ -41,24 +41,24 @@ export function addRecord(rec) {
   const now = Date.now();
   const full = { end: null, ml: null, poo: null, value: null, memo: '', ...rec, id: rec.id || uuid(), by: meName(), created: now, updated: now, deleted: false };
   const prev = store.state.records.get(full.id);
-  store.upsertLocal(full);
   outbox.enqueue({ t: 'add', rec: full }, { remove: prev ? [] : [full.id], restore: prev ? [prev] : [] });
+  store.upsertLocal(full);
   outbox.kick();
   return full;
 }
 
 export function updateRecord(id, patch) {
   const cur = store.state.records.get(id);
-  if (cur) store.upsertLocal({ ...cur, ...patch, updated: Date.now() });
   outbox.enqueue({ t: 'update', id, patch }, { remove: [], restore: cur ? [cur] : [] });
+  if (cur) store.upsertLocal({ ...cur, ...patch, updated: Date.now() });
   outbox.kick();
   return store.state.records.get(id) || null;
 }
 
 function setDeleted(id, deleted) {
   const cur = store.state.records.get(id);
-  if (cur) store.upsertLocal({ ...cur, deleted, updated: Date.now() });
   outbox.enqueue({ t: deleted ? 'delete' : 'restore', id }, { remove: [], restore: cur ? [cur] : [] });
+  if (cur) store.upsertLocal({ ...cur, deleted, updated: Date.now() });
   outbox.kick();
 }
 export const deleteRecord = (id) => setDeleted(id, true);
