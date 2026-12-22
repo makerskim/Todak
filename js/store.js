@@ -141,7 +141,7 @@ export function load() {
         state.records.set(r.id, numValue(r));
       }
       touched.clear();
-      if (!(recs || []).length && !hadLegacy && !state.records.size && state.since) { state.since = 0; save(); } // 저장소가 비었음(지워짐): 전부 다시 받기
+      if (!(recs || []).length && !hadLegacy && state.since) { state.since = 0; save(); } // 저장소가 비었음(지워짐): 전부 다시 받기(받아오기는 읽기가 끝난 뒤라 이 값으로 받음)
       notify();
     }, () => {
       if (g !== gen) return;
@@ -157,6 +157,10 @@ export function load() {
 
 /** 저장소의 기록을 다 읽었을 때 */
 export const ready = () => loading;
+/** 저장된 기록을 다 읽었는지(읽기 전에는 화면을 그리지 않고, 받아오기·보내기도 기다림) */
+export const isLoaded = () => !reading;
+/** 다 읽을 때까지(그사이 load가 다시 불려도 마지막 것까지) */
+export async function whenLoaded() { while (reading) await loading; }
 
 // 메모리만 비움(저장된 것은 그대로). 시험과 재시작 흉내용.
 export function reset() {

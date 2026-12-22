@@ -1,5 +1,6 @@
 // 앱 껍데기: 로그인 전에는 로그인 화면, 로그인 후에는 아래 탭 4개. 화면은 registerScreen으로 꽂는다.
 import { getKey } from './api.js';
+import * as store from './store.js';
 import { h } from './ui/dom.js';
 import { icon, appIcon } from './ui/icons.js';
 
@@ -38,6 +39,15 @@ function drawTabs() {
 function render(name, params = {}) {
   const root = document.getElementById('screen');
   if (shown) { try { shown.def?.unmount?.(); } catch (e) { console.error(e); } }
+  // 로그인 상태에서 저장된 기록을 아직 읽는 중이면(시작 직후 몇 ms) 빈 자리만 두고, 다 읽은 뒤 그림.
+  // 그 전에 누르면 빈 목록으로 판단해 진행 중인 수면을 "시작"으로 잘못 보낼 수 있음.
+  if (getKey() && !store.isLoaded()) {
+    const wait = h('div', { class: 'view', 'data-loading': '' });
+    root.replaceChildren(wait);
+    shown = { name, def: null, params, wait: true };
+    store.whenLoaded().then(() => { if (shown && shown.wait && root.firstChild === wait) render(name, params); });
+    return;
+  }
   const el = h('div', { class: 'view', 'data-view': name });
   root.replaceChildren(el);
   const def = screens.get(name);
