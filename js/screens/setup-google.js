@@ -1,4 +1,4 @@
-// 새 기록 → 구글로 시트 만들기: 구글 연결 → 시트·서버 만들기(꺼져 있으면 스위치 켜기) → 허용 → 카카오로 시작.
+// 새 기록 → 구글로 시트 만들기: 구글 연결 → 시트·서버 만들기(꺼져 있으면 스위치 켜기) → 허용 → 구글로 시작(시트 주인 = 관리자).
 // 구글 쪽 일은 google-setup.js, 토큰은 google-token.js. 진행 상황은 bl.gsetup에 저장해 다시 시도해도 시트가 두 개 생기지 않는다.
 import { h } from '../ui/dom.js';
 import { icon, appIcon, brand } from '../ui/icons.js';
@@ -7,7 +7,9 @@ import * as auth from '../auth.js';
 import { getEndpoint, setEndpoint } from '../api.js';
 import { GOOGLE_CLIENT_ID, KAKAO_REST_KEY } from '../config.js';
 import { createSetup, loadServerCode, USER_SETTINGS } from '../google-setup.js';
-import { googleToken, loadGis, forgetToken } from '../google-token.js';
+import { googleToken, loadGis, forgetToken, peekToken } from '../google-token.js';
+import { googleSignIn } from '../google-login.js';
+import * as store from '../store.js';
 
 export const PROGRESS = 'bl.gsetup';
 const POLL_MS = 3000;
@@ -20,7 +22,7 @@ const ERRS = { api_off: '스위치 켜기 필요', busy: '잠시 뒤 다시', ne
 /** 구글 오류 → 짧은 한 줄 */
 export const googleErrText = (e) => ERRS[e && e.code] || '구글 연결 필요';
 
-const STEPS = ['구글 연결', '시트·서버 만들기', '허용', '카카오로 시작'];
+const STEPS = ['구글 연결', '시트·서버 만들기', '허용', '구글로 시작'];
 const STEP_OF = { start: 0, api_off: 1, allow: 2, kakao: 3 };
 
 const ls = () => globalThis.localStorage;
@@ -70,7 +72,7 @@ export function mountGoogleSetup(el) {
         h('button', { type: 'button', class: 'cta ink tap', onclick: () => { window.open(endpoint, '_blank', 'noopener'); } }, '허용'),
         h('button', { type: 'button', class: 'cta soft tap', onclick: () => { pollUntil = Date.now() + POLL_FOR_MS; poll(true); } }, '확인')];
     }
-    return [h('button', { type: 'button', class: 'kakao tap', onclick: kakao, html: brand('kakao') + '카카오로 시작' })];
+    return [h('button', { type: 'button', class: 'gbtn tap', 'data-login': 'google', onclick: start, html: brand('google') + '<span>구글로 시작</span>' })];
   }
 
   const HINTS = {
@@ -153,8 +155,19 @@ export function mountGoogleSetup(el) {
     if (Date.now() < pollUntil) pollTimer = setTimeout(() => poll(false), POLL_MS);
   }
 
-  async function kakao() {
-    try { await auth.startKakao({ step: 'setup' }); } catch (e) { set('kakao', { t: (e && e.err === 'network') ? '연결 필요' : '카카오 확인 필요' }); }
+  // 시트 주인의 구글 계정으로 첫 관리자(만들 때 받은 토큰을 그대로, 없으면 구글 창)
+  let starting = false;
+  async function start() {
+    if (starting) return; starting = true;
+    try {
+      await googleSignIn({ token: peekToken() }); // 만들 때 받은 토큰이 남아 있으면 창 없이
+      clearProgress();
+      if (!store.state.babies.length) showView('baby-edit');
+    } catch (e) {
+      if (e && (e.code === 'auth' || e.err === 'google')) forgetToken();
+      set('kakao', { t: (e && (e.err === 'network' || e.code === 'network')) ? '연결 필요' : (e && e.err === 'already_setup') ? '이미 있는 기록' : '구글 확인 필요' });
+    }
+    starting = false;
   }
 
   // 다른 창(구글 허용)에서 돌아오면 바로 한 번 더 확인
