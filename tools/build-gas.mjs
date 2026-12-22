@@ -9,9 +9,11 @@ export const OUT = path.join(ROOT, 'gas/dist/코드.gs');
 
 const HEADER = `// 토닥 서버 스크립트 (이 파일 하나가 전부입니다)
 // 사용법: 이 파일 내용 전체를 Apps Script 편집기의 코드.gs에 붙여넣으세요.
-// 아래 줄의 따옴표 사이에 카카오 REST API 키를 넣으세요.
+// 아래 첫 줄의 따옴표 사이에 카카오 REST API 키를 넣으세요.
+// 카카오에서 클라이언트 시크릿이 켜져 있으면 둘째 줄 따옴표 사이에 그 값을 넣으세요(꺼져 있으면 비워 둡니다).
 // 코드를 바꾼 뒤에는 배포 관리 → 수정 → 새 버전을 눌러야 주소가 그대로 유지됩니다.
 const KAKAO_REST_KEY = '';
+const KAKAO_CLIENT_SECRET = '';
 `;
 
 export function buildGas() {

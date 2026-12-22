@@ -256,3 +256,21 @@ test('시험용 k:"test" 길은 없다', () => {
   assert.equal(call(gas, { a: 'pull', k: 'test', since: 0 }).err, 'bad_key');
   assert.equal(gas.__testMember, undefined);
 });
+
+test('카카오 토큰 요청: 시크릿이 없으면 빼고, 상수나 속성에 있으면 client_secret으로 보낸다', () => {
+  const tokenPayload = (g) => g.fetchLog.filter((f) => f.url.includes('/oauth/token')).pop().payload;
+  const { g, gas } = boot();
+  setupAdmin(g, gas);
+  assert.equal('client_secret' in tokenPayload(g), false);
+
+  const g2 = makeGoogle({ now: () => T0, kakao: KAKAO });
+  const gas2 = loadGas({ ...g2.globals, KAKAO_CLIENT_SECRET: 'SECRET-CONST' });
+  setupAdmin(g2, gas2);
+  assert.equal(tokenPayload(g2).client_secret, 'SECRET-CONST');
+
+  const g3 = makeGoogle({ now: () => T0, kakao: KAKAO });
+  g3.globals.PropertiesService.getScriptProperties().setProperty('KAKAO_CLIENT_SECRET', 'SECRET-PROP');
+  const gas3 = loadGas(g3.globals);
+  setupAdmin(g3, gas3);
+  assert.equal(tokenPayload(g3).client_secret, 'SECRET-PROP');
+});

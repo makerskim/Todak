@@ -1,8 +1,10 @@
 // 토닥 서버 스크립트 (이 파일 하나가 전부입니다)
 // 사용법: 이 파일 내용 전체를 Apps Script 편집기의 코드.gs에 붙여넣으세요.
-// 아래 줄의 따옴표 사이에 카카오 REST API 키를 넣으세요.
+// 아래 첫 줄의 따옴표 사이에 카카오 REST API 키를 넣으세요.
+// 카카오에서 클라이언트 시크릿이 켜져 있으면 둘째 줄 따옴표 사이에 그 값을 넣으세요(꺼져 있으면 비워 둡니다).
 // 코드를 바꾼 뒤에는 배포 관리 → 수정 → 새 버전을 눌러야 주소가 그대로 유지됩니다.
 const KAKAO_REST_KEY = '';
+const KAKAO_CLIENT_SECRET = '';
 
 // ---- table.gs ----
 // 구글 시트를 표처럼 다루는 도구. 앱스 스크립트(V8)에서 그대로 돌아간다: 모듈 문법 없음.
@@ -471,7 +473,7 @@ function pull(member, since) {
 
 // ---- auth.gs ----
 // 로그인 · 기기 열쇠 · 초대 · 권한. 쓰기 동작은 withLock_ 안에서 돈다.
-// KAKAO_REST_KEY 상수는 여기 없다(빌드가 맨 위에 한 번 넣는다). kakaoRestKey_()로만 읽는다.
+// KAKAO_REST_KEY · KAKAO_CLIENT_SECRET 상수는 여기 없다(빌드가 맨 위에 한 번 넣는다). kakaoRestKey_() · kakaoSecret_()로만 읽는다.
 
 const ROLES = ['보기', '기록', '관리자'];
 const INVITE_MS = 7 * 24 * 3600 * 1000;
@@ -481,6 +483,12 @@ const INVITE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345
 function kakaoRestKey_() {
   if (typeof KAKAO_REST_KEY !== 'undefined' && KAKAO_REST_KEY) return KAKAO_REST_KEY;
   return PropertiesService.getScriptProperties().getProperty('KAKAO_REST_KEY') || '';
+}
+
+// 카카오 클라이언트 시크릿. 켜 둔 경우에만 값이 있고, 있으면 토큰 요청에 함께 보낸다.
+function kakaoSecret_() {
+  if (typeof KAKAO_CLIENT_SECRET !== 'undefined' && KAKAO_CLIENT_SECRET) return KAKAO_CLIENT_SECRET;
+  return PropertiesService.getScriptProperties().getProperty('KAKAO_CLIENT_SECRET') || '';
 }
 
 function newKey() {
@@ -506,9 +514,12 @@ function requireRole(member, min) {
 function kakaoUser(code, redirect) {
   try {
     if (!code) return null;
+    const payload = { grant_type: 'authorization_code', client_id: kakaoRestKey_(), redirect_uri: redirect || '', code: String(code) };
+    const secret = kakaoSecret_();
+    if (secret) payload.client_secret = secret;
     const tok = UrlFetchApp.fetch('https://kauth.kakao.com/oauth/token', {
       method: 'post',
-      payload: { grant_type: 'authorization_code', client_id: kakaoRestKey_(), redirect_uri: redirect || '', code: String(code) },
+      payload,
       muteHttpExceptions: true,
     });
     if (tok.getResponseCode() !== 200) return null;

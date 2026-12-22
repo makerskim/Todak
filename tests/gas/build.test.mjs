@@ -18,6 +18,7 @@ test('묶음 파일: import/export 없음, KAKAO_REST_KEY 선언 1개', () => {
   assert.equal((s.match(/^const KAKAO_REST_KEY\b/gm) || []).length, 1);
   assert.equal((s.match(/\bKAKAO_REST_KEY\s*=/g) || []).length, 1);
   assert.match(s, /^const KAKAO_REST_KEY = '';$/m);
+  assert.equal((s.match(/^const KAKAO_CLIENT_SECRET = '';$/gm) || []).length, 1);
 });
 
 test('묶음 파일이 현재 원본의 새 빌드와 같다(낡은 파일 방지)', () => {

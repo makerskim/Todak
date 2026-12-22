@@ -1,5 +1,5 @@
 // 로그인 · 기기 열쇠 · 초대 · 권한. 쓰기 동작은 withLock_ 안에서 돈다.
-// KAKAO_REST_KEY 상수는 여기 없다(빌드가 맨 위에 한 번 넣는다). kakaoRestKey_()로만 읽는다.
+// KAKAO_REST_KEY · KAKAO_CLIENT_SECRET 상수는 여기 없다(빌드가 맨 위에 한 번 넣는다). kakaoRestKey_() · kakaoSecret_()로만 읽는다.
 
 const ROLES = ['보기', '기록', '관리자'];
 const INVITE_MS = 7 * 24 * 3600 * 1000;
@@ -9,6 +9,12 @@ const INVITE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345
 function kakaoRestKey_() {
   if (typeof KAKAO_REST_KEY !== 'undefined' && KAKAO_REST_KEY) return KAKAO_REST_KEY;
   return PropertiesService.getScriptProperties().getProperty('KAKAO_REST_KEY') || '';
+}
+
+// 카카오 클라이언트 시크릿. 켜 둔 경우에만 값이 있고, 있으면 토큰 요청에 함께 보낸다.
+function kakaoSecret_() {
+  if (typeof KAKAO_CLIENT_SECRET !== 'undefined' && KAKAO_CLIENT_SECRET) return KAKAO_CLIENT_SECRET;
+  return PropertiesService.getScriptProperties().getProperty('KAKAO_CLIENT_SECRET') || '';
 }
 
 function newKey() {
@@ -34,9 +40,12 @@ function requireRole(member, min) {
 function kakaoUser(code, redirect) {
   try {
     if (!code) return null;
+    const payload = { grant_type: 'authorization_code', client_id: kakaoRestKey_(), redirect_uri: redirect || '', code: String(code) };
+    const secret = kakaoSecret_();
+    if (secret) payload.client_secret = secret;
     const tok = UrlFetchApp.fetch('https://kauth.kakao.com/oauth/token', {
       method: 'post',
-      payload: { grant_type: 'authorization_code', client_id: kakaoRestKey_(), redirect_uri: redirect || '', code: String(code) },
+      payload,
       muteHttpExceptions: true,
     });
     if (tok.getResponseCode() !== 200) return null;
