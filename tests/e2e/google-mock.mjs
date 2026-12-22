@@ -10,7 +10,7 @@ const GIS = `window.google = { accounts: { oauth2: {
   hasGrantedAllScopes(r, ...s) { const got = String(r.scope || '').split(' '); return s.every((x) => got.includes(x)); },
 } } };`;
 
-/** 창 하나에 구글 흉내를 건다. replies[`METHOD url`] = {status, body} | () => {status, body}. 받은 요청은 calls에. */
+/** 창 하나에 구글 흉내를 건다. replies[`METHOD url`] = {status, body} | (요청 본문) => {status, body}. 받은 요청은 calls에. */
 export async function mockGoogle(ctx, { replies = {}, clientId = 'test-client.apps.googleusercontent.com', kakaoKey = 'test-rest-key', appVersion } = {}) {
   const calls = [];
   await ctx.route('**/js/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `export const GOOGLE_CLIENT_ID = '${clientId}';\nexport const KAKAO_REST_KEY = '${kakaoKey}';\n` }));
@@ -20,9 +20,10 @@ export async function mockGoogle(ctx, { replies = {}, clientId = 'test-client.ap
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     const key = `${req.method()} ${req.url()}`;
-    calls.push({ key, body: req.postData() ? JSON.parse(req.postData()) : null, auth: req.headers().authorization });
+    const body = req.postData() ? JSON.parse(req.postData()) : null;
+    calls.push({ key, body, auth: req.headers().authorization });
     let r = replies[key];
-    if (typeof r === 'function') r = r();
+    if (typeof r === 'function') r = r(body);
     if (!r) r = { status: 404, body: { error: { code: 404, message: 'not mocked: ' + key } } };
     return route.fulfill({ status: r.status || 200, headers: { ...CORS, 'Content-Type': 'application/json' }, body: JSON.stringify(r.body) });
   };

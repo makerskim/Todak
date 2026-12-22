@@ -68,7 +68,7 @@ test('처음 만들기: 시트 → 스크립트(시트에 붙임) → 코드 올
   assert.equal(g.calls[3].body.description, '토닥');
   assert.deepEqual(g.calls[4].body, { versionNumber: 3, manifestFileName: 'appsscript', description: '토닥' });
   // 진행 상황을 단계마다 저장(다시 시도할 때 두 번 만들지 않게)
-  assert.deepEqual(saved.at(-1), { spreadsheetId: 'sheet-1', scriptId: 'script-1', deploymentId: 'dep-1', endpoint: out.endpoint });
+  assert.deepEqual(saved.at(-1), { spreadsheetId: 'sheet-1', scriptId: 'script-1', versionNumber: 3, deploymentId: 'dep-1', endpoint: out.endpoint });
   assert.equal(saved[0].spreadsheetId, 'sheet-1');
 });
 
@@ -134,20 +134,25 @@ test('서버 코드에 카카오 키 넣기: 첫 줄만 채우고 시크릿은 �
   assert.throws(() => fillServerCode('function x() {}', 'abc'));
 });
 
+const LONG = 'script-abcdefghijklmnopqrstu';
 test('서버 업데이트: 새 코드 올리기 → 새 버전 → 같은 배포 id를 새 버전으로 옮김(주소 그대로)', async () => {
-  const g = fakeGoogle({ [`POST ${SCRIPT}/script-1/versions`]: res(200, { versionNumber: 7 }) });
-  const out = await updateServer({ fetch: g.fetch, token: TOKEN, scriptId: 'script-1', endpoint: 'https://script.google.com/macros/s/dep-1/exec', code: CODE, kakaoKey: 'REST9' });
+  const g = fakeGoogle({
+    [`PUT ${SCRIPT}/${LONG}/content`]: res(200, {}),
+    [`POST ${SCRIPT}/${LONG}/versions`]: res(200, { versionNumber: 7 }),
+    [`PUT ${SCRIPT}/${LONG}/deployments/dep-1`]: res(200, { deploymentId: 'dep-1' }),
+  });
+  const out = await updateServer({ fetch: g.fetch, token: TOKEN, scriptId: LONG, endpoint: 'https://script.google.com/macros/s/dep-1/exec', code: CODE, kakaoKey: 'REST9' });
   assert.equal(out.versionNumber, 7);
   assert.deepEqual(g.calls.map((c) => `${c.method} ${c.url}`), [
-    `PUT ${SCRIPT}/script-1/content`, `POST ${SCRIPT}/script-1/versions`, `PUT ${SCRIPT}/script-1/deployments/dep-1`,
+    `PUT ${SCRIPT}/${LONG}/content`, `POST ${SCRIPT}/${LONG}/versions`, `PUT ${SCRIPT}/${LONG}/deployments/dep-1`,
   ]);
   assert.match(g.calls[0].body.files[1].source, /^const KAKAO_REST_KEY = 'REST9';$/m);
-  assert.deepEqual(g.calls[2].body, { deploymentConfig: { scriptId: 'script-1', versionNumber: 7, manifestFileName: 'appsscript', description: '토닥' } });
+  assert.deepEqual(g.calls[2].body, { deploymentConfig: { scriptId: LONG, versionNumber: 7, manifestFileName: 'appsscript', description: '토닥' } });
 });
 
 test('서버 업데이트: 주소에 배포 id가 없으면 구글에 보내지 않고 거절', async () => {
   const g = fakeGoogle();
-  await assert.rejects(updateServer({ fetch: g.fetch, token: TOKEN, scriptId: 'script-1', endpoint: 'http://127.0.0.1:1/exec', code: CODE, kakaoKey: 'K' }), (e) => e.code === 'google');
+  await assert.rejects(updateServer({ fetch: g.fetch, token: TOKEN, scriptId: LONG, endpoint: 'http://127.0.0.1:1/exec', code: CODE, kakaoKey: 'K' }), (e) => e.code === 'google');
   assert.equal(g.calls.length, 0);
 });
 
@@ -158,4 +163,27 @@ test('서버 코드 내려받기: 앱과 함께 올린 server/code.gs.txt, 받�
   assert.deepEqual(seen, [['server/code.gs.txt', 'no-store']]);
   await assert.rejects(loadServerCode(async () => ({ ok: false, status: 404, text: async () => '' })), (e) => e.code === 'network');
   await assert.rejects(loadServerCode(async () => ({ ok: true, status: 200, text: async () => '<html>' })), (e) => e.code === 'network');
+});
+
+test('서버 업데이트: 서버가 준 scriptId가 이상한 모양이면 구글에 보내지 않고 거절', async () => {
+  for (const bad of ['', 'short', '../../x/abcdefghijklmnopqrst', 'a?b=abcdefghijklmnopqrstuv', null]) {
+    const g = fakeGoogle();
+    await assert.rejects(updateServer({ fetch: g.fetch, token: TOKEN, scriptId: bad, endpoint: 'https://script.google.com/macros/s/dep-1/exec', code: CODE, kakaoKey: 'K' }), (e) => e.code === 'google', String(bad));
+    assert.equal(g.calls.length, 0);
+  }
+});
+
+test('배포에서 실패한 뒤 다시 시도하면 만든 버전을 다시 쓰고 코드를 또 올리지 않음', async () => {
+  let fail = true;
+  const g = fakeGoogle({ [`POST ${SCRIPT}/script-1/deployments`]: () => (fail ? res(500, { error: { code: 500, message: 'x' } }) : res(200, { deploymentId: 'dep-1' })) });
+  let progress = {};
+  const save = (p) => { progress = { ...p }; };
+  await assert.rejects(createSetup({ fetch: g.fetch, token: TOKEN, code: CODE, kakaoKey: 'K', save }), (e) => e.code === 'busy');
+  assert.equal(progress.versionNumber, 3);
+  fail = false;
+  const n = g.calls.length;
+  const out = await createSetup({ fetch: g.fetch, token: TOKEN, code: CODE, kakaoKey: 'K', progress, save });
+  assert.deepEqual(g.calls.slice(n).map((c) => `${c.method} ${c.url}`), [`POST ${SCRIPT}/script-1/deployments`]);
+  assert.equal(g.calls.at(-1).body.versionNumber, 3);
+  assert.equal(out.endpoint, 'https://script.google.com/macros/s/dep-1/exec');
 });

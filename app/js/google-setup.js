@@ -108,8 +108,9 @@ export async function createSetup({ fetch: fetchFn, token, code, kakaoKey, progr
     const pr = await gapi(fetchFn, token, 'POST', SCRIPT, { title: '토닥', parentId: p.spreadsheetId });
     step({ scriptId: pr.scriptId });
   }
-  const versionNumber = await uploadAndVersion(fetchFn, token, p.scriptId, code, kakaoKey);
-  const dep = await gapi(fetchFn, token, 'POST', `${SCRIPT}/${p.scriptId}/deployments`, { versionNumber, manifestFileName: 'appsscript', description: DESC });
+  // 버전을 만든 뒤 배포에서 실패했으면, 다시 시도할 때 같은 버전을 씀
+  if (!p.versionNumber) step({ versionNumber: await uploadAndVersion(fetchFn, token, p.scriptId, code, kakaoKey) });
+  const dep = await gapi(fetchFn, token, 'POST', `${SCRIPT}/${p.scriptId}/deployments`, { versionNumber: p.versionNumber, manifestFileName: 'appsscript', description: DESC });
   step({ deploymentId: dep.deploymentId, endpoint: endpointOf(dep) });
   return { endpoint: p.endpoint, progress: p };
 }
@@ -117,7 +118,9 @@ export async function createSetup({ fetch: fetchFn, token, code, kakaoKey, progr
 /** 서버 업데이트: 새 코드 → 새 버전 → 같은 배포를 새 버전으로(주소 그대로). 배포 manifest는 새로 올린 것. */
 export async function updateServer({ fetch: fetchFn, token, scriptId, endpoint, code, kakaoKey }) {
   const deploymentId = deploymentIdFromUrl(endpoint);
-  if (!scriptId || !deploymentId) throw new GoogleError('google', 0, 'no deployment id');
+  // scriptId는 서버 답에서 온 값: 구글 주소에 넣기 전에 모양 확인
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(String(scriptId || ''))) throw new GoogleError('google', 0, 'bad script id');
+  if (!deploymentId) throw new GoogleError('google', 0, 'no deployment id');
   const versionNumber = await uploadAndVersion(fetchFn, token, scriptId, code, kakaoKey);
   await gapi(fetchFn, token, 'PUT', `${SCRIPT}/${scriptId}/deployments/${deploymentId}`, {
     deploymentConfig: { scriptId, versionNumber, manifestFileName: 'appsscript', description: DESC },

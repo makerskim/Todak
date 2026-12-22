@@ -267,7 +267,7 @@ export function makeGoogle({ now, kakao = {} } = {}) {
       };
     },
   };
-  const ScriptApp = { getScriptId: () => 'script-test-id' };
+  const ScriptApp = { getScriptId: () => 'script-test-id-0123456789' };
 
   const Session = { getScriptTimeZone: () => 'Asia/Seoul' };
   const Logger = { log() {} };

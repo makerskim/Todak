@@ -57,7 +57,7 @@ test('묶음 파일: config가 scriptId와 serverVersion을 돌려주고, doGet�
   const google = makeGoogle({ kakao: KAKAO });
   const gas = loadGasFile(DIST, google.globals);
   const c = post(gas, { a: 'config' }).json;
-  assert.equal(c.scriptId, 'script-test-id');
+  assert.equal(c.scriptId, 'script-test-id-0123456789');
   assert.equal(c.serverVersion, dist().match(/^const SERVER_VERSION = '([^']+)';$/m)[1]);
   const page = gas.doGet({ parameter: {} });
   assert.match(page.getContent(), /토닥 연결 완료/);

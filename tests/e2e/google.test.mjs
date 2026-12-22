@@ -121,6 +121,45 @@ test('Apps Script API 스위치가 꺼져 있으면 스위치 켜기 → 다시 
   } finally { await ctx.close(); await fresh.close(); }
 });
 
+test('처음부터 다시: 남은 진행 상황(지워진 시트)으로 막혀도 새로 시작, 허용 단계에서도 빠져나옴', async () => {
+  const fresh = await startServer();
+  const { ctx, page, errors } = await phone({ width: 320, height: 640 });
+  try {
+    const execUrl = fresh.macroUrl('dep-t');
+    // 다른 계정이나 지워진 시트를 가리키는 진행 상황: 그 시트에 스크립트를 붙이면 404
+    const replies = { ...happy(execUrl), [`POST ${SCRIPT}`]: (b) => (b.parentId === 'sheet-t' ? { body: { scriptId: 'script-t' } } : { status: 404, body: { error: { code: 404, message: 'Requested entity was not found.' } } }) };
+    const calls = await mockGoogle(ctx, { replies });
+    await ctx.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('bl.gsetup', JSON.stringify({ spreadsheetId: 'stale-sheet' })); } });
+    await page.goto(fresh.url + '/');
+    await btn(page, '새 기록').click();
+    await btn(page, '처음부터 다시').waitFor(); // 진행 상황이 남아 있으면 첫 화면에도
+    await btn(page, '구글로 시트 만들기').click();
+    await page.getByText('구글 연결 필요').waitFor();
+    await btn(page, '다시 시도').click();
+    await page.getByText('구글 연결 필요').waitFor();
+    assert.equal(calls.filter((c) => c.key === `POST ${SHEETS}`).length, 0);
+    await btn(page, '시트 주소 직접 입력').waitFor();
+    await noHScroll(page);
+    await btn(page, '처음부터 다시').click();
+    await btn(page, '구글로 시트 만들기').waitFor();
+    assert.equal(await lsGet(page, 'bl.gsetup'), null);
+    assert.equal(await btn(page, '처음부터 다시').count(), 0);
+    fresh.setNeedAllow(true);
+    await btn(page, '구글로 시트 만들기').click();
+    await btn(page, '허용하기').waitFor();
+    assert.equal(calls.filter((c) => c.key === `POST ${SHEETS}`).length, 1);
+    assert.equal(calls.filter((c) => c.key === `POST ${SCRIPT}`).at(-1).body.parentId, 'sheet-t');
+    // 허용 단계(막다른 곳이던 곳)에서도 두 링크가 있고, 처음부터 다시는 저장된 주소까지 지움
+    await btn(page, '시트 주소 직접 입력').waitFor();
+    await page.evaluate((u) => localStorage.setItem('bl.endpoint', u), execUrl); // 허용 확인 중 저장됐다고 치고
+    await btn(page, '처음부터 다시').click();
+    await btn(page, '구글로 시트 만들기').waitFor();
+    assert.equal(await lsGet(page, 'bl.gsetup'), null);
+    assert.equal(await lsGet(page, 'bl.endpoint'), null);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); await fresh.close(); }
+});
+
 test('구글 창을 닫거나 거절하면 "구글 연결 필요" + 다시 시도', async () => {
   const fresh = await startServer();
   const { ctx, page } = await phone();
@@ -164,9 +203,9 @@ test('설정 → 서버: 최신이면 "최신", 아니면 [업데이트] → 새
   const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, serviceWorkers: 'block' });
   try {
     const replies = {
-      [`PUT ${SCRIPT}/script-test-id/content`]: { body: { scriptId: 'script-test-id' } },
-      [`POST ${SCRIPT}/script-test-id/versions`]: { body: { versionNumber: 9 } },
-      [`PUT ${SCRIPT}/script-test-id/deployments/dep-fam`]: { body: { deploymentId: 'dep-fam' } },
+      [`PUT ${SCRIPT}/script-test-id-0123456789/content`]: { body: { scriptId: 'script-test-id-0123456789' } },
+      [`POST ${SCRIPT}/script-test-id-0123456789/versions`]: { body: { versionNumber: 9 } },
+      [`PUT ${SCRIPT}/script-test-id-0123456789/deployments/dep-fam`]: { body: { deploymentId: 'dep-fam' } },
     };
     const calls = await mockGoogle(ctx, { replies, appVersion: 'f00d000000' });
     const { page, errors } = await adminPhone(ctx, fam, execUrl);
@@ -177,8 +216,8 @@ test('설정 → 서버: 최신이면 "최신", 아니면 [업데이트] → 새
     await shot(page, 'google-settings-update.png');
     await row.click();
     await row.filter({ hasText: '최신' }).waitFor();
-    assert.deepEqual(calls.map((c) => c.key), [`PUT ${SCRIPT}/script-test-id/content`, `POST ${SCRIPT}/script-test-id/versions`, `PUT ${SCRIPT}/script-test-id/deployments/dep-fam`]);
-    assert.deepEqual(calls[2].body, { deploymentConfig: { scriptId: 'script-test-id', versionNumber: 9, manifestFileName: 'appsscript', description: '토닥' } });
+    assert.deepEqual(calls.map((c) => c.key), [`PUT ${SCRIPT}/script-test-id-0123456789/content`, `POST ${SCRIPT}/script-test-id-0123456789/versions`, `PUT ${SCRIPT}/script-test-id-0123456789/deployments/dep-fam`]);
+    assert.deepEqual(calls[2].body, { deploymentConfig: { scriptId: 'script-test-id-0123456789', versionNumber: 9, manifestFileName: 'appsscript', description: '토닥' } });
     const files = calls[0].body.files;
     assert.equal(JSON.parse(files.find((f) => f.name === 'appsscript').source).webapp.access, 'ANYONE_ANONYMOUS');
     assert.match(files.find((f) => f.name === '코드').source, /^const KAKAO_REST_KEY = 'test-rest-key';$/m);
@@ -191,7 +230,7 @@ test('설정 → 서버: 업데이트 중 스위치가 꺼져 있으면 한 줄 
   assert.ok(shared.fam, '앞 시험의 관리자');
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, serviceWorkers: 'block' });
   try {
-    const calls = await mockGoogle(ctx, { replies: { [`PUT ${SCRIPT}/script-test-id/content`]: API_OFF }, appVersion: 'f00d000000' });
+    const calls = await mockGoogle(ctx, { replies: { [`PUT ${SCRIPT}/script-test-id-0123456789/content`]: API_OFF }, appVersion: 'f00d000000' });
     const { page, errors } = await adminPhone(ctx, shared.fam, srv.macroUrl('dep-fam'));
     const row = page.locator('[data-row=server]');
     await row.filter({ hasText: '업데이트' }).click();

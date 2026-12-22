@@ -30,7 +30,7 @@ function family(role = '기록', code = 'code-dad') {
 test('config: 키 없을 때 빈 값, 속성/전역 상수로 읽고, authorizeUrl 기본값과 덮어쓰기', () => {
   const { g, gas } = boot();
   let r = call(gas, { a: 'config' });
-  assert.deepEqual(plain(r), { ok: true, kakaoKey: '', hasAdmin: false, recordName: '', authorizeUrl: 'https://kauth.kakao.com/oauth/authorize', scriptId: 'script-test-id', serverVersion: '' });
+  assert.deepEqual(plain(r), { ok: true, kakaoKey: '', hasAdmin: false, recordName: '', authorizeUrl: 'https://kauth.kakao.com/oauth/authorize', scriptId: 'script-test-id-0123456789', serverVersion: '' });
   setKakaoKey(g, 'ABC');
   g.globals.PropertiesService.getScriptProperties().setProperty('KAKAO_AUTH_URL', 'http://localhost:1/auth');
   r = call(gas, { a: 'config' });
