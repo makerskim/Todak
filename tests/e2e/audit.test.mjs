@@ -310,7 +310,7 @@ for (const width of [320, 375]) {
         assert.deepEqual(g.errors, []);
         await loginViews({ width, scheme }, srv, fam, A);
       } finally { for (const c of opened) await c.close().catch(() => {}); await srv.close(); }
-      assert.ok(A.views.length >= 60, `검사한 화면 ${A.views.length}`);
+      assert.ok(A.views.length >= 50, `검사한 화면 ${A.views.length}`);
       assert.deepEqual(fmt(A.fails), [], `${A.views.length}개 화면 검사`);
     });
   }

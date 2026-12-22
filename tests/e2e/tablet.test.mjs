@@ -57,7 +57,7 @@ const homeBox = (page) => page.evaluate(() => ({
 }));
 
 // 9판 태블릿 홈: 칸 배치는 아기 수·방향으로 정해짐(design/9판.html). 오늘 합계 줄이 있는 칸: 가로 1·2·3명, 세로 1·3명
-const SUMS = { 1180: { 1: 1, 2: 1, 3: 1, 4: 0 }, 820: { 1: 1, 2: 0, 3: 1, 4: 0 } };
+const SUMS = { 1180: { 1: 0, 2: 0, 3: 0, 4: 0 }, 820: { 1: 0, 2: 0, 3: 0, 4: 0 } }; // 오늘 합계 줄은 뺌(오늘 탭에 있음)
 for (const busy of [false, true]) for (const n of [1, 2, 3, 4]) {
   test(`홈 아기 ${n}명${busy ? '(진행 중 둘씩)' : ''}: 세 크기·밝은/어두운 모두 한 화면, 정사각 타일, 칸끼리 줄 맞음, 40px·12px`, async () => {
     const { srv, fam } = await boot(n, { busy });

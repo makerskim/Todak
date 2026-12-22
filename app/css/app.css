@@ -755,8 +755,12 @@ a.cta{text-decoration:none}
 .baby .now.done .val small{font-weight:500;margin-left:10px}
 /* 홈 사진 + 오른쪽 아래 카메라 단추(사진 변경) */
 .pwrap{position:relative;display:inline-flex;flex:none}
-.pcam{position:absolute;right:-2px;bottom:-2px;width:36px;height:36px;border-radius:50%;border:3px solid var(--card);background:var(--ink);color:var(--card);display:grid;place-items:center;padding:0;cursor:pointer}
-.pcam svg{width:18px;height:18px}
+.pcam{position:absolute;right:-4px;bottom:-4px;width:44px;height:44px;border-radius:50%;border:3px solid var(--card);background:var(--ink);color:var(--card);display:grid;place-items:center;padding:0;cursor:pointer}
+.pcam svg{width:20px;height:20px}
 .pcam::after{content:'';position:absolute;inset:-6px}
 .pcam.busy{opacity:.5;pointer-events:none}
-@media (max-width:350px){.pcam{width:30px;height:30px}.pcam svg{width:15px;height:15px}}
+@media (max-width:350px){.pcam{width:40px;height:40px}.pcam svg{width:18px;height:18px}}
+/* 버튼 목록: 긴 이름이면 "추가" 표시가 다음 줄로 */
+.blist .nmw b{flex-wrap:wrap;row-gap:2px;min-width:0;overflow-wrap:anywhere}
+.newtag{flex:none}
+@media (max-width:350px){.newtag{font-size:12px;padding:1px 6px}}
