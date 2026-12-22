@@ -94,14 +94,13 @@ function doneItem(baby, r, hero, ctx, S, L) {
     return h('div', { class: 'lv done ' + (hero ? 'lvh' : 'inline') }, hero ? idle : h('div', { class: 'l' }, idle));
   }
   const t = doneText(r, now);
-  const m = /^(\d+)ml$/.exec(t.main);
-  const short = S.perH < 230;
   const side = t.small;
-  const range = h('span', { class: 'num' }, t.since + (side && (hero ? short : L.sw >= 200 && !m) ? ` · ${side}` : ''));
+  // 1줄: 항목 · 시각 / 2줄: 값(굵게) + 걸린 시간(보통 굵기) — 휴대폰 띠와 같은 자리
+  const range = h('span', { class: 'num' }, t.since);
   const lh = h('div', { class: 'lh' }, r.item, range);
-  const tm = h('div', { class: 'tm num' + (t.hot ? ' hot' : '') + (t.text ? ' txt' : '') }, m ? m[1] : t.main, m ? h('small', {}, 'ml') : null);
+  const tm = h('div', { class: 'tm num' + (t.hot ? ' hot' : '') + (t.text ? ' txt' : '') }, t.main, side && !t.text ? h('small', {}, side) : null);
   const btn = button('btn ghost tap', '수정', () => on.edit(baby, r), { disabled: !editable });
-  const sub = side && hero && !short ? h('div', { class: 'sub num' }, side) : null;
+  const sub = null;
   return hero
     ? h('div', { class: 'lv lvh done', 'data-id': r.id, 'data-item': r.item }, lh, tm, sub, h('div', { class: 'bt' }, btn))
     : h('div', { class: 'lv inline done' + (S.compact ? ' cp' : ''), 'data-id': r.id, 'data-item': r.item }, h('div', { class: 'l' }, lh, tm), btn);
