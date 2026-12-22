@@ -783,3 +783,8 @@ a.cta{text-decoration:none}
 .redit .fields .f>b{font-size:17px}
 .redit .fields .f>b:not(.chev):not(.dstep){padding-right:20px}
 .redit .fields .f b.chev{gap:4px}
+/* 설정 목록: 화살표 없는 줄(서버 "최신" 등)도 오른쪽 글자가 화살표 있는 줄과 같은 선에 */
+.list .row .v:not(:has(svg)):not(:has(.pill)){padding-right:20px}
+/* 버튼 목록: 종류(시간 · 양)를 이름 옆에 */
+.blist .nmw{flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
+.blist .nmw small{font-size:14px}

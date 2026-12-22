@@ -123,8 +123,8 @@ function render() {
     h('div', { class: 'list', 'data-group': '기기' },
       h('button', { type: 'button', class: 'row', 'data-row': 'code', onclick: makeCode }, h('span', { class: 'ri', html: icon('phone') }), '홈 화면 앱 연결 코드', h('span', { class: 'v' }, liveCode ? '' : '만들기', liveCode ? null : h('span', { html: chev() }))),
       liveCode ? h('div', { class: 'row code', 'data-code': liveCode.value }, h('b', { class: 'num' }, liveCode.value), h('span', { class: 'v num', 'data-left': '' }, mmss(liveCode.until - now))) : null,
-      // 예비: 새 기기는 구글로 시작(가족은 초대 링크)으로 들어오면 되고, 이 링크·QR은 그게 안 될 때만
-      h('button', { type: 'button', class: 'row sub', 'data-row': 'open', onclick: () => openLinkSheet() }, h('span', { class: 'ri', html: icon('qr') }), 'QR로 열기', h('span', { class: 'v' }, '예비', h('span', { html: chev() })))),
+      // 누르면 바로 QR(다른 기기 카메라로 찍어 열기)
+      h('button', { type: 'button', class: 'row', 'data-row': 'open', onclick: () => openLinkSheet() }, h('span', { class: 'ri', html: icon('qr') }), 'QR로 열기', h('span', { class: 'v' }, h('span', { html: chev() })))),
     group('계정'),
     h('div', { class: 'list', 'data-group': '계정' },
       h('button', { type: 'button', class: 'row', 'data-row': 'logout', onclick: () => leave(true) }, h('span', { class: 'ri', html: icon('logout') }), '로그아웃'),

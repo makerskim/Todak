@@ -99,7 +99,7 @@ export function openLinkSheet() {
     sending = false;
   };
   const copy = async () => { toast((await copyText(url)) ? '링크 복사' : '복사 안 됨'); };
-  const s = sheet(null, h('div', { class: 'olink' }, head('다른 기기에서 열기', '휴대폰 카메라로 찍기 → 카카오로 시작'),
+  const s = sheet(null, h('div', { class: 'olink' }, head('QR로 열기', '다른 기기 카메라로 찍기 → 구글로 시작'),
     h('div', { class: 'qr', 'data-qr': '', html: qrSvg(url, { label: '다른 기기에서 열기 QR 코드' }) }),
     h('div', { class: 'inv-link num', 'data-open-link': '' }, url),
     h('div', { class: 'row2' },
@@ -112,7 +112,7 @@ export function openLinkSheet() {
 /** 권한 이름(보이는 글자): 저장 값 "관리자"는 화면에 "관리"로 */
 export const roleLabel = (r) => (r === '관리자' ? '관리' : r);
 
-/** 가족 한 명: 권한 고르기 [관리|기록|보기] → [확인]을 눌러야 바뀜. 아래 [내보내기]·[확인] 두 버튼(내 줄은 [확인]만). */
+/** 가족 한 명: 제목 "권한", [관리|기록|보기] → [확인]을 눌러야 바뀜. 아래 [확인](왼쪽)·[내보내기](오른쪽), 내 줄은 [확인]만. */
 export function memberSheet(m, { self, onRemove }) {
   const ROLES = ['관리자', '기록', '보기'];
   const cur = ROLES.indexOf(m.role);
@@ -130,9 +130,9 @@ export function memberSheet(m, { self, onRemove }) {
     busy = false;
   };
   const row = h('div', { class: 'row2' + (self ? ' one' : '') },
-    self ? null : button('cta del tap', '내보내기', () => { if (s.close(true)) onRemove(); }),
-    button('cta ink tap', '확인', ok));
-  const s = sheet(null, h('div', {}, head(m.name, '권한'), segEl, slot, row));
+    button('cta ink tap', '확인', ok),
+    self ? null : button('cta del tap', '내보내기', () => { if (s.close(true)) onRemove(); }));
+  const s = sheet(null, h('div', { 'data-member-sheet': m.id }, head('권한'), segEl, slot, row));
   seg(segEl, ROLES.map(roleLabel), cur, (i) => { pick = i; slot.textContent = ''; });
   return s;
 }
