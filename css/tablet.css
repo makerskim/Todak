@@ -187,3 +187,4 @@
 .strip .pf .bsub b{font-size:24px}
 .strip .lv.done .lh,.strip .lv.done .tm:not(.idle):not(.txt){font-size:19px}
 .strip .lv:not(.done) .lh{font-size:17px}
+.lv.done .tm small{margin-left:.5em;font-weight:500}

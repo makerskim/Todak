@@ -750,3 +750,6 @@ a.cta{text-decoration:none}
 .row2.one{grid-template-columns:1fr}
 /* 창 아래 나란한 [내보내기]·[확인]: 내보내기도 버튼 모양(옅은 빨강) */
 .row2 .cta.del{background:color-mix(in srgb,var(--del) 10%,var(--card));margin:0}
+/* 최근 기록 띠: 언제나 두 줄(1줄 항목·시각, 2줄 값 · 걸린 시간)로 같은 자리에 */
+.baby .now.done .l{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.baby .now.done .val small{font-weight:500;margin-left:10px}
