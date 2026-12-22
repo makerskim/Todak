@@ -80,7 +80,7 @@ test('설정 화면: 맨 위 내 정보 카드(이름·권한·로그인), 그�
   assert.equal(await sheetLink.getAttribute('target'), '_blank');
   assert.equal(await sheetLink.locator('.v').innerText(), '열기');
   assert.equal(await page.locator('[data-row=siri] .v').innerText(), '설정');
-  assert.deepEqual(await page.locator('[data-group="기기"] .row').evaluateAll((els) => els.map((e) => e.textContent.trim())), ['홈 화면 앱 연결 코드만들기', 'QR로 열기예비']);
+  assert.deepEqual(await page.locator('[data-group="기기"] .row').evaluateAll((els) => els.map((e) => e.textContent.trim())), ['홈 화면 앱 연결 코드만들기', 'QR로 열기']);
   assert.deepEqual(await page.locator('[data-group="계정"] .row').evaluateAll((els) => els.map((e) => [[...e.childNodes].find((n) => n.nodeType === 3).textContent, !!e.querySelector('.ri svg')])), [['로그아웃', true], ['다른 기록으로 바꾸기', true]]);
   assert.equal(await page.locator('[data-row=name] .v').innerText(), '엄마');
   void dad;
@@ -701,7 +701,7 @@ test('버튼 추가: 터미타임(시간) → 홈 맨 뒤 → 시작(오늘 목�
   await card.locator('.a8[data-item="터미타임"]').click();
   const liveRow = card.locator('.now[data-item="터미타임"]');
   await liveRow.waitFor();
-  assert.match(await liveRow.locator('.lab').innerText(), /^터미타임\s*\d\d:\d\d 시작$/);
+  assert.match(await liveRow.locator('.when').innerText(), /^\d\d:\d\d 시작$/);
   assert.equal(await card.locator('.a8[data-item="터미타임"]').evaluate((e) => e.classList.contains('on')), true);
   await page.locator('.tabbar button', { hasText: '오늘' }).click();
   await page.locator('[data-view=today]').getByRole('button', { name: '목록', exact: true }).click();
@@ -714,7 +714,7 @@ test('버튼 추가: 터미타임(시간) → 홈 맨 뒤 → 시작(오늘 목�
   await btn(card.locator('.now[data-item="터미타임"]'), '종료').click();
   const doneRow = card.locator('.now.done[data-item="터미타임"]');
   await doneRow.waitFor();
-  assert.match(await doneRow.locator('.lab').innerText(), /^터미타임\s*(어제 )?\d\d:\d\d – \d\d:\d\d$/); // 자정 넘으면 "어제"
+  assert.match(await doneRow.locator('.when').innerText(), /^(어제 )?\d\d:\d\d – \d\d:\d\d \(.+\)$/); // 자정 넘으면 "어제"
   assert.equal(await doneRow.locator('.val').innerText(), '20분');
   const rec = await until(async () => (await pull(fam.k)).records.find((r) => r.item === '터미타임' && r.end !== null && !r.deleted));
   assert.equal(rec.babyId, babies[0].id);
@@ -945,7 +945,7 @@ test('버튼: 인터넷 없이 새 시간 버튼 추가 + 바로 시작 → 다�
   assert.ok(sent.indexOf('settings.save') >= 0 && sent.indexOf('settings.save') < sent.indexOf('ops'), '버튼 먼저: ' + sent.join(','));
   await page.waitForFunction(() => localStorage.getItem('bl.outbox') === '[]' && localStorage.getItem('bl.buttonsq') === null);
   await card.locator('.now[data-item="터미타임"]').waitFor();
-  assert.equal(await card.locator('.now[data-item="터미타임"] .lab').innerText().then((t) => /시작$/.test(t)), true, '진행 중 그대로');
+  assert.equal(await card.locator('.now[data-item="터미타임"] .when').innerText().then((t) => /시작$/.test(t)), true, '진행 중 그대로');
   await page.unroute(srv.execUrl, slow);
   assert.deepEqual(errors, []);
 });
