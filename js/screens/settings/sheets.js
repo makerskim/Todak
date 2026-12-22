@@ -11,7 +11,7 @@ import * as auth from '../../auth.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 export const ERR = {
-  last_admin: '마지막 관리자', forbidden: '권한 없음', network: '연결 필요', bad_name: '이름 확인 필요',
+  last_admin: '마지막 관리자', owner: '만든 사람은 늘 관리', forbidden: '권한 없음', network: '연결 필요', bad_name: '이름 확인 필요',
   busy: '잠시 뒤 다시', not_found: '찾을 수 없음', bad_key: '다시 로그인',
 };
 export const errText = (e) => ERR[e && e.err] || '오류';
@@ -199,6 +199,8 @@ export function nameSheet(cur, { first = false } = {}) {
 export function askName() {
   const me = store.state.me;
   if (!me || lsGet('bl.named.' + me.id)) return null;
+  // 이미 관계 이름(아빠·엄마·할머니…)으로 정해 둔 사람은 다시 묻지 않음(다른 기기·홈 화면 앱·다시 로그인)
+  if (RELATIONS.includes(me.name)) { lsSet('bl.named.' + me.id, '1'); return null; }
   return nameSheet(me.name || '', { first: true });
 }
 auth.onLoggedIn(() => { setTimeout(askName, 0); });

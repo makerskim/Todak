@@ -5,7 +5,7 @@
 // 코드를 바꾼 뒤에는 배포 관리 → 수정 → 새 버전을 눌러야 주소가 그대로 유지됩니다.
 const KAKAO_REST_KEY = '';
 const KAKAO_CLIENT_SECRET = '';
-const SERVER_VERSION = '3ea8a2a6f5';
+const SERVER_VERSION = '9b5e12cb53';
 
 // ---- table.gs ----
 // 구글 시트를 표처럼 다루는 도구. 앱스 스크립트(V8)에서 그대로 돌아간다: 모듈 문법 없음.
@@ -675,6 +675,9 @@ function familyUpdate(member, body) {
     if (!target) return { ok: false, err: 'not_found' };
     const demote = body.role !== undefined && body.role !== '관리자';
     const remove = body.removed === true;
+    // 기록을 만든 사람(가장 먼저 참여한 관리자)은 늘 관리: 권한을 낮추거나 내보낼 수 없음
+    const first = firstAdmin_();
+    if ((demote || remove) && first && first.id === target.id) return { ok: false, err: 'owner' };
     if ((demote || remove) && target.role === '관리자' && !target.removed) {
       const others = activeAdmins_().filter(function (m) { return m.id !== target.id; });
       if (others.length === 0) return { ok: false, err: 'last_admin' };
