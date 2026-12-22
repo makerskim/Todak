@@ -4,7 +4,7 @@ import { icon } from '../../ui/icons.js';
 import { hm, clock, dPlus, milestone, durText, dayStart } from '../../time.js';
 import { daySummary } from '../../stats.js';
 import * as store from '../../store.js';
-import { babyVars, photoAva, liveOf, latest, doneText, button } from './common.js';
+import { babyVars, photoAva, liveOf, latest, doneLines, button } from './common.js';
 import { homeButtons, itemOf } from './buttons.js';
 
 /**
@@ -34,23 +34,23 @@ function totals(baby, now) {
   return h('div', { class: 'sum3' }, rows.map(([a, b, u]) => h('div', {}, h('small', {}, `오늘 ${a}`), h('b', { class: 'num' }, b, u ? h('em', {}, u) : null))));
 }
 
-/** 진행 중: 항목 · 시작 시각 · 큰 타이머 · [종료] 하나 */
+/** 진행 중: 1줄 항목 + 타이머(크게) · 2줄 시작 시각 · 오른쪽 가운데 [종료] */
 function liveRow(baby, r, { now, editable, on }) {
-  return h('div', { class: 'now', 'data-id': r.id, 'data-item': r.item },
+  return h('div', { class: 'now r2', 'data-id': r.id, 'data-item': r.item },
     h('div', { class: 'l' },
-      h('div', { class: 'lab' }, h('i'), r.item, h('span', { class: 'since num' }, `${hm(r.start)} 시작`)),
-      h('div', { class: 'val big num', 'data-start': String(r.start) }, clock(now - r.start))),
+      h('div', { class: 'lab' }, h('i'), h('span', { class: 'it' }, r.item), h('span', { class: 'val big num', 'data-start': String(r.start) }, clock(now - r.start))),
+      h('div', { class: 'when num' }, `${hm(r.start)} 시작`)),
     h('div', { class: 'bt' }, button('pill solid tap', '종료', () => on.stop(baby, r), { disabled: !editable })));
 }
 
-/** 진행 중이 없을 때: 가장 최근 기록 + [수정] (기록이 없으면 "기록 없음") */
+/** 진행 중이 없을 때: 1줄 항목 + 값 · 2줄 언제(얼마 전) · 오른쪽 가운데 [수정]. 기록이 없으면 "기록 없음" */
 function doneRow(baby, { now, editable, on }) {
   const r = latest(baby.id);
   if (!r) return h('div', { class: 'now idle' }, h('div', { class: 'l' }, h('div', { class: 'val num' }, '기록 없음')));
-  const t = doneText(r, now);
-  return h('div', { class: 'now done', 'data-id': r.id, 'data-item': r.item },
+  const t = doneLines(r, now);
+  return h('div', { class: 'now done r2', 'data-id': r.id, 'data-item': r.item },
     h('div', { class: 'l' },
-      h('div', { class: 'lab' }, r.item, h('span', { class: 'since num' }, t.since)),
-      h('div', { class: 'val num' + (t.hot ? ' hot' : '') + (t.text ? ' txt' : '') }, t.main, t.small ? h('small', {}, t.small) : null)),
+      h('div', { class: 'lab' }, h('span', { class: 'it' }, r.item), t.value ? h('span', { class: 'val num' + (t.hot ? ' hot' : '') + (t.text ? ' txt' : '') }, t.value) : null),
+      h('div', { class: 'when num' }, t.when)),
     h('div', { class: 'bt' }, button('pill ghost tap', '수정', () => on.edit(baby, r), { disabled: !editable })));
 }

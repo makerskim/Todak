@@ -5,7 +5,7 @@ import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { hm, clock, dPlus, milestone, durText, relDay, md, ago, dayStart } from '../../time.js';
 import { daySummary } from '../../stats.js';
-import { babyVars, photoAva, liveOf, doneText, pooText, button, MIN } from './common.js';
+import { babyVars, photoAva, liveOf, doneText, doneLines, pooText, button, MIN } from './common.js';
 import { homeButtons, itemOf, isTimedItem } from './buttons.js';
 import { plan, sizes, tsize } from './layout.js';
 
@@ -76,34 +76,25 @@ function profile(baby, ctx, S, o = {}) {
 }
 
 /** 진행 중 항목 하나. hero: 가운데 정렬 큰 칸 / inline: 한 줄(왼쪽 글, 오른쪽 버튼) */
+// 진행·최근 칸(태블릿): 휴대폰과 같은 두 줄 + 오른쪽 가운데 버튼. hero(큰 칸)는 글자만 큼.
 function liveItem(baby, r, hero, ctx, S, L) {
   const { now, editable, on } = ctx;
-  const lh = h('div', { class: 'lh' }, h('i'), r.item, h('span', { class: 'num' }, `${hm(r.start)} 시작`));
-  const tm = h('div', { class: 'tm num', 'data-start': String(r.start) }, clock(now - r.start));
+  const lh = h('div', { class: 'lh' }, h('i'), h('span', { class: 'it' }, r.item), h('span', { class: 'tm num', 'data-start': String(r.start) }, clock(now - r.start)));
+  const sub = h('div', { class: 'when num' }, `${hm(r.start)} 시작`);
   const btn = button('btn solid tap', '종료', () => on.stop(baby, r), { disabled: !editable });
-  return hero
-    ? h('div', { class: 'lv lvh', 'data-id': r.id, 'data-item': r.item }, lh, tm, h('div', { class: 'bt' }, btn))
-    : h('div', { class: 'lv inline' + (S.compact ? ' cp' : ''), 'data-id': r.id, 'data-item': r.item }, h('div', { class: 'l' }, lh, tm), btn);
+  return h('div', { class: 'lv r2 ' + (hero ? 'lvh' : 'inline' + (S.compact ? ' cp' : '')), 'data-id': r.id, 'data-item': r.item }, h('div', { class: 'l' }, lh, sub), btn);
 }
-
-/** 진행 중이 없을 때: 가장 최근 기록 + [수정] (없으면 "기록 없음") */
 function doneItem(baby, r, hero, ctx, S, L) {
   const { now, editable, on } = ctx;
   if (!r) {
     const idle = h('div', { class: 'tm idle' }, '기록 없음');
     return h('div', { class: 'lv done ' + (hero ? 'lvh' : 'inline') }, hero ? idle : h('div', { class: 'l' }, idle));
   }
-  const t = doneText(r, now);
-  const side = t.small;
-  // 1줄: 항목 · 시각 / 2줄: 값(굵게) + 걸린 시간(보통 굵기) — 휴대폰 띠와 같은 자리
-  const range = h('span', { class: 'num' }, t.since);
-  const lh = h('div', { class: 'lh' }, r.item, range);
-  const tm = h('div', { class: 'tm num' + (t.hot ? ' hot' : '') + (t.text ? ' txt' : '') }, t.main, side && !t.text ? h('small', {}, side) : null);
+  const t = doneLines(r, now);
+  const lh = h('div', { class: 'lh' }, h('span', { class: 'it' }, r.item), t.value ? h('span', { class: 'tm num' + (t.hot ? ' hot' : '') + (t.text ? ' txt' : '') }, t.value) : null);
+  const sub = h('div', { class: 'when num' }, t.when);
   const btn = button('btn ghost tap', '수정', () => on.edit(baby, r), { disabled: !editable });
-  const sub = null;
-  return hero
-    ? h('div', { class: 'lv lvh done', 'data-id': r.id, 'data-item': r.item }, lh, tm, sub, h('div', { class: 'bt' }, btn))
-    : h('div', { class: 'lv inline done' + (S.compact ? ' cp' : ''), 'data-id': r.id, 'data-item': r.item }, h('div', { class: 'l' }, lh, tm), btn);
+  return h('div', { class: 'lv done r2 ' + (hero ? 'lvh' : 'inline' + (S.compact ? ' cp' : '')), 'data-id': r.id, 'data-item': r.item }, h('div', { class: 'l' }, lh, sub), btn);
 }
 
 function liveBlock(baby, live, last, ctx, S, L) {

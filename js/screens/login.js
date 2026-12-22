@@ -24,6 +24,10 @@ const MSGS = {
   no_sheet: ['내 구글 드라이브에 기록 없음', '새 기록 만들기 · 가족이면 받은 초대 링크 열기'],
   old_server: ['서버 업데이트 필요', '쓰던 기기에서 설정 → 서버 → 업데이트 먼저'],
   google: ['구글 확인 필요', '다시 시도'],
+  drive_off: ['구글 드라이브 API 꺼짐', '구글 클라우드 Todak → API 및 서비스 → Google Drive API 사용'],
+  sheets_off: ['구글 시트 API 꺼짐', '구글 클라우드 Todak → API 및 서비스 → Google Sheets API 사용'],
+  scope: ['구글 권한 체크 필요', '구글 창에서 모든 항목 체크 후 허용'],
+  google_server: ['서버에서 구글 확인 실패', '쓰던 기기에서 설정 → 서버 → 업데이트 후 다시'],
   denied: ['구글 연결 필요', '다시 시도'],
   auth: ['구글 연결 필요', '다시 시도'],
 };
@@ -42,7 +46,8 @@ function mountLogin(el, params = {}) {
   const hash = auth.readHash();
   const msg = h('div', { class: 'msgslot' }, params.err ? msgBox(params.err) : null);
   const g = googleOn();
-  const kakaoToo = !g || !!hash.i || !!getEndpoint();
+  // 카카오는 초대 링크로 왔거나, 이 기기에서 카카오로 들어온 적이 있을 때만(주인·구글 가족은 구글로 시작만)
+  const kakaoToo = !g || !!hash.i || (() => { try { return localStorage.getItem('bl.kakao') === '1'; } catch (e) { return false; } })();
   let busy = false;
   const say = (e) => { msg.replaceChildren(msgBox((e && (e.err || e.code)) || 'network')); busy = false; };
   const kakao = async () => {
@@ -58,7 +63,6 @@ function mountLogin(el, params = {}) {
   };
   const gBtn = g ? h('button', { type: 'button', class: 'gbtn tap', 'data-login': 'google', html: brand('google') + '<span>구글로 시작</span>', onclick: google }) : null;
   const kBtn = kakaoToo ? h('button', { type: 'button', class: 'kakao tap', 'data-login': 'kakao', html: brand('kakao') + '카카오로 시작', onclick: kakao }) : null;
-  const hint = g && !hash.i && !getEndpoint() ? h('p', { class: 'lhint' }, '초대받았으면 받은 초대 링크 열기') : null;
   el.append(
     h('div', { class: 'lphoto' }, h('i', { class: 'phimg ph-login' })),
     h('div', { class: 'login' + (g ? ' g' : '') },
@@ -67,14 +71,12 @@ function mountLogin(el, params = {}) {
       h('h3', {}, '토닥'),
       h('p', {}, hash.i ? '초대받은 기록에 참여' : '내 아이의 하루를 한곳에'),
       ...(hash.i ? [kBtn, gBtn] : [gBtn, kBtn]).filter(Boolean),
-      hint,
       msg,
       h('div', { class: 'grow' }),
-      h('div', { class: 'lnks' },
+      // 구글 로그인이 있으면 아래 작은 링크 없음(새 기록은 구글로 시작 → 기록 없으면 "새 기록 만들기"가 뜸)
+      g ? null : h('div', { class: 'lnks' },
         h('button', { type: 'button', class: 'lnk', onclick: () => showView('setup') }, '새 기록'),
-        g && !getEndpoint()
-          ? h('button', { type: 'button', class: 'lnk', onclick: () => showView('setup', { manual: true }) }, '시트 주소 직접 입력')
-          : h('button', { type: 'button', class: 'lnk', onclick: () => openConnect(el) }, '연결 코드 입력')),
+        h('button', { type: 'button', class: 'lnk', onclick: () => openConnect(el) }, '연결 코드 입력')),
       h('div', { class: 'fine', html: brand('drive') + '<span>기록은 내 구글 드라이브에</span>' })));
   if (g) loadGis().catch(() => {}); // 누를 때 창이 막히지 않게 미리
 }

@@ -118,6 +118,25 @@ export const pooText = (poo) => String(poo || '').split('/').filter(Boolean).joi
  * 최근 기록 칸 글자: {since: 항목 옆 작은 글, main: 큰 글, small: 큰 글 옆 작은 글, hot}
  * 끝난 시간 기록 "20:25 – 20:50" "120ml" "25분" / 한 번 기록은 시각과 값(체온 37.8도·체중 5.24kg·글)
  */
+/**
+ * 최근 기록 칸 두 줄: 1줄 항목 + 값(가장 중요), 2줄 언제(시각 · 얼마 전).
+ * 반환 {value, hot, text, when}. 값이 없는 기록(소변 등)은 value ''.
+ */
+export function doneLines(r, now) {
+  const day = relDay(r.start, now);
+  const pre = day === '오늘' ? '' : day + ' ';
+  const agoOf = (t) => (now - t < MIN ? '방금' : ago(now - t));
+  if (isTimedItem(r.item) && r.end !== null) {
+    const dur = durText((r.end - r.start) / MIN);
+    return { value: typeof r.ml === 'number' ? `${r.ml}ml · ${dur}` : dur, when: `${pre}${hm(r.start)} – ${hm(r.end)} (${agoOf(r.end)})` };
+  }
+  const t = doneText(r, now);
+  const when = `${pre}${hm(r.start)} (${agoOf(r.start)})`;
+  if (t.text) return { value: t.main, text: true, when };
+  if (!t.small) return { value: '', when }; // 값 없는 기록: 항목만
+  return { value: t.main, hot: !!t.hot, when };
+}
+
 export function doneText(r, now) {
   if (isTimedItem(r.item) && r.end !== null) {
     const day = relDay(r.start, now);

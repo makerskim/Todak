@@ -86,6 +86,8 @@ export async function afterLogin(res) {
   const exec = getEndpoint();
   try { ls().setItem(ENDPOINT, exec); } catch (e) { store.saveFailed(e); }
   setKey(res.k);
+  // 이 기기에서 카카오로 들어온 가족이면 기억: 다음 첫 화면에도 [카카오로 시작]을 보여 줌
+  try { const kk = !!res.me && /^kakao:/.test(String(res.me.id)); if (kk) ls().setItem('bl.kakao', '1'); else ls().removeItem('bl.kakao'); } catch (e) { /* 무시 */ }
   store.clearSaved(); // 다른 사람의 사본이 남아 있지 않게
   store.reset();
   store.merge(await call('pull', { since: 0 }));

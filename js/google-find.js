@@ -10,7 +10,14 @@ async function get(fetchFn, token, url) {
   try { r = await fetchFn(url, { headers: { Authorization: 'Bearer ' + token } }); text = await r.text(); } catch (e) { throw new GoogleError('network', 0, String(e)); }
   let data = null;
   try { data = text ? JSON.parse(text) : {}; } catch { /* 아래 */ }
-  if (!r.ok || data === null) throw new GoogleError(r.status === 401 ? 'auth' : r.status === 429 || r.status >= 500 ? 'busy' : 'google', r.status, text.slice(0, 200));
+  if (!r.ok || data === null) {
+    // 403: 구글 클라우드 프로젝트에서 드라이브·시트 API가 꺼짐(drive_off) / 구글 창에서 체크를 안 함(scope)
+    const t = text.slice(0, 400);
+    const code = r.status === 401 ? 'auth' : r.status === 429 || r.status >= 500 ? 'busy'
+      : r.status === 403 && /has not been used|is disabled|accessNotConfigured|SERVICE_DISABLED/i.test(t) ? (/sheets/i.test(t) ? 'sheets_off' : 'drive_off')
+      : r.status === 403 && /insufficient|scope/i.test(t) ? 'scope' : 'google';
+    throw new GoogleError(code, r.status, t);
+  }
   return data;
 }
 
@@ -26,7 +33,7 @@ export async function findRecords({ fetch: fetchFn, token }) {
   for (const f of list.files || []) {
     if (!/^[\w-]{10,}$/.test(String(f.id || ''))) continue;
     let rows = [];
-    try { rows = (await get(fetchFn, token, `${SHEETS}/${f.id}/values/${encodeURIComponent('설정!A1:B60')}`)).values || []; } catch (e) { if (e.code === 'auth') throw e; continue; }
+    try { rows = (await get(fetchFn, token, `${SHEETS}/${f.id}/values/${encodeURIComponent('설정!A1:B60')}`)).values || []; } catch (e) { if (e.code === 'auth' || e.code === 'sheets_off' || e.code === 'scope') throw e; continue; }
     const m = Object.fromEntries(rows.filter((r) => r && r[0]).map((r) => [String(r[0]), String(r[1] ?? '')]));
     if (!('밤잠시작' in m) && !('기록이름' in m)) continue; // 토닥 시트가 아님
     if (!validServer(m['주소'] || '')) { noAddress++; continue; }
