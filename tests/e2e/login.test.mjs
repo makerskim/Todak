@@ -87,10 +87,9 @@ test('처음 사람: 시트 주소 → 카카오 → 바로 아기 추가, 관�
     // 카카오에서 돌아온 주소는 code·state를 지움
     assert.doesNotMatch(page.url(), /code=|state=/);
     // 카카오 로그인 직후 가운데 이름 창(아기가 없으면 관계만), 화면 아래 연결 코드 줄은 없음(설정 → 기기에만)
-    await page.locator('.sheet.namedlg [data-rel="엄마"]').click();
-    assert.equal(await page.locator('.sheet.namedlg').getByLabel('내 이름').inputValue(), '엄마');
-    await btn(page.locator('.sheet.namedlg'), '나중에').click();
-    await page.waitForSelector('.sheet', { state: 'detached' });
+    // 카카오 이름이 이미 관계 이름("엄마")이면 이름 창을 띄우지 않음
+    await page.waitForTimeout(600);
+    assert.equal(await page.locator('.sheet.namedlg').count(), 0);
     assert.equal(await page.locator('.ccline').count(), 0);
     const cc = (await api('connect.create', { k: key })).code;
     assert.match(cc, /^\d{6}$/);
@@ -196,7 +195,7 @@ test('연결 코드: 사파리에서 로그인한 코드를 다른 곳(홈 화�
   } finally { await ctx.close(); }
 });
 
-test('다른 기기에서 열기: 설정의 링크를 새 기기에서 열고 카카오로 시작 → 같은 기록 홈(초대 없이), 이름 창', async () => {
+test('다른 기기에서 열기: 설정의 링크를 새 기기에서 열고 카카오로 시작 → 같은 기록 홈(초대 없이), 이름 창 다시 안 뜸', async () => {
   // 컴퓨터(관리자)에서 링크 받기
   const pc = await phone(1024);
   let link;
@@ -219,10 +218,9 @@ test('다른 기기에서 열기: 설정의 링크를 새 기기에서 열고 �
     await page.waitForSelector('[data-view="home"] .baby');
     assert.deepEqual(await page.locator('.baby .bn').allInnerTexts(), ['하준', '서아']);
     assert.equal(JSON.parse(await lsGet(page, 'bl.state')).me.id, 'kakao:1001');
-    await page.locator('.sheet.namedlg [data-rel="엄마"]').click();
-    assert.equal(await page.locator('.sheet.namedlg').getByLabel('내 이름').inputValue(), '엄마');
-    await btn(page.locator('.sheet.namedlg'), '저장').click();
-    await page.waitForSelector('.sheet', { state: 'detached' });
+    // 이미 "엄마"로 정해 둔 사람: 새 기기에서도 이름 창 없음
+    await page.waitForTimeout(600);
+    assert.equal(await page.locator('.sheet.namedlg').count(), 0);
     await page.locator('#tabbar [data-tab="settings"]').click();
     await page.locator('[data-row=name] .v', { hasText: '엄마' }).waitFor();
     assert.deepEqual(errors, []);

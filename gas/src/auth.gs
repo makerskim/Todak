@@ -169,6 +169,9 @@ function familyUpdate(member, body) {
     if (!target) return { ok: false, err: 'not_found' };
     const demote = body.role !== undefined && body.role !== '관리자';
     const remove = body.removed === true;
+    // 기록을 만든 사람(가장 먼저 참여한 관리자)은 늘 관리: 권한을 낮추거나 내보낼 수 없음
+    const first = firstAdmin_();
+    if ((demote || remove) && first && first.id === target.id) return { ok: false, err: 'owner' };
     if ((demote || remove) && target.role === '관리자' && !target.removed) {
       const others = activeAdmins_().filter(function (m) { return m.id !== target.id; });
       if (others.length === 0) return { ok: false, err: 'last_admin' };

@@ -288,16 +288,17 @@ test('내보내기: 확인 → 할머니는 다음 받아오기에서 로그인 
   await g.page.getByRole('button', { name: '카카오로 시작', exact: true }).waitFor();
 });
 
-test('마지막 관리자는 낮출 수 없음, 내 줄에는 내보내기 없음', async () => {
+test('기록을 만든 사람(내 줄)은 늘 관리: 눌러도 권한 창 없음, 화살표 없음', async () => {
   const { fam } = await boot();
   const { page } = await phone(fam.k);
   await gotoSettings(page);
-  await member(page, '엄마').click();
-  assert.equal(await btn(sheet(page), '내보내기').count(), 0);
-  await btn(sheet(page), '기록').click();
-  await btn(sheet(page), '확인').click();
-  await sheet(page).locator('.msgline').filter({ hasText: '마지막 관리자' }).waitFor();
-  assert.equal(await member(page, '엄마').locator('.tag').innerText(), '관리');
+  const row = member(page, '엄마');
+  assert.equal(await row.evaluate((e) => e.tagName), 'DIV');
+  assert.equal(await row.locator('svg').count() - await row.locator('.mk svg').count(), 0);
+  await row.click();
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('[data-member-sheet]').count(), 0);
+  assert.equal(await row.locator('.tag').innerText(), '관리');
   assert.equal((await pull(fam.k)).me.role, '관리자');
 });
 

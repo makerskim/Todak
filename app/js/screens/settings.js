@@ -66,13 +66,16 @@ function babyRow(b, now) {
 function memberRow(m) {
   const admin = isAdmin();
   const self = me() && m.id === me().id;
+  // 기록을 만든 사람(가장 먼저 참여한 관리자)은 늘 관리. 그 줄과 내 줄은 눌러도 바꿀 것이 없으니 누르지 않음
+  const first = [...(store.state.family || [])].filter((x) => x.role === '관리자' && !x.removed).sort((a, b) => (a.joined || 0) - (b.joined || 0))[0];
+  const fixed = self || (first && first.id === m.id);
   const kids = [
     h('span', { class: 'person' }, [...m.name][0] || '·', h('span', { class: 'mk' + (kindOf(m) === '구글' ? ' g' : ''), 'data-kind': kindOf(m) === '구글' ? 'google' : 'kakao', html: brand(kindOf(m) === '구글' ? 'google' : 'kakao') })),
     h('span', { class: 'nm' }, m.name),
-    h('span', { class: 'v' }, h('span', { class: 'tag' + (m.role === '관리자' ? ' own' : '') }, roleLabel(m.role)), admin ? h('span', { html: chev() }) : null),
+    h('span', { class: 'v' }, h('span', { class: 'tag' + (m.role === '관리자' ? ' own' : '') }, roleLabel(m.role)), admin && !fixed ? h('span', { html: chev() }) : null),
   ];
   const attrs = { 'data-member': m.id };
-  return admin
+  return admin && !fixed
     ? h('button', { type: 'button', class: 'row', ...attrs, onclick: () => memberSheet(m, { self, onRemove: () => remove(m) }) }, ...kids)
     : h('div', { class: 'row ro', ...attrs }, ...kids);
 }

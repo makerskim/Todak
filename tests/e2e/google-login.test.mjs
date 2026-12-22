@@ -128,7 +128,7 @@ test('구글로 초대받은 가족: 초대 링크 → 구글로 시작 → 홈,
     await page.locator('.sheet.namedlg').waitFor().then(() => page.keyboard.press('Escape')).catch(() => {});
     await page.locator('#tabbar [data-tab="settings"]').click();
     await page.locator('[data-member="google:g-aunt"] [data-kind=google]').waitFor();
-    await page.locator(`[data-member="${admin.me.id}"] [data-kind=kakao]`).waitFor();
+    await page.locator(`[data-member="${admin.me.id}"] [data-kind]`).waitFor(); // 주인은 구글로도 이어졌으면 구글로 보임
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });

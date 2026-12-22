@@ -219,15 +219,15 @@ test('내보낸 사람은 내보내기 전 초대 링크로 다시 못 들어온
   assert.equal(login(gas, 'code-bob', keep.code).ok, true);
 });
 
-test('마지막 관리자는 내리거나 내보낼 수 없다', () => {
+test('기록을 만든 사람(첫 관리자)은 늘 관리: 내리거나 내보낼 수 없다, 다른 관리자는 내릴 수 있음', () => {
   const { g, gas } = boot();
   const { key } = setupAdmin(g, gas);
-  assert.equal(call(gas, { a: 'family.update', k: key, id: 'kakao:1001', role: '기록' }).err, 'last_admin');
-  assert.equal(call(gas, { a: 'family.update', k: key, id: 'kakao:1001', removed: true }).err, 'last_admin');
+  assert.equal(call(gas, { a: 'family.update', k: key, id: 'kakao:1001', role: '기록' }).err, 'owner');
+  assert.equal(call(gas, { a: 'family.update', k: key, id: 'kakao:1001', removed: true }).err, 'owner');
   const inv = call(gas, { a: 'invite.create', k: key, role: '관리자' });
   login(gas, 'code-dad', inv.code);
-  assert.equal(call(gas, { a: 'family.update', k: key, id: 'kakao:1001', role: '기록' }).ok, true);
-  assert.equal(call(gas, { a: 'family.update', k: key, id: 'kakao:1002', role: '기록' }).err, 'forbidden'); // 이미 내려가 관리자가 아님
+  assert.equal(call(gas, { a: 'family.update', k: key, id: 'kakao:1001', role: '기록' }).err, 'owner');
+  assert.equal(call(gas, { a: 'family.update', k: key, id: 'kakao:1002', role: '기록' }).ok, true);
 });
 
 test('쓰기 동작은 잠금 안에서 처리하고 풀어 준다, 잠금 실패는 busy', () => {
