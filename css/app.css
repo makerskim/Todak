@@ -641,3 +641,4 @@ a.cta{text-decoration:none}
 .namedlg .row2{margin-top:16px}
 /* 좁은 폭(320): 목록 내용 칸의 "2시간 20분"이 "2시간…"으로 잘리지 않게 두 줄 허용(글 메모는 말줄임 그대로) */
 @media (max-width:350px){.c5 .ct:not(.txt):not(.live){white-space:normal;line-height:1.25;overflow:visible;text-overflow:clip;overflow-wrap:normal}}
+.namedlg .msgline:empty{display:none}
