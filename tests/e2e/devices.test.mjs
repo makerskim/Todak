@@ -94,19 +94,17 @@ async function pickBirth(page, A, { m, d, hh, mm }) {
   await page.waitForFunction(() => !document.querySelector('.sheet'));
 }
 
-/** 구글로 시트 만들기(흉내) → 카카오 → 아기 둘 */
+/** 구글로 시트 만들기(흉내) → 구글로 시작 → 아기 둘 */
 async function newRecordGoogle(ctx, page, srv, A) {
   const execUrl = srv.macroUrl('dep-t');
   srv.setNeedAllow(true);
   await mockGoogle(ctx, { replies: happy(execUrl) });
   await page.goto(srv.url + '/');
-  await page.waitForSelector('[data-view="login"] .kakao');
+  // 처음 화면: 구글로 시작 하나(카카오는 초대 링크에서만)
+  await page.waitForSelector('[data-view="login"] [data-login=google]');
+  assert.equal(await page.locator('[data-view="login"] [data-login=kakao]').count(), 0);
   await A.check(page, '로그인');
-  // 이 기기에 기록이 없을 때 카카오로 시작: 막다른 길 대신 고르는 창
-  await btn(page, '카카오로 시작').click();
-  await top(page).locator('[data-which]').first().waitFor();
-  await A.check(page, '로그인 어느 기록 창');
-  await top(page).locator('[data-which=new]').click();
+  await btn(page, '새 기록').click();
   await btn(page, '구글로 시트 만들기').waitFor();
   await A.check(page, '새 기록 구글');
   await btn(page, '구글로 시트 만들기').click();
@@ -114,11 +112,11 @@ async function newRecordGoogle(ctx, page, srv, A) {
   await A.check(page, '새 기록 허용');
   const [popup] = await Promise.all([ctx.waitForEvent('page'), btn(page, '허용').click()]);
   await popup.waitForLoadState(); await popup.close();
-  await page.locator('.gsteps li[aria-current=step]', { hasText: '카카오로 시작' }).waitFor({ timeout: 10000 });
-  await A.check(page, '새 기록 카카오');
-  await page.locator('.gsetup .kakao').click();
+  await page.locator('.gsteps li[aria-current=step]', { hasText: '구글로 시작' }).waitFor({ timeout: 10000 });
+  await A.check(page, '새 기록 구글로 시작');
+  await page.locator('.gsetup [data-login=google]').click();
   await page.waitForSelector('[data-view="baby-edit"]');
-  // 카카오 로그인 직후 가운데 이름 창: 아기가 아직 없으니 관계만
+  // 로그인 직후 가운데 이름 창: 아기가 아직 없으니 관계만
   await top(page).locator('[data-rel]').first().waitFor();
   await A.check(page, '로그인 직후 이름 창');
   await top(page).locator('[data-rel="아빠"]').click();

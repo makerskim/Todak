@@ -27,16 +27,34 @@ async function run() {
   if (busy) return;
   busy = true; err = null; onChange();
   try {
+    toast('서버 업데이트 중');
     const token = await googleToken(); // 누른 순간 구글 창
     const code = await loadServerCode((u, i) => fetch(u, i));
     await updateServer({ fetch: (u, i) => fetch(u, i), token, scriptId: info.scriptId, endpoint: getEndpoint(), code, kakaoKey: info.kakaoKey || KAKAO_REST_KEY });
     info = { ...info, serverVersion: SERVER_VERSION };
-    toast('업데이트 완료');
+    toast('서버 업데이트 완료');
   } catch (e) {
     if (e && (e.code === 'auth' || e.code === 'denied')) forgetToken();
     err = e;
   }
   busy = false; onChange();
+}
+
+/**
+ * 관리자가 앱을 열 때: 서버가 옛 버전이면 아래에 [업데이트] 알림 한 번(구글 창은 누른 순간에만 열 수 있어 한 번 누름).
+ * 구글로 시작할 때는 같은 구글 창에서 저절로 하므로 이 알림이 필요 없음. 설정 → 서버 줄은 그대로 예비.
+ */
+let prompted = '';
+export function promptServerUpdate() {
+  const ep = getEndpoint();
+  if (!GOOGLE_CLIENT_ID || prompted === ep) return;
+  prompted = ep;
+  call('config').then((c) => {
+    info = c; infoFor = ep;
+    if (!c || c.serverVersion === SERVER_VERSION || !canUpdate()) return;
+    loadGis().catch(() => {});
+    toast('서버 업데이트 필요', { sub: '새 기능(구글로 시작)을 쓰려면', ms: 12000, actions: [{ label: '업데이트', fn: () => run() }] });
+  }).catch(() => { prompted = ''; });
 }
 
 /** "기록" 묶음에 넣을 줄(들). 버전을 모르면 없음. */

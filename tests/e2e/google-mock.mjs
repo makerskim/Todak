@@ -6,7 +6,7 @@ export const API_OFF = { status: 403, body: { error: { code: 403, status: 'PERMI
 
 // 가짜 구글 로그인 창: 누르면 바로 토큰(범위 셋 다 허용)
 const GIS = `window.google = { accounts: { oauth2: {
-  initTokenClient(cfg) { window.__gisCfg = { client_id: cfg.client_id, scope: cfg.scope }; return { requestAccessToken() { setTimeout(() => cfg.callback({ access_token: 'tok-test', expires_in: 3599, scope: cfg.scope }), 0); } }; },
+  initTokenClient(cfg) { window.__gisCfg = { client_id: cfg.client_id, scope: cfg.scope }; return { requestAccessToken() { setTimeout(() => cfg.callback({ access_token: window.__gTok || 'tok-test', expires_in: 3599, scope: cfg.scope }), 0); } }; },
   hasGrantedAllScopes(r, ...s) { const got = String(r.scope || '').split(' '); return s.every((x) => got.includes(x)); },
 } } };`;
 
@@ -29,8 +29,17 @@ export async function mockGoogle(ctx, { replies = {}, clientId = 'test-client.ap
   };
   await ctx.route('https://sheets.googleapis.com/**', handle);
   await ctx.route('https://script.googleapis.com/**', handle);
+  await ctx.route('https://www.googleapis.com/drive/**', handle);
   return calls;
 }
+
+export const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+const DRIVE_Q = '?q=' + encodeURIComponent("mimeType='application/vnd.google-apps.spreadsheet' and trashed=false").replace(/'/g, '%27') + '&orderBy=modifiedTime%20desc&pageSize=20&fields=files(id%2Cname)';
+/** 내 드라이브의 토닥 시트들 흉내: [{id, name, address}] → 파일 목록과 각 시트 설정 탭 답 */
+export const driveRecords = (list) => Object.fromEntries([
+  [`GET ${DRIVE}${DRIVE_Q}`, { body: { files: list.map((x) => ({ id: x.id, name: x.name })) } }],
+  ...list.map((x) => [`GET ${SHEETS}/${x.id}/values/${encodeURIComponent('설정!A1:B60')}`, { body: { values: [['이름', '값'], ['밤잠시작', '19:00'], ['기록이름', x.name], ...(x.address ? [['주소', x.address]] : [])] } }]),
+]);
 
 export const happy = (execUrl) => ({
   [`POST ${SHEETS}`]: { body: { spreadsheetId: 'sheet-t' } },

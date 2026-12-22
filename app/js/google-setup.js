@@ -4,6 +4,7 @@ export const SCOPES = [
   'https://www.googleapis.com/auth/drive.file',
   'https://www.googleapis.com/auth/script.projects',
   'https://www.googleapis.com/auth/script.deployments',
+  'https://www.googleapis.com/auth/userinfo.email', // 다 만든 뒤 구글로 시작(주인 확인)에 같은 토큰을 씀
 ];
 
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';

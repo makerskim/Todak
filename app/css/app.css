@@ -203,6 +203,9 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .kakao svg{width:20px;height:20px}
 .fine{font-size:12px;color:var(--sub);text-align:center;margin-top:16px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
 .fine svg{width:14px;height:14px}
+.login.g .gbtn{margin-top:0}
+.login.g .gbtn+.kakao,.login.g .kakao+.gbtn{margin-top:12px}
+.login p.lhint{font-size:14px;margin:14px 0 0;line-height:1.5}
 
 /* 프로필 */
 .ph{display:flex;align-items:center;gap:20px;padding:4px 4px 8px}
@@ -398,7 +401,8 @@ button.row:last-child,a.row:last-child{border-bottom:0}
 .sheet .seg>button{min-height:44px}
 .sheet .row2 .cta{margin-top:0}
 .inv-link{margin-top:16px;border-radius:14px;background:var(--well);padding:12px 14px;font-size:13px;font-weight:500;line-height:1.45;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.inv-exp{margin:8px 4px 16px;font-size:13px;font-weight:600;color:var(--sub)}
+.inv-exp{margin:8px 4px 2px;font-size:13px;font-weight:600;color:var(--sub)}
+.inv-again{margin:0 4px 16px;font-size:13px;font-weight:500;color:var(--sub)}
 .sheet .cta+.cta{margin-top:8px}
 .sheet .row2 .cta+.cta{margin-top:0} /* 나란한 두 버튼은 같은 높이·같은 줄 */
 .nightsel{margin-bottom:0}

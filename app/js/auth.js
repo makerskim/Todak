@@ -89,6 +89,7 @@ export async function afterLogin(res) {
   store.clearSaved(); // 다른 사람의 사본이 남아 있지 않게
   store.reset();
   store.merge(await call('pull', { since: 0 }));
+  rememberAddress();
   if (stopSync) stopSync();
   stopSync = sync.start();
   outbox.flush();
@@ -122,6 +123,26 @@ export function resume() {
   if (stopSync) return;
   stopSync = sync.start();
   outbox.flush();
+  const off = store.subscribe(() => { if (rememberAddress()) off(); }); // 받아온 뒤(서버를 업데이트한 뒤에도) 한 번
+}
+
+// 관리자 기기: 설정 탭 '주소'가 비었거나 다르면 이 기록 서버 주소를 적어 둠(새 기기에서 구글로 시작할 때 이 주소를 찾음).
+// 옛 서버(설정에 address가 없음)·관리자 아님·시험 주소면 하지 않음. 한 번 보냈으면 true.
+let addressSent = '';
+let updatePrompted = false;
+const REAL_EXEC = /^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/;
+export function rememberAddress() {
+  const exec = getEndpoint();
+  const st = store.state;
+  if (st.me && st.me.role === '관리자' && !updatePrompted) { // 옛 서버면 [업데이트] 알림 한 번(동적: 화면 모듈과 고리 안 생기게)
+    updatePrompted = true;
+    import('./screens/settings/server.js').then((m) => m.promptServerUpdate()).catch(() => {});
+  }
+  if (!st.me || st.me.role !== '관리자' || !st.settings || typeof st.settings.address !== 'string') return false;
+  if (st.settings.address === exec || addressSent === exec || !REAL_EXEC.test(exec)) return true;
+  addressSent = exec;
+  call('settings.save', { settings: { address: exec } }).catch(() => { addressSent = ''; });
+  return true;
 }
 
 export async function completeSetup(code, recordName) {

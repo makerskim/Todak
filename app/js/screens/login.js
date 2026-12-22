@@ -6,6 +6,9 @@ import { registerScreen, showView } from '../shell.js';
 import { getEndpoint, call } from '../api.js';
 import { icon } from '../ui/icons.js';
 import * as auth from '../auth.js';
+import { GOOGLE_CLIENT_ID } from '../config.js';
+import { googleSignIn } from '../google-login.js';
+import { loadGis } from '../google-token.js';
 
 // 서버 오류 코드 → 제목, 한 줄 안내
 const MSGS = {
@@ -18,6 +21,11 @@ const MSGS = {
   busy: ['잠시 뒤 다시', ''],
   network: ['연결 필요', '인터넷 확인'],
   bad_code: ['코드 확인 필요', '새 코드 받기'],
+  no_sheet: ['내 구글 드라이브에 기록 없음', '새 기록 만들기 · 가족이면 받은 초대 링크 열기'],
+  old_server: ['서버 업데이트 필요', '쓰던 기기에서 설정 → 서버 → 업데이트 먼저'],
+  google: ['구글 확인 필요', '다시 시도'],
+  denied: ['구글 연결 필요', '다시 시도'],
+  auth: ['구글 연결 필요', '다시 시도'],
 };
 const msgOf = (err) => MSGS[err] || ['오류', ''];
 
@@ -26,31 +34,62 @@ const msgBox = (err) => {
   return h('div', { class: 'msg', role: 'alert' }, h('b', {}, t), hint ? h('span', {}, hint) : null);
 };
 
+/** 구글 로그인을 쓸 수 있는지(공개 클라이언트 ID가 있음). 없으면 예전처럼 카카오만. */
+const googleOn = () => !!GOOGLE_CLIENT_ID;
+
+// 첫 화면: 구글로 시작만(기록 주인). 초대 링크로 왔거나 이미 이 기기에 기록 주소가 있으면 카카오도(가족).
 function mountLogin(el, params = {}) {
   const hash = auth.readHash();
   const msg = h('div', { class: 'msgslot' }, params.err ? msgBox(params.err) : null);
+  const g = googleOn();
+  const kakaoToo = !g || !!hash.i || !!getEndpoint();
   let busy = false;
-  const go = async () => {
+  const say = (e) => { msg.replaceChildren(msgBox((e && (e.err || e.code)) || 'network')); busy = false; };
+  const kakao = async () => {
     if (busy) return; busy = true;
     try {
       if (!getEndpoint()) { busy = false; whichSheet(); return; }
       await auth.startKakao({ invite: hash.i });
-    } catch (e) { msg.replaceChildren(msgBox(e.err || 'network')); busy = false; }
+    } catch (e) { say(e); }
   };
+  const google = async () => {
+    if (busy) return; busy = true; msg.replaceChildren();
+    try { if (!(await googleSignIn({ invite: hash.i, pick: pickRecord }))) busy = false; } catch (e) { say(e); }
+  };
+  const gBtn = g ? h('button', { type: 'button', class: 'gbtn tap', 'data-login': 'google', html: brand('google') + '<span>구글로 시작</span>', onclick: google }) : null;
+  const kBtn = kakaoToo ? h('button', { type: 'button', class: 'kakao tap', 'data-login': 'kakao', html: brand('kakao') + '카카오로 시작', onclick: kakao }) : null;
+  const hint = g && !hash.i && !getEndpoint() ? h('p', { class: 'lhint' }, '초대받았으면 받은 초대 링크 열기') : null;
   el.append(
     h('div', { class: 'lphoto' }, h('i', { class: 'phimg ph-login' })),
-    h('div', { class: 'login' },
+    h('div', { class: 'login' + (g ? ' g' : '') },
       h('div', { style: 'flex:none;height:236px' }),
       h('div', { class: 'hero', html: appIcon() }),
       h('h3', {}, '토닥'),
-      h('p', {}, '내 아이의 하루를 한곳에'),
-      h('button', { type: 'button', class: 'kakao tap', html: brand('kakao') + '카카오로 시작', onclick: go }),
+      h('p', {}, hash.i ? '초대받은 기록에 참여' : '내 아이의 하루를 한곳에'),
+      ...(hash.i ? [kBtn, gBtn] : [gBtn, kBtn]).filter(Boolean),
+      hint,
       msg,
       h('div', { class: 'grow' }),
       h('div', { class: 'lnks' },
         h('button', { type: 'button', class: 'lnk', onclick: () => showView('setup') }, '새 기록'),
-        h('button', { type: 'button', class: 'lnk', onclick: () => openConnect(el) }, '연결 코드 입력')),
+        g && !getEndpoint()
+          ? h('button', { type: 'button', class: 'lnk', onclick: () => showView('setup', { manual: true }) }, '시트 주소 직접 입력')
+          : h('button', { type: 'button', class: 'lnk', onclick: () => openConnect(el) }, '연결 코드 입력')),
       h('div', { class: 'fine', html: brand('drive') + '<span>기록은 내 구글 드라이브에</span>' })));
+  if (g) loadGis().catch(() => {}); // 누를 때 창이 막히지 않게 미리
+}
+
+// 내 구글 드라이브에 토닥 시트가 여러 개: 기록 이름으로 고름
+function pickRecord(records) {
+  return new Promise((resolve) => {
+    let sheet = null;
+    const done = (r) => { sheet.close(true); resolve(r); };
+    sheet = openSheet(h('div', { class: 'which' },
+      h('h4', {}, '어느 기록?'),
+      ...records.map((r) => h('button', { type: 'button', class: 'wopt tap', 'data-record': r.id, onclick: () => done(r) },
+        h('span', { class: 'ri', html: icon('book') }), h('span', { class: 'wt' }, h('b', {}, r.name)), h('span', { class: 'ch', html: icon('chev') })))),
+    { onClose: () => resolve(null) });
+  });
 }
 
 // 이 기기에 기록 주소가 없을 때 카카오로 시작: 어느 기록인지 먼저 고름(막다른 길 없이)
@@ -93,6 +132,10 @@ function mountInvite(el, { code, pending }) {
     h('div', { class: 'hero', html: appIcon() }));
   el.append(body);
   const fail = (err) => showView('login', { err });
+  // 만료되었거나 이미 쓴 초대: 이미 가족인 사람(새 기기)은 그대로 들어가고, 아니면 그 오류를 보여 줌
+  const direct = async (peekErr) => {
+    try { await auth.completeLogin(code, pending.i); } catch (e) { fail((e.err === 'bad_invite' || e.err === 'invite_expired') ? e.err : (e.err || peekErr || 'network')); }
+  };
   auth.invitePeek(pending.i).then((r) => {
     const title = r.babies.length ? r.babies.join(' · ') : (r.recordName || '토닥');
     let busy = false;
@@ -102,7 +145,7 @@ function mountInvite(el, { code, pending }) {
         if (busy) return; busy = true;
         try { await auth.completeLogin(code, pending.i); } catch (e) { fail(e.err || 'network'); return; }
       } }, '참여'));
-  }).catch((e) => fail(e.err || 'network'));
+  }).catch((e) => ((e.err === 'invite_expired' || e.err === 'bad_invite') ? direct(e.err) : fail(e.err || 'network')));
 }
 
 registerScreen('login', { mount: mountLogin });

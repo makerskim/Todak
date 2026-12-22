@@ -49,8 +49,8 @@
 .play .dr{stroke-dasharray:1;animation:draw 1s cubic-bezier(.4,0,.2,1) both;animation-delay:var(--d,0s)}
 .play .pp{transform-box:fill-box;transform-origin:center;animation:pop .4s cubic-bezier(.34,1.56,.64,1) both;animation-delay:var(--d,0s)}
 .play .hero{animation:rise .6s cubic-bezier(.32,.72,0,1) both}
-.play .login h3,.play .login p,.play .login .kakao,.play .login .fine{animation:rise .6s cubic-bezier(.32,.72,0,1) both}
-.play .hero{animation-delay:.35s}.play .login h3{animation-delay:.45s}.play .login p{animation-delay:.52s}.play .login .kakao{animation-delay:.6s}.play .login .fine{animation-delay:.66s}
+.play .login h3,.play .login p,.play .login .kakao,.play .login .gbtn,.play .login .fine{animation:rise .6s cubic-bezier(.32,.72,0,1) both}
+.play .hero{animation-delay:.35s}.play .login h3{animation-delay:.45s}.play .login p{animation-delay:.52s}.play .login .kakao,.play .login .gbtn{animation-delay:.6s}.play .login .fine{animation-delay:.66s}
 .play .baby{animation:rise .5s cubic-bezier(.32,.72,0,1) both}.play .baby+.baby{animation-delay:.08s}
 .play .it.swiped .fg{animation:swipeHint 1.6s cubic-bezier(.32,.72,0,1) both .4s}
 .now .lab i{animation:pulse 1.6s ease-out infinite}

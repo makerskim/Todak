@@ -123,6 +123,7 @@ class FakeSpreadsheet {
   setSpreadsheetTimeZone(tz) { this.tz = tz; }
   getSpreadsheetTimeZone() { return this.tz; }
   getUrl() { return 'https://docs.google.com/spreadsheets/d/FAKE-SHEET-ID/edit'; }
+  getId() { return 'FAKE-SHEET-ID'; }
 }
 
 function iterator(items) {
@@ -130,7 +131,8 @@ function iterator(items) {
   return { hasNext: () => i < items.length, next: () => items[i++] };
 }
 
-export function makeGoogle({ now, kakao = {} } = {}) {
+// google: {토큰: {sub, email, name}} 구글 사용자 정보 흉내. owner: 시트 주인 이메일. serviceUrl: 웹 앱 주소(ScriptApp.getService().getUrl())
+export function makeGoogle({ now, kakao = {}, google = {}, owner = 'owner@gmail.com', serviceUrl = 'https://script.google.com/macros/s/FAKE-DEPLOY-ID/exec' } = {}) {
   let clockMs = null;
   const clock = () => (clockMs !== null ? clockMs : now ? now() : Date.now());
   const setNow = (ms) => { clockMs = ms; };
@@ -231,7 +233,10 @@ export function makeGoogle({ now, kakao = {} } = {}) {
     getFoldersByName: (name) => iterator([...driveFolders.values()].filter((f) => f.name === name).map(folderApi)),
     createFolder(name) { const fo = { id: `folder${++driveSeq}`, name }; driveFolders.set(fo.id, fo); return folderApi(fo); },
     getFolderById(id) { if (!driveFolders.has(id)) throw new Error('폴더 없음'); return folderApi(driveFolders.get(id)); },
-    getFileById(id) { if (!driveFiles.has(id)) throw new Error('파일 없음'); return fileApi(driveFiles.get(id)); },
+    getFileById(id) {
+      if (id === 'FAKE-SHEET-ID') return { getId: () => id, getOwner: () => ({ getEmail: () => owner }) };
+      if (!driveFiles.has(id)) throw new Error('파일 없음'); return fileApi(driveFiles.get(id));
+    },
   };
 
   const MimeType = { JSON: 'JSON', TEXT: 'TEXT' };
@@ -263,6 +268,10 @@ export function makeGoogle({ now, kakao = {} } = {}) {
         const m = /^Bearer tok-(.+)$/.exec((params.headers || {}).Authorization || '');
         const who = m && kakao[m[1]];
         res = who ? response(200, { id: who.id, properties: { nickname: who.nickname } }) : response(401, { code: -401 });
+      } else if (u.host === 'www.googleapis.com' && u.pathname === '/oauth2/v3/userinfo') {
+        const m = /^Bearer (.+)$/.exec((params.headers || {}).Authorization || '');
+        const who = m && google[m[1]];
+        res = who ? response(200, { sub: who.sub, email: who.email, email_verified: true, name: who.name }) : response(401, { error: 'invalid_token' });
       } else {
         throw new Error(`가짜 구글이 모르는 주소: ${url}`);
       }
@@ -285,9 +294,9 @@ export function makeGoogle({ now, kakao = {} } = {}) {
       };
     },
   };
-  const ScriptApp = { getScriptId: () => 'script-test-id-0123456789' };
+  const ScriptApp = { getScriptId: () => 'script-test-id-0123456789', getService: () => ({ getUrl: () => serviceUrl }) };
 
-  const Session = { getScriptTimeZone: () => 'Asia/Seoul' };
+  const Session = { getScriptTimeZone: () => 'Asia/Seoul', getEffectiveUser: () => ({ getEmail: () => owner }) };
   const Logger = { log() {} };
 
   return {

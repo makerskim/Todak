@@ -102,6 +102,7 @@ function memberById_(id) {
 
 function authConfig() {
   const props = PropertiesService.getScriptProperties();
+  fillAddress_();
   const rn = readAll('설정').filter(function (r) { return r['이름'] === '기록이름'; })[0];
   return {
     ok: true, kakaoKey: kakaoRestKey_(), hasAdmin: readAll('가족').length > 0,
@@ -110,6 +111,7 @@ function authConfig() {
     // 앱의 "서버 업데이트"가 쓰는 값: 이 스크립트의 id와 코드 버전(빌드가 맨 위에 SERVER_VERSION을 넣는다)
     scriptId: ScriptApp.getScriptId(),
     serverVersion: typeof SERVER_VERSION !== 'undefined' ? SERVER_VERSION : '',
+    google: true, // 구글 로그인(login.google)을 아는 서버
   };
 }
 
@@ -209,7 +211,7 @@ function meRename(member, body) {
   });
 }
 
-const SETTING_KEYS = { recordName: '기록이름', nightStart: '밤잠시작', nightEnd: '밤잠끝' };
+const SETTING_KEYS = { recordName: '기록이름', nightStart: '밤잠시작', nightEnd: '밤잠끝', address: '주소' };
 
 function settingsSave(member, body) {
   const s = body.settings;
@@ -222,6 +224,7 @@ function settingsSave(member, body) {
     return { ok: false, err: 'bad_request' };
   }
   if (s.buttons !== undefined && !Array.isArray(s.buttons)) return { ok: false, err: 'bad_request' };
+  if (s.address !== undefined && (typeof s.address !== 'string' || !EXEC_RE.test(s.address))) return { ok: false, err: 'bad_request' };
   return withLock_(function () {
     let buttons = null;
     if (s.buttons !== undefined) { // 저장된 것과 합친 뒤 검사(잠금 안에서 읽어야 두 관리자가 겹쳐도 안전)
@@ -287,4 +290,89 @@ function connectUse(body) {
     cache.remove('cc:' + code);
     return { ok: true, k: addDevice_(m.id), me: m };
   });
+}
+
+// ---- 구글 로그인(기록 주인 · 구글로 초대받은 가족) ----
+// 주인 확인: 이 스크립트가 붙은 시트의 주인 이메일과 구글 계정 이메일이 같으면 주인(관리자).
+// 토큰은 구글에 사용자 정보를 묻는 데만 쓰고 저장하지 않는다. 이메일도 시트에 적지 않는다(비교만).
+const GOOGLE_USERINFO = 'https://www.googleapis.com/oauth2/v3/userinfo';
+const GLINK = 'glink:'; // 스크립트 속성 glink:{구글 sub} = 가족 id (주인의 예전 카카오 줄에 구글 계정을 이음)
+
+// 구글에 물어 {sub, email, name}을 얻는다. 실패하면 null.
+function googleUser_(accessToken) {
+  try {
+    if (typeof accessToken !== 'string' || !/^[\w.\-~+/=]{8,4096}$/.test(accessToken)) return null;
+    const r = UrlFetchApp.fetch(GOOGLE_USERINFO, { method: 'get', headers: { Authorization: 'Bearer ' + accessToken }, muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) return null;
+    const u = JSON.parse(r.getContentText());
+    if (!u || !u.sub) return null;
+    return { sub: String(u.sub), email: u.email && u.email_verified !== false ? String(u.email).toLowerCase() : '', name: String(u.name || u.given_name || '') };
+  } catch (e) {
+    return null;
+  }
+}
+
+// 기록 주인(시트 주인)의 이메일. 못 알면 ''.
+function ownerEmail_() {
+  try {
+    const owner = DriveApp.getFileById(SpreadsheetApp.getActiveSpreadsheet().getId()).getOwner();
+    const e = owner && owner.getEmail();
+    if (e) return String(e).toLowerCase();
+  } catch (err) { /* 아래로 */ }
+  try { return String(Session.getEffectiveUser().getEmail() || '').toLowerCase(); } catch (err) { return ''; }
+}
+
+// 가장 먼저 참여한 관리자(내보내지 않은)
+function firstAdmin_() {
+  return activeAdmins_().sort(function (a, b) { return (a.joined || 0) - (b.joined || 0); })[0] || null;
+}
+
+// login.google {accessToken, invite?, recordName?}
+//  1) 이 구글 계정으로 만든 가족(google:sub) → 로그인  2) 이어 둔 가족(glink) → 로그인
+//  3) 시트 주인 → 첫 관리자에 이음(없으면 관리자로 새 기록 시작)  4) 살아 있는 초대 → 그 권한으로 참여  5) 그 밖은 not_member
+function loginGoogle(body) {
+  const u = googleUser_(body.accessToken);
+  if (!u) return { ok: false, err: 'google' };
+  return withLock_(function () {
+    const props = PropertiesService.getScriptProperties();
+    const id = 'google:' + u.sub;
+    const cur = memberById_(id);
+    if (cur && !cur.removed) return { ok: true, k: addDevice_(id), me: cur };
+    const linked = props.getProperty(GLINK + u.sub);
+    const lm = linked ? memberById_(linked) : null;
+    if (lm && !lm.removed) return { ok: true, k: addDevice_(lm.id), me: lm };
+    const owner = ownerEmail_();
+    if (owner && u.email && owner === u.email) {
+      const admin = firstAdmin_();
+      if (admin) { props.setProperty(GLINK + u.sub, admin.id); return { ok: true, k: addDevice_(admin.id), me: admin }; }
+      if (readAll('가족').length === 0) {
+        upsert('가족', { id: id, 로그인종류: '구글', 이름: u.name || '관리자', 권한: '관리자', 시리열쇠: null, 참여시각: nowMs(), 내보냄: false });
+        if (body.recordName !== undefined) upsert('설정', { 이름: '기록이름', 값: String(body.recordName || '').slice(0, 30) }, '이름');
+        return { ok: true, k: addDevice_(id), me: memberById_(id), created: true };
+      }
+    }
+    if (!body.invite) return { ok: false, err: 'not_member' };
+    const inv = findRow('초대', '코드', body.invite);
+    if (!inv) return { ok: false, err: 'bad_invite' };
+    const now = nowMs();
+    if (typeof inv.obj['만료'] !== 'number' || now > inv.obj['만료']) return { ok: false, err: 'invite_expired' };
+    if (ROLES.indexOf(inv.obj['권한']) < 0) return { ok: false, err: 'bad_invite' };
+    const name = u.name || '가족';
+    upsert('가족', { id: id, 로그인종류: '구글', 이름: name, 권한: inv.obj['권한'], 시리열쇠: null, 참여시각: now, 내보냄: false });
+    const used = String(inv.obj['사용한사람'] || '').split(',').filter(Boolean);
+    if (used.indexOf(name) < 0) used.push(name);
+    upsert('초대', { 코드: inv.obj['코드'], 사용한사람: used.join(',') }, '코드');
+    return { ok: true, k: addDevice_(id), me: memberById_(id) };
+  });
+}
+
+// 기록 서버 주소(설정 탭 '주소'): 새 기기에서 구글로 시트를 찾았을 때 어느 서버인지 알려 준다. 비어 있으면 채움.
+const EXEC_RE = /^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/;
+function fillAddress_() {
+  let url = '';
+  try { url = String(ScriptApp.getService().getUrl() || ''); } catch (e) { return; }
+  if (!EXEC_RE.test(url)) return;
+  const row = readAll('설정').filter(function (r) { return r['이름'] === '주소'; })[0];
+  if (row && row['값']) return;
+  withLock_(function () { upsert('설정', { 이름: '주소', 값: url }, '이름'); return { ok: true }; });
 }

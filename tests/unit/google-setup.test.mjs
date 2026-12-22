@@ -35,11 +35,12 @@ function fakeGoogle(routes = {}) {
 
 const API_OFF = res(403, { error: { code: 403, status: 'PERMISSION_DENIED', message: 'User has not enabled the Apps Script API. Enable it by visiting https://script.google.com/home/usersettings then retry. If you enabled this API recently, wait a few minutes for the action to propagate to our systems and retry.' } });
 
-test('범위 세 개: 내가 만든 파일, 스크립트 프로젝트, 배포', () => {
+test('범위 네 개: 내가 만든 파일, 스크립트 프로젝트, 배포, 이메일(다 만든 뒤 구글로 시작)', () => {
   assert.deepEqual(SCOPES, [
     'https://www.googleapis.com/auth/drive.file',
     'https://www.googleapis.com/auth/script.projects',
     'https://www.googleapis.com/auth/script.deployments',
+    'https://www.googleapis.com/auth/userinfo.email',
   ]);
 });
 

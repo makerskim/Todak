@@ -20,7 +20,10 @@ const readBody = (req) => new Promise((res) => { const c = []; req.on('data', (d
 
 export async function startServer({ port = 0 } = {}) {
   const kakao = {};
-  const google = makeGoogle({ kakao });
+  // 구글 사용자 정보 흉내(토큰 → 계정). 시트 주인은 owner@example.com. 구글 창 흉내의 기본 토큰 tok-test = 주인
+  const googleUsers = { 'tok-test': { sub: 'g-owner', email: 'owner@example.com', name: '주인' } };
+  const google = makeGoogle({ kakao, google: googleUsers, owner: 'owner@example.com' });
+  let oldServer = false;
   // 묶은 파일을 그대로 올린다(사용자가 붙여넣는 것과 같은 코드).
   const gas = loadGasFile(path.join(ROOT, 'gas/dist/코드.gs'), google.globals);
   const props = google.globals.PropertiesService.getScriptProperties();
@@ -64,6 +67,10 @@ export async function startServer({ port = 0 } = {}) {
       if (req.method !== 'POST') { res.writeHead(405).end('method not allowed'); return; }
       if (needAllow) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end('<html>권한 필요</html>'); return; }
       const text = await readBody(req);
+      if (oldServer && /"a":"login\.google"/.test(text)) { // 구글 로그인을 모르는 옛 서버
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }).end('{"ok":false,"err":"bad_action"}');
+        return;
+      }
       let out;
       try {
         out = gas.doPost({ postData: { contents: text, type: req.headers['content-type'] || '', length: Buffer.byteLength(text) }, parameter: {} });
@@ -101,6 +108,10 @@ export async function startServer({ port = 0 } = {}) {
     execUrl: `${execOrigin}/exec`,
     google,
     setKakaoUser(next) { user = { id: next.id, nickname: next.nickname }; },
+    /** 구글 토큰 → 계정 {sub, email, name} (서버가 구글에 물으면 이 답) */
+    setGoogleUser(token, who) { googleUsers[token] = who; },
+    /** true면 login.google을 모르는 옛 서버처럼 */
+    setOldServer(v) { oldServer = !!v; },
     /** 진짜 모양의 웹 앱 주소(같은 서버): http://127.0.0.1:포트/macros/s/{id}/exec */
     macroUrl: (id) => `${execOrigin}/macros/s/${id}/exec`,
     /** true면 주소를 GET으로 한 번 열 때까지 POST가 실패(구글 "허용" 전) */

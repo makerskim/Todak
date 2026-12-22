@@ -40,13 +40,14 @@ const ACTIONS = {
 
 function route_(body) {
   const a = body.a;
-  const open = a === 'config' || a === 'setup' || a === 'login' || a === 'invite.peek' || a === 'connect.use';
+  const open = a === 'config' || a === 'setup' || a === 'login' || a === 'login.google' || a === 'invite.peek' || a === 'connect.use';
   if (!open && !ACTIONS[a]) return { ok: false, err: 'bad_action' };
   const ready = readyTabs_();
   if (!ready.ok) return ready;
   if (a === 'config') return authConfig();
   if (a === 'setup') return setupFamily(body);
   if (a === 'login') return login(body);
+  if (a === 'login.google') return loginGoogle(body);
   if (a === 'invite.peek') return invitePeek(body);
   if (a === 'connect.use') return connectUse(body);
   const member = memberByKey(body.k);

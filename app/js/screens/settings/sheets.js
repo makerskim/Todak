@@ -72,6 +72,7 @@ export function inviteSheet() {
     body.replaceChildren(head('초대', `${role.v} 권한`),
       h('div', { class: 'inv-link num', 'data-invite-link': '' }, url),
       h('div', { class: 'inv-exp' }, '7일 뒤 만료'),
+      h('div', { class: 'inv-again' }, '참여한 가족은 새 기기에서도 이 링크로'),
       button('cta ink tap', canShare ? '공유' : '복사', async () => {
         if (sending) return; sending = true;
         try {
@@ -149,6 +150,8 @@ const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else 
 /** 이름 창(가운데 뜨는 창): 관계 버튼 9개(3×3, 같은 크기, 마지막 [기타]) + 보일 이름 미리 보기, [기타]면 글 칸 + [나중에|취소][저장] */
 export function nameSheet(cur, { first = false } = {}) {
   const me = store.state.me;
+  // 관계만 있는 이름("엄마")은 지금 아기 이름을 붙인 모양("하준·서아 엄마")으로 보여 줌(저장을 눌러야 바뀜)
+  if (RELATIONS.includes(cur)) cur = relationName(cur);
   const inp = h('input', { class: 'inp', type: 'text', maxlength: '20', 'aria-label': '내 이름', value: cur, autocomplete: 'off', enterkeyhint: 'done' });
   const slot = h('div', { class: 'msgline', role: 'alert' });
   let busy = false, rel = relOf(cur);

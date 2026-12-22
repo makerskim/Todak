@@ -1,4 +1,4 @@
-// 설정(시안 ⑩): 맨 위 내 정보 카드(이름·로그인·권한), 아기, 가족, 기록, 기기(다른 기기에서 열기 · 홈 화면 앱 연결 코드), 계정(로그아웃·바꾸기). 사본이 바뀌면(권한 변경 포함) 다시 그림. 창이 떠 있으면 닫힌 뒤.
+// 설정(시안 ⑩): 맨 위 내 정보 카드(이름·로그인·권한), 아기, 가족, 기록, 기기(홈 화면 앱 연결 코드 · 예비 QR로 열기 = 다른 기기에서 열기 창), 계정(로그아웃·바꾸기). 사본이 바뀌면(권한 변경 포함) 다시 그림. 창이 떠 있으면 닫힌 뒤.
 import { registerScreen, showView } from '../shell.js';
 import * as store from '../store.js';
 import * as outbox from '../outbox.js';
@@ -121,9 +121,10 @@ function render() {
     // 다른 기기: 새 휴대폰·컴퓨터는 링크(QR)로, 같은 휴대폰의 홈 화면 앱은 6자리 코드로
     group('기기'),
     h('div', { class: 'list', 'data-group': '기기' },
-      h('button', { type: 'button', class: 'row', 'data-row': 'open', onclick: () => openLinkSheet() }, h('span', { class: 'ri', html: icon('qr') }), '다른 기기에서 열기', h('span', { class: 'v' }, h('span', { html: chev() }))),
       h('button', { type: 'button', class: 'row', 'data-row': 'code', onclick: makeCode }, h('span', { class: 'ri', html: icon('phone') }), '홈 화면 앱 연결 코드', h('span', { class: 'v' }, liveCode ? '' : '만들기', liveCode ? null : h('span', { html: chev() }))),
-      liveCode ? h('div', { class: 'row code', 'data-code': liveCode.value }, h('b', { class: 'num' }, liveCode.value), h('span', { class: 'v num', 'data-left': '' }, mmss(liveCode.until - now))) : null),
+      liveCode ? h('div', { class: 'row code', 'data-code': liveCode.value }, h('b', { class: 'num' }, liveCode.value), h('span', { class: 'v num', 'data-left': '' }, mmss(liveCode.until - now))) : null,
+      // 예비: 새 기기는 구글로 시작(가족은 초대 링크)으로 들어오면 되고, 이 링크·QR은 그게 안 될 때만
+      h('button', { type: 'button', class: 'row sub', 'data-row': 'open', onclick: () => openLinkSheet() }, h('span', { class: 'ri', html: icon('qr') }), 'QR로 열기', h('span', { class: 'v' }, '예비', h('span', { html: chev() })))),
     group('계정'),
     h('div', { class: 'list', 'data-group': '계정' },
       h('button', { type: 'button', class: 'row', 'data-row': 'logout', onclick: () => leave(true) }, h('span', { class: 'ri', html: icon('logout') }), '로그아웃'),

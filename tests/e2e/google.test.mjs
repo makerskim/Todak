@@ -33,7 +33,7 @@ test('구글 클라이언트 ID가 비어 있으면 구글 버튼 없이 시트 
   } finally { await ctx.close(); }
 });
 
-test('구글로 시트 만들기: 구글 연결 → 시트·서버 → 허용(새 창) → 카카오로 시작 → 아기 추가', async () => {
+test('구글로 시트 만들기: 구글 연결 → 시트·서버 → 허용(새 창) → 구글로 시작(시트 주인 = 관리자) → 아기 추가', async () => {
   const fresh = await startServer(); // 아직 관리자가 없는 새 서버
   const { ctx, page, errors } = await phone();
   try {
@@ -66,7 +66,8 @@ test('구글로 시트 만들기: 구글 연결 → 시트·서버 → 허용(�
     assert.match(code, /^const KAKAO_CLIENT_SECRET = '';$/m);
     const cfg = await page.evaluate(() => window.__gisCfg);
     assert.equal(cfg.client_id, 'test-client.apps.googleusercontent.com');
-    assert.equal(cfg.scope.split(' ').length, 3);
+    assert.equal(cfg.scope.split(' ').length, 4);
+    assert.match(cfg.scope, /userinfo\.email/);
     assert.equal(JSON.parse(await lsGet(page, 'bl.gsetup')).endpoint, execUrl);
     // 허용 전에는 넘어가지 않음 → [확인]은 "허용 필요"
     await btn(page, '확인').click();
@@ -77,11 +78,14 @@ test('구글로 시트 만들기: 구글 연결 → 시트·서버 → 허용(�
     assert.equal(popup.url(), execUrl);
     await popup.getByText('토닥 연결 완료').waitFor();
     await popup.close();
-    // 3초마다 묻다가 답하면 카카오 단계로
-    await page.locator('.gsteps li[aria-current=step]', { hasText: '카카오로 시작' }).waitFor({ timeout: 10000 });
-    await shot(page, 'google-setup-4-kakao.png');
-    await page.locator('.gsetup .kakao').click();
+    // 3초마다 묻다가 답하면 구글로 시작 단계로(만들 때 받은 토큰으로 바로 관리자)
+    await page.locator('.gsteps li[aria-current=step]', { hasText: '구글로 시작' }).waitFor({ timeout: 10000 });
+    await shot(page, 'google-setup-4-start.png');
+    await page.locator('.gsetup [data-login=google]').click();
     await page.waitForSelector('[data-view="baby-edit"]');
+    const me = await page.evaluate(() => JSON.parse(localStorage.getItem('bl.state') || '{}').me);
+    assert.equal(me && me.role, '관리자');
+    assert.equal(me && me.kind, '구글');
     assert.equal(await lsGet(page, 'bl.endpoint'), execUrl);
     assert.equal(await lsGet(page, 'bl.gsetup'), null);
     assert.deepEqual(errors, []);
@@ -107,15 +111,15 @@ test('Apps Script API 스위치가 꺼져 있으면 스위치 켜기 → 다시 
     assert.deepEqual(JSON.parse(await lsGet(page, 'bl.gsetup')), { spreadsheetId: 'sheet-t' });
     off = false;
     await btn(page, '다시 시도').click();
-    // 허용은 이미 된 서버: 바로 카카오 단계
-    await page.locator('.gsteps li[aria-current=step]', { hasText: '카카오로 시작' }).waitFor();
+    // 허용은 이미 된 서버: 바로 구글로 시작 단계
+    await page.locator('.gsteps li[aria-current=step]', { hasText: '구글로 시작' }).waitFor();
     assert.equal(calls.filter((c) => c.key === `POST ${SHEETS}`).length, 1);
     assert.equal(calls.filter((c) => c.key === `POST ${SCRIPT}`).length, 2);
     // 앱을 껐다 켜도 이어서(허용 단계부터, 구글에 다시 보내지 않음)
     const n = calls.length;
     await page.reload();
     await btn(page, '새 기록').click();
-    await page.locator('.gsteps li[aria-current=step]', { hasText: '카카오로 시작' }).waitFor();
+    await page.locator('.gsteps li[aria-current=step]', { hasText: '구글로 시작' }).waitFor();
     assert.equal(calls.length, n);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); await fresh.close(); }

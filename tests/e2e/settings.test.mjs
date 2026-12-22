@@ -80,7 +80,7 @@ test('설정 화면: 맨 위 내 정보 카드(이름·권한·로그인), 그�
   assert.equal(await sheetLink.getAttribute('target'), '_blank');
   assert.equal(await sheetLink.locator('.v').innerText(), '열기');
   assert.equal(await page.locator('[data-row=siri] .v').innerText(), '설정');
-  assert.deepEqual(await page.locator('[data-group="기기"] .row').evaluateAll((els) => els.map((e) => e.textContent.trim())), ['다른 기기에서 열기', '홈 화면 앱 연결 코드만들기']);
+  assert.deepEqual(await page.locator('[data-group="기기"] .row').evaluateAll((els) => els.map((e) => e.textContent.trim())), ['홈 화면 앱 연결 코드만들기', 'QR로 열기예비']);
   assert.deepEqual(await page.locator('[data-group="계정"] .row').evaluateAll((els) => els.map((e) => [[...e.childNodes].find((n) => n.nodeType === 3).textContent, !!e.querySelector('.ri svg')])), [['로그아웃', true], ['다른 기록으로 바꾸기', true]]);
   assert.equal(await page.locator('[data-row=name] .v').innerText(), '엄마');
   void dad;
@@ -359,7 +359,10 @@ test('내 이름: 바뀌고 가족 줄에도, 옛 기록의 기록한 사람은 
   await gotoSettings(page);
   await page.locator('[data-row=name]').click();
   const inp = sheet(page).getByLabel('내 이름');
-  assert.equal(await inp.inputValue(), '아빠');
+  // 관계만 있는 이름은 아기 이름을 붙인 모양으로 미리 보임
+  const full = await inp.inputValue();
+  assert.match(full, / 아빠$/);
+  assert.notEqual(full, '아빠');
   // 관계 버튼 9개: 3칸 × 3줄, 모두 같은 크기, 마지막은 [기타](누르면 글 칸)
   const rels = sheet(page).locator('.relgrid [data-rel]');
   assert.deepEqual(await rels.allInnerTexts(), ['아빠', '엄마', '할머니', '할아버지', '이모', '삼촌', '고모', '도우미', '기타']);
@@ -367,7 +370,7 @@ test('내 이름: 바뀌고 가족 줄에도, 옛 기록의 기록한 사람은 
   assert.equal(new Set(boxes.map((b) => b[0] + 'x' + b[1])).size, 1, '같은 크기 ' + JSON.stringify(boxes));
   assert.equal(new Set(boxes.map((b) => b[2])).size, 3, '세 줄');
   assert.equal(await inp.isVisible(), false, '관계를 고르면 글 칸 없이 미리 보기');
-  assert.equal(await sheet(page).locator('.nprev b').innerText(), '아빠');
+  assert.equal(await sheet(page).locator('.nprev b').innerText(), full);
   await sheet(page).locator('[data-rel="기타"]').click();
   assert.equal(await inp.isVisible(), true);
   assert.equal(await inp.inputValue(), '');
