@@ -1,4 +1,4 @@
-// 처음 시작: 새 기록 → 시트 주소 → 카카오 → 기록 이름 → 아기 추가
+// 처음 시작: 새 기록 → 시트 주소 → 카카오 → (바로 관리자) → 아기 추가
 import { h } from '../ui/dom.js';
 import { icon, appIcon, brand } from '../ui/icons.js';
 import { registerScreen, showView } from '../shell.js';
@@ -27,16 +27,18 @@ function mountSetup(el, params = {}) {
 
   let title, f, cta, onGo;
   if (params.code) {
-    title = '기록 이름';
-    f = field('기록 이름', { placeholder: '예: 토닥이네', maxlength: '30' });
-    cta = '시작';
-    onGo = async () => {
-      const name = f.input.value.trim();
-      if (!name) { say('기록 이름 필요'); busy = false; return; }
-      await auth.completeSetup(params.code, name);
+    // 카카오에서 돌아오면 이름을 묻지 않고 바로 기록을 만든다(시트 이름이 곧 기록 이름).
+    el.append(h('div', { class: 'login setup' },
+      h('div', { class: 'hero sm', html: appIcon() }),
+      h('h3', {}, '준비 중'), err,
+      h('button', { type: 'button', class: 'lnk', onclick: () => showView('login') }, '처음으로')));
+    run(async () => {
+      await auth.completeSetup(params.code, '');
       showView('baby-edit');
-    };
-  } else {
+    })();
+    return;
+  }
+  {
     title = '새 기록';
     f = field('시트 주소', { placeholder: 'https://script.google.com/…/exec', inputmode: 'url' });
     cta = '카카오로 시작';
@@ -55,7 +57,7 @@ function mountSetup(el, params = {}) {
     h('div', { class: 'hero sm', html: appIcon() }),
     h('h3', {}, title),
     f.el, err,
-    h('button', { type: 'button', class: params.code ? 'cta' : 'kakao tap', onclick: go, html: params.code ? cta : brand('kakao') + cta })));
+    h('button', { type: 'button', class: 'kakao tap', onclick: go, html: brand('kakao') + cta })));
 }
 
 registerScreen('setup', { mount: mountSetup });
