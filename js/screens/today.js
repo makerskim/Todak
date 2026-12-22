@@ -64,6 +64,9 @@ function render(replay = false) {
   const babies = visibleBabies();
   const records = store.list();
   body.classList.toggle('one', babies.length < 2);
+  // 이름 칸 폭: 가장 긴 이름이 다 보이게(글자당 14px, 6자까지). "김시영"이 "김..."으로 잘리지 않게
+  const longest = Math.max(2, ...babies.map((b) => [...String(b.name || '')].length));
+  body.style.setProperty('--nmw', `${Math.min(6, longest) * 14 + 2}px`);
   if (both) {
     if (filter && !babies.some((b) => b.id === filter)) filter = null;
     const ids = new Set(babies.filter((b) => !filter || b.id === filter).map((b) => b.id));

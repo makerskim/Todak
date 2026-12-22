@@ -7,7 +7,7 @@
 .toast{left:0;right:0;margin-inline:auto;width:min(560px,calc(100% - 24px))}
 
 /* 설정·아기·시리·로그인·처음 만들기: 가운데, 최대 640px */
-.view[data-view=settings]>.pg,.view[data-view=baby-edit]>.pg,.view[data-view=siri]>.pg{width:100%;max-width:640px;margin-inline:auto}
+.view[data-view=settings]>.pg,.view[data-view=baby-edit]>.pg,.view[data-view=siri]>.pg,.view[data-view=buttons]>.pg{width:100%;max-width:640px;margin-inline:auto}
 .view[data-view=login]>.login,.view[data-view=invite]>.login,.view[data-view=setup]>.login{width:100%;max-width:640px;margin-inline:auto}
 .view[data-view=today]>.pg,.view[data-view=stats]>.pg{width:100%;max-width:640px;margin-inline:auto}
 .view[data-view=stats]>.pg{max-width:1200px}
@@ -28,7 +28,7 @@
 .pf .bsub{font-size:13px}
 .pf .ibtn{margin-left:auto;background:var(--well);box-shadow:none;width:40px;height:40px;align-self:flex-start}
 .tcard.live .pf .ava{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--c);animation:ring 2s ease-in-out infinite}
-.pf.big{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:16px;padding:4px 0}
+.pf.big{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:16px;padding:4px 0}
 .pf.big .ibtn{position:absolute;right:0;top:0}
 .pf.big .bn{font-size:30px}
 .pf.big .bsub{font-size:15px;margin-top:6px}
@@ -141,4 +141,14 @@
 }
 @media (min-width:1100px){
 .sbody{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* 컴퓨터 화면(크롬, 폭 1200 이상): 휴대폰처럼 아래에 붙은 긴 창 대신 가운데 대화 상자(폭 520, 높이는 화면의 85%까지, 안쪽만 스크롤).
+   화면들은 읽기 좋은 폭의 가운데 기둥: 설정·하위 화면 680, 오늘·통계 1200 */
+@media (min-width:1200px){
+.sheet{top:0;bottom:0;height:fit-content;margin-block:auto;max-height:min(85dvh,860px);width:min(520px,calc(100% - 64px));border-radius:28px;padding:24px 28px 28px;box-shadow:0 24px 64px -16px rgba(0,0,0,.4);scrollbar-width:thin}
+.sheet>.grab{display:none}
+.sheet.dlg{width:min(400px,calc(100% - 64px))}
+.view[data-view=settings]>.pg,.view[data-view=baby-edit]>.pg,.view[data-view=siri]>.pg,.view[data-view=buttons]>.pg{max-width:680px}
+.view[data-view=login]>.login,.view[data-view=invite]>.login,.view[data-view=setup]>.login{max-width:520px}
 }

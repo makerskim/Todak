@@ -211,7 +211,7 @@ export function nightSheet({ start, end }) {
   const slot = h('div', { class: 'msgline', role: 'alert' });
   const labels = () => [`시작 ${val.s}`, `끝 ${val.e}`];
   const paint = () => { [...segEl.children].forEach((b, i) => { b.textContent = labels()[i]; }); };
-  const s = sheet(null, h('div', {}, head('밤잠', '시작 시각이 이 안이면 밤잠'), segEl, wheelEl, slot,
+  const s = sheet(null, h('div', {}, head('밤잠 시간', '이 시간에 시작한 수면 = 밤잠, 나머지 = 낮잠 (통계에서 나눠 보여줌)'), segEl, wheelEl, slot,
     button('cta ink tap', '저장', async () => {
       if (busy) return; busy = true;
       try {

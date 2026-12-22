@@ -42,6 +42,9 @@
 .sheet.dlg{animation:dlgIn .35s cubic-bezier(.34,1.56,.64,1)}
 @keyframes dlgIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
 .sheet.closing{animation:sheetDown .35s cubic-bezier(.32,.72,0,1) forwards}
+/* 컴퓨터 화면(폭 1200 이상): 창은 가운데 대화 상자라 아래에서 올라오지 않고 살짝 커지며 나타남 */
+@keyframes dlgOut{to{opacity:0;transform:scale(.96)}}
+@media (min-width:1200px){.sheet{animation:dlgIn .3s cubic-bezier(.32,.72,0,1)}.sheet.closing{animation:dlgOut .2s ease forwards}}
 .scrim.closing{animation:fadeOut .3s ease forwards}
 .play .dr{stroke-dasharray:1;animation:draw 1s cubic-bezier(.4,0,.2,1) both;animation-delay:var(--d,0s)}
 .play .pp{transform-box:fill-box;transform-origin:center;animation:pop .4s cubic-bezier(.34,1.56,.64,1) both;animation-delay:var(--d,0s)}

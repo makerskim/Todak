@@ -36,6 +36,24 @@ start();
 if (getKey()) auth.resume();
 else if (ret) handleReturn(ret);
 
+// 새 버전 받기: 새 서비스 워커가 자리를 잡으면(controllerchange) 한 번 새로고침해 옛 화면이 남지 않게.
+// 처음 설치(이전 워커 없음)는 새로고침하지 않음. 창·입력 중이면 다음에 앱을 다시 볼 때 새로고침.
+// 앱을 다시 볼 때마다(visibilitychange → visible) 새 버전이 있는지 확인.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('서비스 워커 등록 실패', e));
+  const sw = navigator.serviceWorker;
+  const hadController = !!sw.controller;
+  let reloaded = false, pending = false;
+  const busy = () => !!document.querySelector('.sheet, .scrim') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+  const reload = () => { if (reloaded) return; reloaded = true; location.reload(); };
+  sw.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    if (busy()) pending = true; else reload();
+  });
+  sw.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (pending && !busy()) { reload(); return; }
+      if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
+    });
+  }).catch((e) => console.warn('서비스 워커 등록 실패', e));
 }
