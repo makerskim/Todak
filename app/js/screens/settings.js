@@ -1,4 +1,4 @@
-// 설정(시안 ⑩): 아기, 가족, 기록, 기기(다른 기기에서 열기 · 홈 화면 앱 연결 코드), 내 정보. 사본이 바뀌면(권한 변경 포함) 다시 그림. 창이 떠 있으면 닫힌 뒤.
+// 설정(시안 ⑩): 맨 위 내 정보 카드(이름·로그인·권한), 아기, 가족, 기록, 기기(다른 기기에서 열기 · 홈 화면 앱 연결 코드), 계정(로그아웃·바꾸기). 사본이 바뀌면(권한 변경 포함) 다시 그림. 창이 떠 있으면 닫힌 뒤.
 import { registerScreen, showView } from '../shell.js';
 import * as store from '../store.js';
 import * as outbox from '../outbox.js';
@@ -28,6 +28,22 @@ const group = (label, action, style) => h('div', { class: 'gl', style }, label, 
 const link = (label, fn) => h('button', { type: 'button', onclick: fn }, label);
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
+/** 로그인 종류: 서버가 알려 주면 그대로, 아니면 id 앞부분(google: / kakao:) */
+export const kindOf = (m) => (m && m.kind === '구글') || /^google:/.test((m && m.id) || '') ? '구글' : '카카오';
+
+// 맨 위 내 정보 카드: 첫 글자 동그라미(로그인 표시) · 이름(누르면 이름 창) · "관리자 · 카카오로 로그인"
+function meCard() {
+  const m = me();
+  const name = (m && m.name) || '';
+  const k = kindOf(m);
+  return h('button', { type: 'button', class: 'mecard tap', 'data-row': 'name', 'data-group': '내 정보', onclick: () => nameSheet(name) },
+    h('span', { class: 'person big' }, [...name][0] || '·', h('span', { class: 'mk' + (k === '구글' ? ' g' : ''), 'data-kind': k === '구글' ? 'google' : 'kakao', html: brand(k === '구글' ? 'google' : 'kakao') })),
+    h('span', { class: 'mi' },
+      h('b', { class: 'v' }, name || '이름 정하기'),
+      h('small', {}, `${role()} · ${k}로 로그인`)),
+    h('span', { class: 'edit' }, '수정'));
+}
+
 function babyRow(b, now) {
   const sub = h('span', { class: 'v num' }, `${b.sex} · D+${dPlus(b.birth, now)}`, canWrite() ? h('span', { html: chev() }) : null);
   const kids = [ava(b, schedule), h('span', { class: 'nm' }, b.name), b.hidden ? h('span', { class: 'tag hid' }, '숨김') : null, sub];
@@ -41,7 +57,7 @@ function memberRow(m) {
   const admin = isAdmin();
   const self = me() && m.id === me().id;
   const kids = [
-    h('span', { class: 'person' }, [...m.name][0] || '·', h('span', { class: 'mk', html: brand('kakao') })),
+    h('span', { class: 'person' }, [...m.name][0] || '·', h('span', { class: 'mk' + (kindOf(m) === '구글' ? ' g' : ''), 'data-kind': kindOf(m) === '구글' ? 'google' : 'kakao', html: brand(kindOf(m) === '구글' ? 'google' : 'kakao') })),
     h('span', { class: 'nm' }, m.name),
     h('span', { class: 'v' }, h('span', { class: 'tag' + (m.role === '관리자' ? ' own' : '') }, m.role), admin ? h('span', { html: chev() }) : null),
   ];
@@ -86,7 +102,8 @@ function render() {
 
   root.replaceChildren(h('div', { class: 'pg' },
     h('div', { class: 'top' }, h('h3', {}, '설정')),
-    group('아기', canWrite() ? link('추가', () => showView('baby-edit')) : null, 'margin-top:0'),
+    meCard(),
+    group('아기', canWrite() ? link('추가', () => showView('baby-edit')) : null),
     h('div', { class: 'list', 'data-group': '아기' }, babies.map((b) => babyRow(b, now))),
     group('가족', isAdmin() ? link('초대', () => inviteSheet()) : null),
     h('div', { class: 'list', 'data-group': '가족' }, family.map(memberRow)),
@@ -107,9 +124,8 @@ function render() {
       h('button', { type: 'button', class: 'row', 'data-row': 'open', onclick: () => openLinkSheet() }, h('span', { class: 'ri', html: icon('qr') }), '다른 기기에서 열기', h('span', { class: 'v' }, h('span', { html: chev() }))),
       h('button', { type: 'button', class: 'row', 'data-row': 'code', onclick: makeCode }, h('span', { class: 'ri', html: icon('phone') }), '홈 화면 앱 연결 코드', h('span', { class: 'v' }, liveCode ? '' : '만들기', liveCode ? null : h('span', { html: chev() }))),
       liveCode ? h('div', { class: 'row code', 'data-code': liveCode.value }, h('b', { class: 'num' }, liveCode.value), h('span', { class: 'v num', 'data-left': '' }, mmss(liveCode.until - now))) : null),
-    group('내 정보'),
-    h('div', { class: 'list', 'data-group': '내 정보' },
-      h('button', { type: 'button', class: 'row', 'data-row': 'name', onclick: () => nameSheet((me() && me().name) || '') }, h('span', { class: 'ri', html: icon('user') }), '내 이름', h('span', { class: 'v strong' }, (me() && me().name) || '', h('span', { html: chev() }))),
+    group('계정'),
+    h('div', { class: 'list', 'data-group': '계정' },
       h('button', { type: 'button', class: 'row', 'data-row': 'logout', onclick: () => leave(true) }, h('span', { class: 'ri', html: icon('logout') }), '로그아웃'),
       h('button', { type: 'button', class: 'row', 'data-row': 'switch', onclick: () => leave(false) }, h('span', { class: 'ri', html: icon('swap') }), '다른 기록으로 바꾸기'))));
 }

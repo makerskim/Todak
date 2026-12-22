@@ -53,14 +53,18 @@ async function bigJpeg(page) {
 }
 const saves = (page) => { const out = []; page.on('request', (r) => { if (r.method() !== 'POST') return; try { const b = JSON.parse(r.postData()); if (b.a === 'baby.save') out.push(b); } catch {} }); return out; };
 
-test('설정 화면: 그룹 5개, 아기 줄(남아 · D+49), 가족 줄과 권한 태그, 기록 줄, 내 정보', async () => {
+test('설정 화면: 맨 위 내 정보 카드(이름·권한·로그인), 그룹 5개, 아기 줄(남아 · D+49), 가족 줄과 권한 태그, 기록 줄, 계정', async () => {
   const { fam } = await boot();
   const dad = await joinAs(srv, fam.k, '기록', { id: 1002, nickname: '아빠' });
   await joinAs(srv, fam.k, '보기', { id: 1003, nickname: '할머니' });
   const { page, errors } = await phone(fam.k);
   await gotoSettings(page);
   const labels = await page.locator('[data-view=settings] .gl').evaluateAll((els) => els.map((e) => e.firstChild.textContent.trim()));
-  assert.deepEqual(labels, ['아기', '가족', '기록', '기기', '내 정보']);
+  assert.deepEqual(labels, ['아기', '가족', '기록', '기기', '계정']);
+  // 맨 위 내 정보 카드: 설정 제목 바로 아래
+  assert.equal(await page.locator('[data-view=settings] .top + .mecard[data-row=name]').count(), 1);
+  assert.equal(await page.locator('.mecard .mi small').innerText(), '관리자 · 카카오로 로그인');
+  assert.equal(await page.locator('.mecard [data-kind=kakao] svg').count(), 1);
   assert.equal(await page.locator('[data-view=settings] .top h3').innerText(), '설정');
   assert.equal(await babyRow(page, '하준').locator('.v').innerText(), '남아 · D+49');
   assert.equal(await babyRow(page, '서아').locator('.v').innerText(), '여아 · D+49');
@@ -77,7 +81,7 @@ test('설정 화면: 그룹 5개, 아기 줄(남아 · D+49), 가족 줄과 권�
   assert.equal(await sheetLink.locator('.v').innerText(), '열기');
   assert.equal(await page.locator('[data-row=siri] .v').innerText(), '설정');
   assert.deepEqual(await page.locator('[data-group="기기"] .row').evaluateAll((els) => els.map((e) => e.textContent.trim())), ['다른 기기에서 열기', '홈 화면 앱 연결 코드만들기']);
-  assert.deepEqual(await page.locator('[data-group="내 정보"] .row').evaluateAll((els) => els.map((e) => [[...e.childNodes].find((n) => n.nodeType === 3).textContent, !!e.querySelector('.ri svg')])), [['내 이름', true], ['로그아웃', true], ['다른 기록으로 바꾸기', true]]);
+  assert.deepEqual(await page.locator('[data-group="계정"] .row').evaluateAll((els) => els.map((e) => [[...e.childNodes].find((n) => n.nodeType === 3).textContent, !!e.querySelector('.ri svg')])), [['로그아웃', true], ['다른 기록으로 바꾸기', true]]);
   assert.equal(await page.locator('[data-row=name] .v').innerText(), '엄마');
   void dad;
   await noHScroll(page);
@@ -356,6 +360,17 @@ test('내 이름: 바뀌고 가족 줄에도, 옛 기록의 기록한 사람은 
   await page.locator('[data-row=name]').click();
   const inp = sheet(page).getByLabel('내 이름');
   assert.equal(await inp.inputValue(), '아빠');
+  // 관계 버튼 9개: 3칸 × 3줄, 모두 같은 크기, 마지막은 [기타](누르면 글 칸)
+  const rels = sheet(page).locator('.relgrid [data-rel]');
+  assert.deepEqual(await rels.allInnerTexts(), ['아빠', '엄마', '할머니', '할아버지', '이모', '삼촌', '고모', '도우미', '기타']);
+  const boxes = await rels.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.top)]; }));
+  assert.equal(new Set(boxes.map((b) => b[0] + 'x' + b[1])).size, 1, '같은 크기 ' + JSON.stringify(boxes));
+  assert.equal(new Set(boxes.map((b) => b[2])).size, 3, '세 줄');
+  assert.equal(await inp.isVisible(), false, '관계를 고르면 글 칸 없이 미리 보기');
+  assert.equal(await sheet(page).locator('.nprev b').innerText(), '아빠');
+  await sheet(page).locator('[data-rel="기타"]').click();
+  assert.equal(await inp.isVisible(), true);
+  assert.equal(await inp.inputValue(), '');
   await inp.fill('   ');
   await btn(sheet(page), '저장').click();
   await sheet(page).locator('.msgline', { hasText: '이름 확인 필요' }).waitFor();
@@ -691,7 +706,7 @@ test('버튼 추가: 터미타임(시간) → 홈 맨 뒤 → 시작(오늘 목�
   await btn(card.locator('.now[data-item="터미타임"]'), '종료').click();
   const doneRow = card.locator('.now.done[data-item="터미타임"]');
   await doneRow.waitFor();
-  assert.match(await doneRow.locator('.lab').innerText(), /^터미타임\s*\d\d:\d\d – \d\d:\d\d$/);
+  assert.match(await doneRow.locator('.lab').innerText(), /^터미타임\s*(어제 )?\d\d:\d\d – \d\d:\d\d$/); // 자정 넘으면 "어제"
   assert.equal(await doneRow.locator('.val').innerText(), '20분');
   const rec = await until(async () => (await pull(fam.k)).records.find((r) => r.item === '터미타임' && r.end !== null && !r.deleted));
   assert.equal(rec.babyId, babies[0].id);

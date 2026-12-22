@@ -146,20 +146,27 @@ const relOf = (name) => RELATIONS.find((r) => name === r || name.endsWith(' ' + 
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* 저장 못 함 */ } };
 
-/** 이름 창(가운데 뜨는 창): 관계 칩([직접 입력] 포함) + 글 칸(미리 보기 겸 직접 입력) + [나중에|취소][저장] */
+/** 이름 창(가운데 뜨는 창): 관계 버튼 9개(3×3, 같은 크기, 마지막 [기타]) + 보일 이름 미리 보기, [기타]면 글 칸 + [나중에|취소][저장] */
 export function nameSheet(cur, { first = false } = {}) {
   const me = store.state.me;
   const inp = h('input', { class: 'inp', type: 'text', maxlength: '20', 'aria-label': '내 이름', value: cur, autocomplete: 'off', enterkeyhint: 'done' });
   const slot = h('div', { class: 'msgline', role: 'alert' });
   let busy = false, rel = relOf(cur);
-  const chips = [...RELATIONS, '직접 입력'].map((r) => h('button', { type: 'button', class: 'tap', 'data-rel': r, onclick: () => pick(r) }, r));
-  const paint = () => chips.forEach((c) => { const on = rel ? c.dataset.rel === rel : c.dataset.rel === '직접 입력' && document.activeElement === inp; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', String(on)); });
+  let other = !rel && !!cur; // [기타]: 글 칸에 직접 씀
+  const chips = [...RELATIONS, '기타'].map((r) => h('button', { type: 'button', class: 'tap', 'data-rel': r, onclick: () => pick(r) }, r));
+  const prev = h('div', { class: 'nprev', 'aria-live': 'polite' });
+  const field = h('div', { class: 'nfield' }, inp);
+  const paint = () => {
+    chips.forEach((c) => { const on = c.dataset.rel === '기타' ? other : c.dataset.rel === rel; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', String(on)); });
+    field.hidden = !other;
+    prev.hidden = other || !inp.value;
+    prev.replaceChildren(h('small', {}, '가족에게 보일 이름'), h('b', {}, inp.value));
+  };
   function pick(r) {
-    if (r === '직접 입력') { rel = ''; inp.value = ''; inp.focus(); } else { rel = r; inp.value = relationName(r); }
-    slot.textContent = ''; paint();
+    if (r === '기타') { other = true; rel = ''; inp.value = ''; paint(); inp.focus(); } else { other = false; rel = r; inp.value = relationName(r); paint(); }
+    slot.textContent = '';
   }
   inp.addEventListener('input', () => { rel = relOf(inp.value.trim()); paint(); });
-  inp.addEventListener('focus', paint);
   const save = async () => {
     const name = inp.value.trim();
     if (!name) { slot.textContent = ERR.bad_name; return; }
@@ -175,7 +182,7 @@ export function nameSheet(cur, { first = false } = {}) {
   };
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
   const s = sheet(null, h('div', { class: 'namesh' }, head(first ? '가족에게 보일 이름' : '내 이름', '아기와의 관계'),
-    h('div', { class: 'chips rel', role: 'group', 'aria-label': '관계' }, chips), inp, slot,
+    h('div', { class: 'relgrid', role: 'group', 'aria-label': '관계' }, chips), prev, field, slot,
     h('div', { class: 'row2' }, button('cta soft tap', first ? '나중에' : '취소', () => s.close()), button('cta ink tap', '저장', save))));
   s.el.classList.add('dlg', 'namedlg');
   paint();

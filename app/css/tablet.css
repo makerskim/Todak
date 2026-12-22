@@ -25,13 +25,16 @@
 .pf .ava{width:var(--pz);height:var(--pz)}
 .pf .ava .ph0 svg{width:42%;height:42%}
 .pf .bn{font-size:var(--nz);white-space:nowrap}
-.pf .bsub{font-size:13px}
+.pf .bsub{font-size:15px;margin-top:4px}
+.pf .bsub b{font-size:17px}
+.pf .bn{letter-spacing:-.02em;line-height:1.15}
 .pf .ibtn{margin-left:auto;background:var(--well);box-shadow:none;width:40px;height:40px;align-self:flex-start}
 .tcard.live .pf .ava{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--c);animation:ring 2s ease-in-out infinite}
-.pf.big{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:16px;padding:4px 0}
+.pf.big{flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:4px 0}
+.pf.big .bsub{justify-content:center}
 .pf.big .ibtn{position:absolute;right:0;top:0}
-.pf.big .bn{font-size:30px}
-.pf.big .bsub{font-size:15px;margin-top:6px}
+.pf.big .bn{font-size:var(--nz)}
+.pf.big .bsub{font-size:16px;margin-top:6px}
 /* 진행 중 · 최근 기록 칸(진행 중이 여럿이면 .lvw 안에 위아래로) */
 .lvw{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--lvg,8px)}
 .lv{border-radius:20px;background:var(--tint);min-height:0;min-width:0;position:relative}
