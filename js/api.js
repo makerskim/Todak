@@ -17,7 +17,7 @@ export function getEndpoint() { return endpoint; }
 export function setKey(k) {
   key = k || null;
   const s = ls();
-  if (s) { if (key) s.setItem('bl.key', key); else s.removeItem('bl.key'); }
+  try { if (s) { if (key) s.setItem('bl.key', key); else s.removeItem('bl.key'); } } catch { /* 자리가 없으면 이번 실행 동안만 메모리에 */ }
 }
 export function getKey() {
   if (key === null) { const s = ls(); key = (s && s.getItem('bl.key')) || null; }

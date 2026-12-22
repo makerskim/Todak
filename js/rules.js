@@ -5,9 +5,10 @@ const MIN = 60e3, H = 3600e3, DAY = 24 * H;
 const TIMED = ['분유', '모유', '수면'];
 const AUTO_END = { '모유': '수면', '수면': '모유' };
 const DUP_WINDOW_MS = 120000;
-const OVERDUE_MIN = { '분유': 60, '모유': 60, '수면': 480 };
 const MAX_RANGE_MS = 16 * H;
 
+// 기록한 사람이 같은지: 시리가 붙인 "(시리)"는 떼고 견줌(서버 sameOwner_와 같음)
+const owner = (by) => String(by ?? '').replace(/\(시리\)$/, '');
 const isOpen = (r, babyId, item) => !r.deleted && r.babyId === babyId && r.item === item && r.end === null;
 
 export function localToggle(records, { babyId, item, at, newId, by }) {
@@ -16,7 +17,7 @@ export function localToggle(records, { babyId, item, at, newId, by }) {
   const open = records.find((r) => isOpen(r, babyId, item));
   if (open) {
     if (at <= open.start) return { rec: open, ended: [] };
-    if (at - open.start < DUP_WINDOW_MS && open.by !== by) return { rec: open, ended: [] };
+    if (at - open.start < DUP_WINDOW_MS && owner(open.by) !== owner(by)) return { rec: open, ended: [] };
     return { rec: { ...open, end: at, updated: at }, ended: [] };
   }
   const already = records.find((r) => !r.deleted && r.babyId === babyId && r.item === item && r.end === at);
@@ -33,12 +34,6 @@ export function localToggle(records, { babyId, item, at, newId, by }) {
   return { created, rec: created, ended };
 }
 
-export function overdue(rec, now) {
-  const lim = OVERDUE_MIN[rec.item];
-  if (!lim || rec.deleted || rec.end !== null) return false;
-  return now - rec.start >= lim * MIN;
-}
-
 export const validRange = (start, end) => end >= start && end - start <= MAX_RANGE_MS;
 
 // 시간 바퀴의 시:분을 baseMs 가 속한 한국 날짜에 붙인다. after 보다 앞이면 다음 날.
@@ -48,4 +43,4 @@ export function wheelToMs(baseMs, hh, mm, { after } = {}) {
   return ms;
 }
 
-export { TIMED, OVERDUE_MIN };
+export { TIMED };

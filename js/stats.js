@@ -84,12 +84,13 @@ export function feedStats(records, babyId, from, to) {
   };
 }
 
-// 끝난 수면만. 밤잠 = 시작 시각이 밤 구간 안. longestNightMin = 밤잠이 있는 날들의 '그날 가장 긴 밤잠' 평균.
+// 밤잠·낮잠은 끝난 수면만. 밤잠 = 시작 시각이 밤 구간 안. longestNightMin = 밤잠이 있는 날들의 '그날 가장 긴 밤잠' 평균.
+// 잔 시간(하루 평균·하루 최대)은 opts.now를 주면 진행 중인 수면도 지금까지 셈(오늘 시계 daySummary와 같은 규칙).
 export function sleepStats(records, babyId, from, to, opts = {}) {
   const night = opts.night || NIGHT;
   const days = daysIn(from, to);
   const closed = live(records, babyId).filter((r) => r.item === '수면' && r.end !== null && inRange(r, from, to));
-  const total = sleepMinIn(records, babyId, from, to);
+  const total = sleepMinIn(records, babyId, from, to, opts.now);
   const perDayLongest = new Map();
   let napCount = 0, napMs = 0, nightMax = 0;
   for (const r of closed) {
@@ -101,7 +102,7 @@ export function sleepStats(records, babyId, from, to, opts = {}) {
   }
   return {
     dailyMin: Math.round(total / days),
-    maxMin: Math.max(0, ...daily(records, babyId, from, to, 'sleep').map((p) => p.value)),
+    maxMin: Math.max(0, ...daily(records, babyId, from, to, 'sleep', opts.now).map((p) => p.value)),
     nightMaxMin: Math.round(nightMax),
     longestNightMin: Math.round(mean([...perDayLongest.values()])),
     napCount: r1(napCount / days),
@@ -156,15 +157,15 @@ export function valueDays(records, babyId, item, from, to) {
   return [...by].map(([day, value]) => ({ day, value }));
 }
 
-// metric: ml | feeds | breast(분) | sleep(분) | pee | poo | diapers
-function dayValue(records, babyId, day, metric) {
+// metric: ml | feeds | breast(분) | sleep(분, now를 주면 진행 중인 수면도 지금까지) | pee | poo | diapers
+function dayValue(records, babyId, day, metric, now) {
   const end = day + DAY;
   const rs = live(records, babyId).filter((r) => inRange(r, day, end));
   switch (metric) {
     case 'ml': return rs.filter((r) => ML_ITEMS.includes(r.item)).reduce((s, r) => s + (typeof r.ml === 'number' ? r.ml : 0), 0);
     case 'feeds': return rs.filter((r) => FEEDS.includes(r.item)).length;
     case 'breast': return Math.round(rs.filter((r) => r.item === '모유' && r.end !== null).reduce((s, r) => s + (r.end - r.start), 0) / MIN);
-    case 'sleep': return Math.round(sleepMinIn(records, babyId, day, end));
+    case 'sleep': return Math.round(sleepMinIn(records, babyId, day, end, now));
     case 'pee': return rs.filter((r) => r.item === '소변').length;
     case 'poo': return rs.filter((r) => r.item === '대변').length;
     case 'diapers': return rs.filter((r) => r.item === '소변' || r.item === '대변').length;
@@ -172,7 +173,7 @@ function dayValue(records, babyId, day, metric) {
   }
 }
 
-export function daily(records, babyId, from, to, metric) {
+export function daily(records, babyId, from, to, metric, now) {
   const by = new Map();
   for (const r of live(records, babyId)) { const d = dayStart(r.start); (by.get(d) || by.set(d, []).get(d)).push(r); }
   const none = [], out = [];
@@ -180,7 +181,7 @@ export function daily(records, babyId, from, to, metric) {
     const rs = by.get(d) || none;
     // 수면은 전날에 시작해 넘어오는 것까지(24시간을 넘는 수면은 없다고 봄)
     const src = metric === 'sleep' ? rs.concat(by.get(d - DAY) || none) : rs;
-    out.push({ day: d, value: dayValue(src, babyId, d, metric) });
+    out.push({ day: d, value: dayValue(src, babyId, d, metric, now) });
   }
   return out;
 }
@@ -209,7 +210,7 @@ export function daySummary(records, babyId, day, now) {
   const rs = live(records, babyId).filter((r) => inRange(r, day, end));
   return {
     feedMl: dayValue(records, babyId, day, 'ml'),
-    sleepMin: Math.round(sleepMinIn(records, babyId, day, end, now)),
+    sleepMin: dayValue(records, babyId, day, 'sleep', now),
     pee: rs.filter((r) => r.item === '소변').length,
     poo: rs.filter((r) => r.item === '대변').length,
     diapers: rs.filter((r) => r.item === '소변' || r.item === '대변').length,

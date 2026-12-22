@@ -1,4 +1,8 @@
-// 휴대폰 안의 기록 사본. 바뀔 때마다 localStorage(bl.state)에 저장하고 구독자에게 알림.
+// 휴대폰 안의 기록 사본. 화면은 메모리의 state를 바로(동기로) 읽는다.
+// 저장: 기록은 IndexedDB(records-db.js, 바뀐 것만 뒤에서), 나머지(아기·가족·설정·나·받은 시각·held)는 localStorage(bl.state).
+// IndexedDB가 없거나 열리지 않으면 예전처럼 기록도 bl.state에 둔다. 저장이 실패하면 onSaveError로 알림(화면이 "저장 공간 부족").
+import { openRecordDb } from './records-db.js';
+
 const KEY = 'bl.state';
 const listeners = new Set();
 const ls = () => (typeof localStorage !== 'undefined' ? localStorage : null);
@@ -12,33 +16,152 @@ function notify() { for (const fn of [...listeners]) fn(state); }
 let settingsFilter = (s) => s;
 export function setSettingsFilter(fn) { settingsFilter = typeof fn === 'function' ? fn : (s) => s; }
 
+// 기록 저장소: undefined = 아직 안 정함, null = 없음(bl.state에 같이 저장)
+let backend;
+const db = () => { if (backend === undefined) backend = openRecordDb(); return backend; };
+/** 시험용: 기록 저장소 바꾸기({getAll, write, clear} 또는 null) */
+export function setRecordBackend(b) { backend = b; }
+
+let onSaveError = null;
+/** 저장 실패(저장 공간 부족 등)를 알릴 함수 */
+export function setOnSaveError(fn) { onSaveError = typeof fn === 'function' ? fn : null; }
+export function saveFailed(e) { if (onSaveError) onSaveError(e); }
+
+const dirty = new Set();   // 아직 저장소에 안 쓴 기록 id(지워진 것도)
+const touched = new Set(); // 저장소를 읽는 동안 바뀐 id: 읽어 온 옛 것으로 덮지 않음
+let reading = false;
+let lost = false;          // 기록 저장이 실패함: 다음 시작 때 전부 다시 받도록 받은 시각을 0으로 저장
+let gen = 0;
+let loading = Promise.resolve();
+let writing = null;
+let shrink = false;        // 예전 사본을 옮기는 중: 다 쓰면 bl.state에서 기록을 뺌
+
+const fromServer = new Set(); // 지금 사본이 서버가 찍은 것(받아오기·보내기 답)인 id: 이것끼리만 바뀐시각을 견줌(휴대폰 시계와 섞지 않게)
+
+function mark(id) { dirty.add(id); if (reading) touched.add(id); }
+
+/** 작은 것(bl.state) 저장. 실패하면 false. 기록 저장소가 없으면 기록도 같이. */
 export function save() {
   const s = ls();
-  if (!s) return;
+  if (!s) return true;
   const { records, babies, family, settings, me, since, held } = state;
-  s.setItem(KEY, JSON.stringify({ records: [...records.values()], babies, family, settings, me, since, held: [...held.values()] }));
+  const meta = { babies, family, settings, me, since: lost ? 0 : since, held: [...held.values()] };
+  if (!db()) meta.records = [...records.values()];
+  try {
+    s.setItem(KEY, JSON.stringify(meta));
+    return true;
+  } catch (e) {
+    saveFailed(e);
+    return false;
+  }
+}
+
+/** 자리 만들기(보낼 목록이 저장 못 될 때): 기록을 bl.state에 두는 경우 빼고 받은 시각 0으로(다음에 전부 다시 받음) */
+export function makeRoom() {
+  const s = ls();
+  if (!s || db()) return false;
+  const { babies, family, settings, me, held } = state;
+  try {
+    s.setItem(KEY, JSON.stringify({ babies, family, settings, me, since: 0, held: [...held.values()] }));
+    lost = true;
+    return true;
+  } catch (e) { return false; }
+}
+
+function writeRecords() {
+  const b = db();
+  if (!b || !dirty.size || writing) return;
+  writing = (async () => {
+    await null; // 같은 순간의 여러 변경을 한 번에
+    while (dirty.size) {
+      const ids = [...dirty];
+      dirty.clear();
+      const puts = [], dels = [];
+      for (const id of ids) { const r = state.records.get(id); if (r) puts.push(r); else dels.push(id); }
+      try {
+        await b.write(puts, dels);
+      } catch (e) {
+        if (!lost) { lost = true; save(); }
+        saveFailed(e);
+      }
+    }
+    if (shrink) { shrink = false; if (!lost) save(); }
+  })().finally(() => { writing = null; if (dirty.size) writeRecords(); });
+}
+
+/** 시험용: 기록 저장이 끝날 때까지 */
+export async function settled() {
+  await loading;
+  while (writing) await writing;
 }
 
 // 사본이 바뀌었음을 저장하고 알림(보낼 목록이 걸린 기록을 풀었을 때 outbox도 부름)
-export function changed() { save(); notify(); }
+export function changed() { save(); writeRecords(); notify(); }
 
+/** 저장된 사본 지우기(다른 사람으로 로그인·나가기) */
+export function clearSaved() {
+  const s = ls();
+  if (s) { try { s.removeItem(KEY); } catch { /* 없음 */ } }
+  dirty.clear(); touched.clear(); fromServer.clear(); lost = false; shrink = false; gen++; reading = false;
+  const b = db();
+  if (b) b.clear().catch(() => {});
+}
+
+/** 저장된 사본 읽기. bl.state는 바로, IndexedDB의 기록은 뒤에서 읽어 채운 뒤 알림(ready()로 기다릴 수 있음). */
 export function load() {
   const s = ls();
-  const raw = s && s.getItem(KEY);
-  if (!raw) return;
-  try {
-    const d = JSON.parse(raw);
-    state.records = new Map((d.records || []).map((r) => [r.id, numValue(r)]));
-    state.babies = d.babies || []; state.family = d.family || [];
-    state.settings = d.settings || {}; state.me = d.me || null; state.since = d.since || 0;
-    state.held = new Map((d.held || []).map((r) => [r.id, r]));
-  } catch (e) { /* 깨진 사본은 버리고 새로 받음 */ }
+  let raw = null;
+  try { raw = s && s.getItem(KEY); } catch { raw = null; }
+  let legacy = null;
+  if (raw) {
+    try {
+      const d = JSON.parse(raw);
+      if (Array.isArray(d.records)) legacy = d.records;
+      if (legacy || !db()) state.records = new Map((legacy || []).map((r) => [r.id, numValue(r)])); // 저장소를 쓰면 메모리의 기록은 그대로 두고 아래에서 채움
+      state.babies = d.babies || []; state.family = d.family || [];
+      state.settings = d.settings || {}; state.me = d.me || null; state.since = d.since || 0;
+      state.held = new Map((d.held || []).map((r) => [r.id, r]));
+    } catch (e) { /* 깨진 사본은 버리고 새로 받음 */ }
+  }
+  const b = db();
+  if (b) {
+    if (legacy && legacy.length) { // 예전 사본(기록이 bl.state 안): 저장소로 옮기고 bl.state를 줄임
+      for (const r of legacy) mark(r.id);
+      shrink = true;
+      writeRecords();
+    }
+    const g = ++gen;
+    const hadLegacy = !!(legacy && legacy.length);
+    reading = true; touched.clear();
+    loading = b.getAll().then((recs) => {
+      if (g !== gen) return;
+      reading = false;
+      for (const r of recs || []) {
+        if (touched.has(r.id) || state.records.has(r.id)) continue;
+        state.records.set(r.id, numValue(r));
+      }
+      touched.clear();
+      if (!(recs || []).length && !hadLegacy && !state.records.size && state.since) { state.since = 0; save(); } // 저장소가 비었음(지워짐): 전부 다시 받기
+      notify();
+    }, () => {
+      if (g !== gen) return;
+      reading = false; touched.clear();
+      backend = null; // IndexedDB를 못 씀: 예전처럼 bl.state에. 빠졌을 수 있는 기록은 전부 다시 받기
+      state.since = 0;
+      save();
+      notify();
+    });
+  }
   notify();
 }
+
+/** 저장소의 기록을 다 읽었을 때 */
+export const ready = () => loading;
 
 // 메모리만 비움(저장된 것은 그대로). 시험과 재시작 흉내용.
 export function reset() {
   Object.assign(state, fresh());
+  gen++; reading = false; touched.clear(); fromServer.clear();
 }
 
 // 받아온 것 합치기. 보낼 목록에 걸린 기록은 덮지 않음(isPending(rec)).
@@ -51,9 +174,14 @@ export function numValue(r) {
   return { ...r, value: Number.isFinite(n) ? n : null };
 }
 
+// 서버 사본 넣기. 이미 가진 서버 사본이 더 새것이면(보내기 답보다 늦게 도착한 받아오기 답) 건너뜀.
 function applyServer(r) {
-  if (r.deleted) state.records.delete(r.id);
-  else state.records.set(r.id, r);
+  const mine = state.records.get(r.id);
+  if (mine && fromServer.has(r.id) && (mine.updated || 0) > (r.updated || 0)) return false;
+  if (r.deleted) { state.records.delete(r.id); fromServer.delete(r.id); }
+  else { state.records.set(r.id, r); fromServer.add(r.id); }
+  mark(r.id);
+  return true;
 }
 
 export function releaseHeld(isPending = () => false) {
@@ -62,7 +190,7 @@ export function releaseHeld(isPending = () => false) {
     const mine = state.records.get(id);
     if (isPending(r) || (mine && isPending(mine))) continue;
     state.held.delete(id);
-    if (!mine || (r.updated || 0) > (mine.updated || 0)) { applyServer(r); any = true; }
+    if (!mine || (r.updated || 0) > (mine.updated || 0)) { if (applyServer(r)) any = true; }
   }
   return any;
 }
@@ -85,8 +213,15 @@ export function merge(res, isPending = () => false) {
 }
 
 // 내가 바꾼 기록(또는 서버가 돌려준 기록)을 바로 반영. 삭제 표시된 것도 남겨 [되돌리기]가 가능.
-export function upsertLocal(rec) { const r = numValue(rec); state.records.set(r.id, r); changed(); }
-export function removeLocal(id) { if (state.records.delete(id)) changed(); }
+// server: 서버가 돌려준 사본(보내기 답)이면 true
+export function upsertLocal(rec, server = false) {
+  const r = numValue(rec);
+  state.records.set(r.id, r);
+  if (server) fromServer.add(r.id); else fromServer.delete(r.id);
+  mark(r.id);
+  changed();
+}
+export function removeLocal(id) { fromServer.delete(id); if (state.records.delete(id)) { mark(id); changed(); } }
 
 // 화면에 보일 기록(삭제 표시 제외)
 export function list() { return [...state.records.values()].filter((r) => !r.deleted); }

@@ -104,8 +104,10 @@
 .tl8.on .w{color:#fff}
 .tl8.on .v{color:#fff}
 .tl8 .v:empty,.tl8 .w:empty{display:none}
-.tl8:disabled{opacity:.55;cursor:default}
-.tl8.on:disabled{opacity:.8}
+/* 보기 권한: 아이콘·이름만 흐리게, 마지막 기록 글자(.v .w)는 그대로 읽히게 */
+.tl8:disabled{cursor:default}
+.tl8:disabled .ab,.tl8:disabled>b{opacity:.55}
+.tl8.on:disabled .ab,.tl8.on:disabled>b{opacity:.8}
 .tl8.bump{animation:bump .3s ease}
 /* 쪽 배치 */
 .cin.side{flex-direction:row}

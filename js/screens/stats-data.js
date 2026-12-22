@@ -47,7 +47,7 @@ export function buildStats({ records, babies, period, custom, now, night, custom
   const ids = new Set(babies.map((b) => b.id));
   const by = new Map(babies.map((b) => [b.id, []]));
   for (const r of records) if (!r.deleted && ids.has(r.babyId) && r.start >= minFrom && r.start < to) by.get(r.babyId).push(r);
-  const opts = night ? { night } : {};
+  const opts = night ? { night, now } : { now }; // 진행 중인 수면은 지금까지(오늘 시계와 같게)
   const smooth = (s) => (weekly ? bucketWeekly(s) : movingAvg(s, 7));
   const birthDay = (b) => (typeof b.birth === 'number' ? dayStart(b.birth) : -Infinity);
 
@@ -65,7 +65,7 @@ export function buildStats({ records, babies, period, custom, now, night, custom
     const temp = tempStats(rs, id, cFrom, to), weight = weightStats(rs, id, cFrom, to);
     has.temp = !!temp; has.weight = !!weight;
     const born = (a) => a.filter((p) => p.day >= bStart); // 추세선은 태어난 날부터
-    const ser = (m) => smooth(born(daily(rs, id, from, to, m)));
+    const ser = (m) => smooth(born(daily(rs, id, from, to, m, now)));
     return {
       baby, has, temp, weight,
       custom: Object.fromEntries(customs.map((n) => [n, customStats(inCur, n, cFrom, to)])),

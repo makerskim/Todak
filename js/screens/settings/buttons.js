@@ -32,7 +32,7 @@ const plain = (b) => {
 /** 버튼 목록 저장: 바로 사본에, 그다음 서버로 */
 export function saveButtons(list) {
   const q = list.map(plain);
-  ls()?.setItem(KEY, JSON.stringify(q));
+  try { ls()?.setItem(KEY, JSON.stringify(q)); } catch (e) { store.saveFailed(e); }
   store.state.settings = { ...store.state.settings, buttons: q };
   store.changed();
   tries = 0;

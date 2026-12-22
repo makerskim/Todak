@@ -4,10 +4,10 @@
 .baby.live .bh .ava{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--c);animation:ring 2s ease-in-out infinite}
 @keyframes ring{50%{box-shadow:0 0 0 2px var(--card),0 0 0 6px color-mix(in srgb,var(--c) 35%,transparent)}}
 /* 움직이는 고르기 칸 */
-.seg,.seg2,.segc{position:relative}
-.seg::before,.seg2::before,.segc::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/var(--n,2));background:var(--ink);border-radius:10px;transform:translateX(calc(var(--i,0)*100%));transition:transform .4s cubic-bezier(.32,.72,0,1)}
-.seg>*,.seg2 span,.segc span{position:relative;cursor:pointer}
-.seg>.sel,.seg2 span.sel,.segc span.sel{background:none!important}
+.seg{position:relative}
+.seg::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/var(--n,2));background:var(--ink);border-radius:10px;transform:translateX(calc(var(--i,0)*100%));transition:transform .4s cubic-bezier(.32,.72,0,1)}
+.seg>*{position:relative;cursor:pointer}
+.seg>.sel{background:none!important}
 /* 알림 남은 시간 줄 */
 .toast{overflow:hidden}
 .toast.show::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--card);opacity:.35;transform-origin:left;animation:countdown var(--tl,3s) linear forwards}
@@ -52,7 +52,7 @@
 .play .it.swiped .fg{animation:swipeHint 1.6s cubic-bezier(.32,.72,0,1) both .4s}
 .now .lab i{animation:pulse 1.6s ease-out infinite}
 .now.idle .lab i{animation:none}
-.a8,.pill,.cta,.chip,.kakao,.filt span,.seg>*,.seg2 span,.segc span{transition:transform .15s ease,background-color .25s ease,color .25s ease}
+.a8,.pill,.cta,.chip,.kakao,.filt span,.seg>*{transition:transform .15s ease,background-color .25s ease,color .25s ease}
 .a8:active,.pill:active,.cta:active,.chip:active,.kakao:active,.filt span:active{transform:scale(.94)}
 .a8.bump{animation:bump .3s ease}
 .tap{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
