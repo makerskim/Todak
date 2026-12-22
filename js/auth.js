@@ -82,12 +82,13 @@ const loggedIn = [];
 export function onLoggedIn(fn) { loggedIn.push(fn); }
 
 /** 로그인·처음 시작·연결 코드가 끝난 뒤 공통: 열쇠 저장, 사본 받기, 받아오기 시작, 화면 정하기 */
-export async function afterLogin(res) {
+export async function afterLogin(res, how) {
   const exec = getEndpoint();
   try { ls().setItem(ENDPOINT, exec); } catch (e) { store.saveFailed(e); }
   setKey(res.k);
   // 이 기기에서 카카오로 들어온 가족이면 기억: 다음 첫 화면에도 [카카오로 시작]을 보여 줌
-  try { const kk = !!res.me && /^kakao:/.test(String(res.me.id)); if (kk) ls().setItem('bl.kakao', '1'); else ls().removeItem('bl.kakao'); } catch (e) { /* 무시 */ }
+  // 이 기기에서 실제로 카카오로 들어왔으면 기억(다음 첫 화면에 [카카오로 시작]), 구글로 들어왔으면 지움. 연결 코드는 그대로.
+  try { if (how === 'kakao') ls().setItem('bl.kakao2', '1'); else if (how === 'google') ls().removeItem('bl.kakao2'); } catch (e) { /* 무시 */ }
   store.clearSaved(); // 다른 사람의 사본이 남아 있지 않게
   store.reset();
   store.merge(await call('pull', { since: 0 }));
@@ -149,12 +150,12 @@ export function rememberAddress() {
 
 export async function completeSetup(code, recordName) {
   const res = await call('setup', { code, redirect: redirectUri(), recordName });
-  return afterLogin(res);
+  return afterLogin(res, 'kakao');
 }
 
 export async function completeLogin(code, invite) {
   const res = await call('login', { code, redirect: redirectUri(), ...(invite ? { invite } : {}) });
-  return afterLogin(res);
+  return afterLogin(res, 'kakao');
 }
 
 export const invitePeek = (invite) => call('invite.peek', { invite });

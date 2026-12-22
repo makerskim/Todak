@@ -789,11 +789,11 @@ a.cta{text-decoration:none}
 .blist .nmw{flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
 .blist .nmw small{font-size:14px}
 /* ── 휴대폰 아기 2명: 스크롤 없이 한 화면. 칸 크기가 화면 높이에 맞춰 늘고 줆 ── */
-@media (max-width:599px) and (min-height:520px){
-  .pg.duo{display:flex;flex-direction:column;height:calc(100dvh - var(--tabh));padding-bottom:8px;box-sizing:border-box}
+@media (max-width:767px) and (min-height:520px){
+  .pg.duo{display:flex;flex-direction:column;min-height:calc(100dvh - var(--tabh));padding-bottom:8px;box-sizing:border-box}
   .pg.duo .date{flex:none;padding:2px 4px clamp(6px,1.2dvh,14px)}
-  .pg.duo .babies{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
-  .pg.duo .baby{flex:1 1 0;min-height:0;display:flex;flex-direction:column;margin-bottom:clamp(6px,1.2dvh,12px);padding:clamp(10px,1.8dvh,20px) 14px}
+  .pg.duo .babies{flex:1 1 auto;display:flex;flex-direction:column}
+  .pg.duo .baby{flex:1 1 0;min-height:auto;display:flex;flex-direction:column;margin-bottom:clamp(6px,1.2dvh,12px);padding:clamp(10px,1.8dvh,20px) 14px}
   .pg.duo .baby:last-child{margin-bottom:0}
   .pg.duo .baby .bh{gap:clamp(12px,2dvh,20px);flex:none}
   .pg.duo .baby .bh .ava{width:clamp(56px,8.5dvh,76px);height:clamp(56px,8.5dvh,76px)}
@@ -806,12 +806,12 @@ a.cta{text-decoration:none}
   .pg.duo .baby .now .lab,.pg.duo .baby .now .val{font-size:clamp(17px,2.4dvh,20px)}
   .pg.duo .baby .now .val.big{font-size:clamp(20px,2.9dvh,24px)}
   .pg.duo .baby .now .when{font-size:clamp(13px,1.8dvh,15px)}
-  .pg.duo .baby .acts8{flex:1 1 0;min-height:0;margin-top:clamp(6px,1.3dvh,12px);grid-template-rows:repeat(2,minmax(44px,1fr));gap:clamp(6px,1dvh,8px)}
+  .pg.duo .baby .acts8{flex:1 1 auto;margin-top:clamp(6px,1.3dvh,12px);grid-template-rows:repeat(2,minmax(44px,1fr));gap:clamp(6px,1dvh,8px)}
   .pg.duo .acts8 .a8{height:auto;min-height:44px;font-size:clamp(14px,2dvh,17px);gap:clamp(2px,.6dvh,6px)}
   .pg.duo .acts8 .a8 svg{width:clamp(20px,3.2dvh,30px);height:clamp(20px,3.2dvh,30px)}
 }
 /* 아주 낮은 화면(아이폰 SE를 사파리로 열 때 등): 한 화면에 들어가게 더 촘촘히. 사진 바꾸기는 설정 → 아기에서 */
-@media (max-width:599px) and (min-height:520px) and (max-height:620px){
+@media (max-width:767px) and (min-height:520px) and (max-height:620px){
   .pg.duo .baby{padding:8px 12px}
   .pg.duo .baby .bh{gap:10px}
   .pg.duo .baby .bh .ava{width:44px;height:44px}
@@ -825,4 +825,11 @@ a.cta{text-decoration:none}
   .pg.duo .baby .acts8{margin-top:6px;gap:5px;grid-template-rows:repeat(2,minmax(40px,1fr))}
   .pg.duo .acts8 .a8{min-height:40px;font-size:13px;gap:1px}
   .pg.duo .acts8 .a8 svg{width:18px;height:18px}
+}
+/* 작은 태블릿(아이패드 미니 세로 등, 폭 600~767): 칸이 넓으니 사진·글자 조금 크게, 버튼 최대 크기 제한 */
+@media (min-width:600px) and (max-width:767px) and (min-height:520px){
+  .pg.duo{padding-inline:24px}
+  .pg.duo .baby{padding:clamp(14px,2dvh,24px) 20px}
+  .pg.duo .baby .acts8{gap:10px}
+  .pg.duo .acts8 .a8{font-size:clamp(15px,1.9dvh,18px)}
 }
