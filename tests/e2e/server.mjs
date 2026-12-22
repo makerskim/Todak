@@ -37,7 +37,10 @@ export async function startServer({ port = 0 } = {}) {
       const rel = pathname === '/' ? 'index.html' : pathname;
       const file = path.resolve(APP, '.' + path.sep + rel.replace(/^\/+/, ''));
       if (file !== APP && !file.startsWith(APP + path.sep)) { res.writeHead(404).end('not found'); return; }
-      const data = await readFile(file);
+      // 시험은 공개 설정을 비운 채로 시작한다(실제 키가 들어 있어도). 구글 시험은 page.route로 따로 넣는다.
+      const data = rel === '/js/config.js'
+        ? "export const GOOGLE_CLIENT_ID = '';\nexport const KAKAO_REST_KEY = '';\n"
+        : await readFile(file);
       const type = MIME[path.extname(file).toLowerCase()];
       if (!type) { res.writeHead(404).end('not found'); return; }
       res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }).end(data);
