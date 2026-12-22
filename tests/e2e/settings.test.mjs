@@ -53,14 +53,14 @@ async function bigJpeg(page) {
 }
 const saves = (page) => { const out = []; page.on('request', (r) => { if (r.method() !== 'POST') return; try { const b = JSON.parse(r.postData()); if (b.a === 'baby.save') out.push(b); } catch {} }); return out; };
 
-test('설정 화면: 맨 위 내 정보 카드(이름·권한·로그인), 그룹 5개, 아기 줄(남아 · D+49), 가족 줄과 권한 태그, 기록 줄, 계정', async () => {
+test('설정 화면: 맨 위 내 정보 카드(이름·권한·로그인), 그룹 6개, 아기 줄(남아 · D+49), 가족 줄과 권한 태그, 기록 줄, 계정', async () => {
   const { fam } = await boot();
   const dad = await joinAs(srv, fam.k, '기록', { id: 1002, nickname: '아빠' });
   await joinAs(srv, fam.k, '보기', { id: 1003, nickname: '할머니' });
   const { page, errors } = await phone(fam.k);
   await gotoSettings(page);
   const labels = await page.locator('[data-view=settings] .gl').evaluateAll((els) => els.map((e) => e.firstChild.textContent.trim()));
-  assert.deepEqual(labels, ['아기', '가족', '기록', '기기', '계정']);
+  assert.deepEqual(labels, ['아기', '가족', '기록', '화면', '기기', '계정']);
   // 맨 위 내 정보 카드: 설정 제목 바로 아래
   assert.equal(await page.locator('[data-view=settings] .top + .mecard[data-row=name]').count(), 1);
   assert.equal(await page.locator('.mecard .mi small').innerText(), '관리 · 카카오로 로그인');
@@ -461,7 +461,7 @@ test('로그아웃(보낼 것 없음)은 바로, 다른 기록으로 바꾸기�
   assert.equal(await lsGet(b.page, 'bl.endpoint'), null);
 });
 
-test('연결 코드: 5분 세기와 함께 6자리가 보이고, 그 코드로 다른 기기가 들어옴', async () => {
+test('연결 코드(구글 로그인을 안 쓰는 기록만): 5분 세기와 함께 6자리가 보이고, 그 코드로 다른 기기가 들어옴', async () => {
   const { fam } = await boot();
   const { page } = await phone(fam.k);
   await gotoSettings(page);
@@ -539,8 +539,6 @@ test('폭 320: 설정·아기 추가·시리에 좌우 스크롤 없음, 누르�
     assert.deepEqual(bad, [], label);
   };
   await gotoSettings(page);
-  await page.locator('[data-row=code]').click();
-  await page.locator('[data-code]').waitFor();
   await check('설정');
   await btn(page.locator('[data-view=settings]'), '추가').click();
   await page.waitForSelector('[data-view="baby-edit"]');

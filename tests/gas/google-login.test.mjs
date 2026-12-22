@@ -38,6 +38,7 @@ test('login.google: 카카오로 시작한 주인이 구글로 들어오면 같�
   assert.equal(r.me.id, admin.me.id);
   assert.equal(r.me.name, '엄마');
   assert.equal(r.me.role, '관리자');
+  assert.equal(r.me.kind, '구글'); // 가족 목록에 구글로 보임
   assert.equal(plain(gas.readAll('가족')).length, 1);
   // 이어 둔 뒤에는 시트 주인 확인 없이도 같은 사람
   assert.equal(call(gas, { a: 'login.google', accessToken: 'gtok-owner-123' }).me.id, admin.me.id);

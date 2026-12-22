@@ -224,9 +224,6 @@ async function settingsViews(page, A) {
   await waitSheet(page, '내 이름');
   await A.check(page, '내 이름');
   await closeAll(page);
-  await page.locator('[data-row=code]').click();
-  await page.locator('[data-code]').waitFor();
-  await A.check(page, '설정 연결 코드');
   // 시리: 열쇠 만들기 전 · 후 · 새 열쇠 확인
   await page.locator('[data-row=siri]').click();
   await page.waitForSelector('[data-view="siri"]');

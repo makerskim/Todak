@@ -13,6 +13,9 @@ import { inviteSheet, memberSheet, nameSheet, nightSheet, confirmSheet, openLink
 import { homeButtons } from './home/buttons.js';
 import './settings/buttons.js';
 import { initServerRow, serverRows } from './settings/server.js';
+import { GOOGLE_CLIENT_ID } from '../config.js';
+import { seg } from '../ui/seg.js';
+import { THEMES, getTheme, setTheme } from '../theme.js';
 
 let root = null, unsub = null, dirty = false, codeTimer = null;
 let code = null; // {value, until} 연결 코드(5분)
@@ -29,6 +32,13 @@ const link = (label, fn) => h('button', { type: 'button', onclick: fn }, label);
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 /** 로그인 종류: 서버가 알려 주면 그대로, 아니면 id 앞부분(google: / kakao:) */
+/** 화면 모드 줄: 자동(기기 설정 따름) · 화이트 · 블랙. 이 기기에만 저장 */
+function themeRow() {
+  const el = h('div', { role: 'group', 'aria-label': '화면 모드' });
+  seg(el, ['자동', '화이트', '블랙'], THEMES.indexOf(getTheme()), (i) => setTheme(THEMES[i]));
+  return h('div', { class: 'row theme', 'data-row': 'theme' }, h('span', { class: 'ri', html: icon('moon') }), '모드', el);
+}
+
 export const kindOf = (m) => (m && m.kind === '구글') || /^google:/.test((m && m.id) || '') ? '구글' : '카카오';
 
 // 맨 위 내 정보 카드: 첫 글자 동그라미(로그인 표시) · 이름(누르면 이름 창) · "관리자 · 카카오로 로그인"
@@ -119,10 +129,13 @@ function render() {
       canWrite() ? h('button', { type: 'button', class: 'row', 'data-row': 'siri', onclick: () => showView('siri') }, h('span', { class: 'ri', html: icon('mic') }), '시리', h('span', { class: 'v' }, '설정', h('span', { html: chev() }))) : null,
       isAdmin() ? serverRows() : null),
     // 다른 기기: 새 휴대폰·컴퓨터는 링크(QR)로, 같은 휴대폰의 홈 화면 앱은 6자리 코드로
+    group('화면'),
+    h('div', { class: 'list', 'data-group': '화면' }, themeRow()),
     group('기기'),
     h('div', { class: 'list', 'data-group': '기기' },
-      h('button', { type: 'button', class: 'row', 'data-row': 'code', onclick: makeCode }, h('span', { class: 'ri', html: icon('phone') }), '홈 화면 앱 연결 코드', h('span', { class: 'v' }, liveCode ? '' : '만들기', liveCode ? null : h('span', { html: chev() }))),
-      liveCode ? h('div', { class: 'row code', 'data-code': liveCode.value }, h('b', { class: 'num' }, liveCode.value), h('span', { class: 'v num', 'data-left': '' }, mmss(liveCode.until - now))) : null,
+      // 구글 로그인을 쓰면 홈 화면 앱도 [구글로 시작]으로 들어가므로 연결 코드는 필요 없음
+      GOOGLE_CLIENT_ID ? null : h('button', { type: 'button', class: 'row', 'data-row': 'code', onclick: makeCode }, h('span', { class: 'ri', html: icon('phone') }), '홈 화면 앱 연결 코드', h('span', { class: 'v' }, liveCode ? '' : '만들기', liveCode ? null : h('span', { html: chev() }))),
+      !GOOGLE_CLIENT_ID && liveCode ? h('div', { class: 'row code', 'data-code': liveCode.value }, h('b', { class: 'num' }, liveCode.value), h('span', { class: 'v num', 'data-left': '' }, mmss(liveCode.until - now))) : null,
       // 누르면 바로 QR(다른 기기 카메라로 찍어 열기)
       h('button', { type: 'button', class: 'row', 'data-row': 'open', onclick: () => openLinkSheet() }, h('span', { class: 'ri', html: icon('qr') }), 'QR로 열기', h('span', { class: 'v' }, h('span', { html: chev() })))),
     group('계정'),

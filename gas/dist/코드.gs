@@ -5,7 +5,7 @@
 // 코드를 바꾼 뒤에는 배포 관리 → 수정 → 새 버전을 눌러야 주소가 그대로 유지됩니다.
 const KAKAO_REST_KEY = '';
 const KAKAO_CLIENT_SECRET = '';
-const SERVER_VERSION = '48226d187d';
+const SERVER_VERSION = '3ea8a2a6f5';
 
 // ---- table.gs ----
 // 구글 시트를 표처럼 다루는 도구. 앱스 스크립트(V8)에서 그대로 돌아간다: 모듈 문법 없음.
@@ -713,6 +713,7 @@ function meRename(member, body) {
   if (!name || name.length > 20) return { ok: false, err: 'bad_name' };
   return withLock_(function () {
     upsert('가족', { id: member.id, 이름: name }, 'id');
+    PropertiesService.getScriptProperties().setProperty('named:' + member.id, '1');
     return { ok: true, me: memberById_(member.id) };
   });
 }
@@ -846,11 +847,14 @@ function loginGoogle(body) {
     if (cur && !cur.removed) return { ok: true, k: addDevice_(id), me: cur };
     const linked = props.getProperty(GLINK + u.sub);
     const lm = linked ? memberById_(linked) : null;
-    if (lm && !lm.removed) return { ok: true, k: addDevice_(lm.id), me: lm };
+    if (lm && !lm.removed) {
+      if (lm.kind !== '구글') upsert('가족', { id: lm.id, 로그인종류: '구글' }); // 이제 구글로 씀: 가족 목록에 구글로 표시
+      return { ok: true, k: addDevice_(lm.id), me: memberById_(lm.id) };
+    }
     const owner = ownerEmail_();
     if (owner && u.email && owner === u.email) {
       const admin = firstAdmin_();
-      if (admin) { props.setProperty(GLINK + u.sub, admin.id); return { ok: true, k: addDevice_(admin.id), me: admin }; }
+      if (admin) { props.setProperty(GLINK + u.sub, admin.id); upsert('가족', { id: admin.id, 로그인종류: '구글' }); return { ok: true, k: addDevice_(admin.id), me: memberById_(admin.id) }; }
       if (readAll('가족').length === 0) {
         upsert('가족', { id: id, 로그인종류: '구글', 이름: u.name || '관리자', 권한: '관리자', 시리열쇠: null, 참여시각: nowMs(), 내보냄: false });
         if (body.recordName !== undefined) upsert('설정', { 이름: '기록이름', 값: String(body.recordName || '').slice(0, 30) }, '이름');
@@ -1168,6 +1172,8 @@ function doPost(e) {
   let result;
   try {
     result = route_(body);
+    // 로그인 응답: 이 사람이 이름을 정해 둔 적 있으면 알려 줌(다른 기기에서 이름 창을 다시 띄우지 않게)
+    if (result && result.ok && result.k && result.me && result.me.id) result.named = PropertiesService.getScriptProperties().getProperty('named:' + result.me.id) === '1';
   } catch (err) {
     result = { ok: false, err: 'server' };
   }

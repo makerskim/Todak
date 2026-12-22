@@ -221,9 +221,6 @@ async function settingsViews(page, A) {
   await top(page).locator('[data-qr] svg').waitFor();
   await A.check(page, '다른 기기에서 열기');
   await closeAll(page);
-  await page.locator('[data-row=code]').click();
-  await page.locator('[data-code]').waitFor();
-  await A.check(page, '설정 연결 코드');
   await btn(page.locator('[data-view=settings]'), '초대').click();
   await btn(top(page), '링크 만들기').click();
   await top(page).locator('[data-invite-link]').waitFor();

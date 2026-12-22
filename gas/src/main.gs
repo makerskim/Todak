@@ -77,6 +77,8 @@ function doPost(e) {
   let result;
   try {
     result = route_(body);
+    // 로그인 응답: 이 사람이 이름을 정해 둔 적 있으면 알려 줌(다른 기기에서 이름 창을 다시 띄우지 않게)
+    if (result && result.ok && result.k && result.me && result.me.id) result.named = PropertiesService.getScriptProperties().getProperty('named:' + result.me.id) === '1';
   } catch (err) {
     result = { ok: false, err: 'server' };
   }
