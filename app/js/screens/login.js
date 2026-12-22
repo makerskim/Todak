@@ -79,7 +79,7 @@ function mountInvite(el, { code, pending }) {
   el.append(body);
   const fail = (err) => showView('login', { err });
   auth.invitePeek(pending.i).then((r) => {
-    const title = r.babies.length ? r.babies.join(' · ') : r.recordName;
+    const title = r.babies.length ? r.babies.join(' · ') : (r.recordName || '토닥');
     let busy = false;
     body.append(
       h('h3', {}, title + ' 기록에 참여'),
