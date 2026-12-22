@@ -661,7 +661,7 @@ a.cta{text-decoration:none}
 .wopt .ch{display:grid;color:var(--faint);flex:none}.wopt .ch svg{width:18px;height:18px}
 /* 내 이름: 관계 칩 */
 .namesh .relgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
-.namesh .relgrid>button{height:48px;border-radius:14px;background:var(--well);font-size:15px;font-weight:600;color:var(--ink);display:grid;place-items:center;white-space:nowrap}
+.namesh .relgrid>button{height:46px;padding:0 4px;border-radius:14px;background:var(--well);font-size:clamp(13px,3.9vw,15px);letter-spacing:-.02em;font-weight:600;color:var(--ink);display:grid;place-items:center;white-space:nowrap}
 .namesh .relgrid>button.sel{background:var(--ink);color:var(--card)}
 .namesh .nprev{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--well);display:flex;flex-direction:column;gap:2px}
 .namesh .nprev small{font-size:12px;font-weight:600;color:var(--sub)}
@@ -692,3 +692,21 @@ a.cta{text-decoration:none}
 .baby .now.idle .val{font-size:15px;color:var(--sub);font-weight:600}
 .baby .now.done .pill{min-height:40px;min-width:60px;padding:0 14px;font-size:14px}
 .baby .now .val.big{font-size:26px}
+
+/* 홈 맨 위 날짜·요일·시계: 켜 둔 화면에서 지금 시각이 한눈에. 숫자 폭 고정이라 시각이 바뀌어도 흔들리지 않음 */
+.dhead{display:inline-flex;align-items:baseline;gap:10px;white-space:nowrap}
+.dhead .clk{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.date .dhead .clk{font-size:17px}
+
+/* 휴대폰 아기 1명: 카드가 화면을 채움. 아기 사진·이름·D+를 가운데 크게, 버튼은 아래쪽에 조금 더 크게 */
+.pg.solo{display:flex;flex-direction:column}
+.pg.solo .babies{flex:1;display:flex;flex-direction:column}
+.pg.solo .baby{flex:1;display:flex;flex-direction:column;margin-bottom:0;padding:20px 16px 16px}
+.pg.solo .baby .bh{position:relative;flex:1;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:14px;padding:8px 0 4px}
+.pg.solo .baby .bh .ava{width:clamp(104px,min(46vw,26dvh),200px);height:clamp(104px,min(46vw,26dvh),200px)}
+.pg.solo .baby .bn{font-size:clamp(30px,9vw,40px)}
+.pg.solo .baby .bsub{justify-content:center;font-size:16px}
+.pg.solo .baby .bsub b{font-size:19px}
+.pg.solo .baby .bh .ibtn{position:absolute;top:-4px;right:0}
+.pg.solo .acts8 .a8{height:clamp(60px,10dvh,84px)}
+.pg.solo .acts8 .a8 svg{width:26px;height:26px}

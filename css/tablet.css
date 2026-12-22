@@ -155,3 +155,5 @@
 .view[data-view=settings]>.pg,.view[data-view=baby-edit]>.pg,.view[data-view=siri]>.pg,.view[data-view=buttons]>.pg{max-width:680px}
 .view[data-view=login]>.login,.view[data-view=invite]>.login,.view[data-view=setup]>.login{max-width:520px}
 }
+.ttop .dhead{gap:14px}
+.ttop .dhead .dd{color:var(--sub);font-weight:600}
