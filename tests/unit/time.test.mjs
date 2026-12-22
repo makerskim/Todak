@@ -41,3 +41,10 @@ test('hhmmOf: "19:00"은 그대로, 옛 서버의 날짜 글자는 이 기기 �
   assert.equal(hhmmOf('1899-12-30T10:32:08.000Z', 'x'), `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
   for (const bad of [undefined, null, '', '25:00', 'abc', {}]) assert.equal(hhmmOf(bad, '07:00'), '07:00');
 });
+test('홈 맨 위 날짜·시계: dayLabel, wallClock(오전/오후 12시간)', ()=>{
+  assert.equal(T.dayLabel(K('2026-12-23T01:29')),'12월 23일 (수)');
+  assert.equal(T.wallClock(K('2026-12-23T01:29')),'오전 1:29');
+  assert.equal(T.wallClock(K('2026-12-23T00:05')),'오전 12:05');
+  assert.equal(T.wallClock(K('2026-12-23T12:00')),'오후 12:00');
+  assert.equal(T.wallClock(K('2026-12-23T23:59')),'오후 11:59');
+});

@@ -135,23 +135,17 @@ export function applyMember(member) {
   store.changed();
 }
 
-/** 아기와의 관계로 이름 고르기: 칩 → "하준·서아 아빠"(아기가 없거나 20자가 넘으면 관계만) */
-export const RELATIONS = ['아빠', '엄마', '할머니', '할아버지', '이모', '삼촌', '고모', '도우미'];
-export function relationName(rel) {
-  const names = store.state.babies.filter((b) => !b.hidden).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((b) => b.name);
-  const full = names.length ? `${names.join('·')} ${rel}` : rel;
-  return full.length <= 20 ? full : rel;
-}
-const relOf = (name) => RELATIONS.find((r) => name === r || name.endsWith(' ' + r)) || '';
+/** 아기와의 관계로 이름 고르기: 버튼 → 그 관계 그대로("엄마"). 없는 관계는 [기타]로 직접 */
+export const RELATIONS = ['아빠', '엄마', '할머니', '할아버지', '외할머니', '외할아버지', '이모', '삼촌', '고모', '외삼촌', '도우미'];
+export const relationName = (rel) => rel;
+const relOf = (name) => RELATIONS.find((r) => name === r) || '';
 // 이 휴대폰에 사람마다 저장: 이름을 골랐는지(bl.named.<id>), 고른 관계(bl.rel.<id>, 직접 입력이면 없음)
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* 저장 못 함 */ } };
 
-/** 이름 창(가운데 뜨는 창): 관계 버튼 9개(3×3, 같은 크기, 마지막 [기타]) + 보일 이름 미리 보기, [기타]면 글 칸 + [나중에|취소][저장] */
+/** 이름 창(가운데 뜨는 창): 관계 버튼 12개(3칸 × 4줄, 같은 크기, 마지막 [기타]) + 보일 이름 미리 보기, [기타]면 글 칸 + [나중에|취소][저장] */
 export function nameSheet(cur, { first = false } = {}) {
   const me = store.state.me;
-  // 관계만 있는 이름("엄마")은 지금 아기 이름을 붙인 모양("하준·서아 엄마")으로 보여 줌(저장을 눌러야 바뀜)
-  if (RELATIONS.includes(cur)) cur = relationName(cur);
   const inp = h('input', { class: 'inp', type: 'text', maxlength: '20', 'aria-label': '내 이름', value: cur, autocomplete: 'off', enterkeyhint: 'done' });
   const slot = h('div', { class: 'msgline', role: 'alert' });
   let busy = false, rel = relOf(cur);

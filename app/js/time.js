@@ -68,6 +68,11 @@ export function splitByDay(start, end) {
 }
 
 // 날짜만: "12월 19일"
+/** 홈 맨 위: "12월 20일 (일)" */
+export function dayLabel(ms) { const p = kstParts(ms); return `${p.m}월 ${p.d}일 (${WEEK[p.dow][0]})`; }
+/** 홈 맨 위 시계: "오전 3:12" "오후 12:05" (한국 시각) */
+export function wallClock(ms) { const p = kstParts(ms); const h12 = p.hh % 12 || 12; return `${p.hh < 12 ? '오전' : '오후'} ${h12}:${pad(p.mm)}`; }
+
 export function md(ms) { const p = kstParts(ms); return `${p.m}월 ${p.d}일`; }
 
 // 가까운 날짜를 짧게: 오늘 / 어제 / 18일(같은 달) / 11월 30일(같은 해) / 2025년 12월 18일

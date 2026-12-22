@@ -527,7 +527,19 @@ test('화면: 날짜, D+49, 백일까지 51일, 숨긴 아기 없음, 375 밝게
     const { page, errors } = await phone({ width, scheme });
     await live(page, '서아', '모유').waitFor();
     assert.equal(await page.locator('.baby').count(), 2);
-    assert.equal(await page.locator('[data-view="home"] .date').innerText(), '12월 20일 일요일');
+    // 맨 위 왼쪽: 날짜·요일 + 시계(1분마다 바뀜, 숫자 폭 고정)
+    assert.equal(await page.locator('[data-view="home"] .date .dd').innerText(), '12월 20일 (일)');
+    const clk = page.locator('[data-view="home"] .date [data-clock]');
+    assert.match(await clk.innerText(), /^오전 3:1\d$/);
+    if (width === 320) {
+      const before = await clk.innerText();
+      const box = await page.locator('[data-view="home"] .date').boundingBox();
+      await page.clock.runFor(61e3);
+      await page.waitForFunction((b) => document.querySelector('[data-view="home"] .date [data-clock]').textContent !== b, before);
+      assert.deepEqual(await page.locator('[data-view="home"] .date').boundingBox(), box, '시각이 바뀌어도 자리 그대로');
+      const r = await page.locator('[data-view="home"] .date .dhead').evaluate((e) => [e.getBoundingClientRect().right, innerWidth]);
+      assert.ok(r[0] <= r[1] - 16, '좁은 화면에서도 안 넘침 ' + r);
+    }
     assert.equal(await card(page, '하준').locator('.bsub').textContent(), 'D+49백일까지 51일');
     await noHScroll(page);
     // 누르는 곳 40px 이상, 글자 12px 이상. 등장 움직임(rise)이 도는 중에는 변환 때문에 39.99999처럼 나오므로 끝난 뒤, 소수점은 반올림해 잼

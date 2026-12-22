@@ -139,7 +139,7 @@ async function newRecordGoogle(ctx, page, srv, A) {
   await btn(page, '저장').click();
   await page.waitForSelector('[data-view="settings"] .gl');
   // 관계로 고른 이름은 아기 이름을 따라감
-  await page.locator('[data-row=name] .v', { hasText: '하준·서아 아빠' }).waitFor();
+  await page.locator('[data-row=name] .v', { hasText: '아빠' }).waitFor();
   return execUrl;
 }
 
@@ -299,7 +299,7 @@ for (const size of SIZES) {
         const lb = page.locator('[data-view="today"] .seg button', { hasText: '목록' });
         if (await lb.isVisible()) await lb.click();
         await page.locator('.tl .it').filter({ has: page.locator('.in', { hasText: /^소변$/ }) }).filter({ hasText: '21:40' }).first().locator('.fg').click({ force: true });
-        await top(page).locator('.fields .f', { hasText: '하준·서아 아빠' }).waitFor();
+        await top(page).locator('.fields .f', { hasText: '아빠' }).waitFor();
         await closeAll(page);
         if (size.manual) {
           // 시트 주소 직접 입력으로 새 기록(새 기기)

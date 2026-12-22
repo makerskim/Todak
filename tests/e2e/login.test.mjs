@@ -220,11 +220,11 @@ test('다른 기기에서 열기: 설정의 링크를 새 기기에서 열고 �
     assert.deepEqual(await page.locator('.baby .bn').allInnerTexts(), ['하준', '서아']);
     assert.equal(JSON.parse(await lsGet(page, 'bl.state')).me.id, 'kakao:1001');
     await page.locator('.sheet.namedlg [data-rel="엄마"]').click();
-    assert.equal(await page.locator('.sheet.namedlg').getByLabel('내 이름').inputValue(), '하준·서아 엄마');
+    assert.equal(await page.locator('.sheet.namedlg').getByLabel('내 이름').inputValue(), '엄마');
     await btn(page.locator('.sheet.namedlg'), '저장').click();
     await page.waitForSelector('.sheet', { state: 'detached' });
     await page.locator('#tabbar [data-tab="settings"]').click();
-    await page.locator('[data-row=name] .v', { hasText: '하준·서아 엄마' }).waitFor();
+    await page.locator('[data-row=name] .v', { hasText: '엄마' }).waitFor();
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });

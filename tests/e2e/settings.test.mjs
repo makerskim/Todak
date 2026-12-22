@@ -359,16 +359,17 @@ test('내 이름: 바뀌고 가족 줄에도, 옛 기록의 기록한 사람은 
   await gotoSettings(page);
   await page.locator('[data-row=name]').click();
   const inp = sheet(page).getByLabel('내 이름');
-  // 관계만 있는 이름은 아기 이름을 붙인 모양으로 미리 보임
+  // 관계 이름은 그대로("아빠"), 아기 이름을 붙이지 않음
   const full = await inp.inputValue();
-  assert.match(full, / 아빠$/);
-  assert.notEqual(full, '아빠');
-  // 관계 버튼 9개: 3칸 × 3줄, 모두 같은 크기, 마지막은 [기타](누르면 글 칸)
+  assert.equal(full, '아빠');
+  // 관계 버튼 12개: 3칸 × 4줄, 모두 같은 크기, 마지막은 [기타](누르면 글 칸)
   const rels = sheet(page).locator('.relgrid [data-rel]');
-  assert.deepEqual(await rels.allInnerTexts(), ['아빠', '엄마', '할머니', '할아버지', '이모', '삼촌', '고모', '도우미', '기타']);
+  assert.deepEqual(await rels.allInnerTexts(), ['아빠', '엄마', '할머니', '할아버지', '외할머니', '외할아버지', '이모', '삼촌', '고모', '외삼촌', '도우미', '기타']);
   const boxes = await rels.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.top)]; }));
   assert.equal(new Set(boxes.map((b) => b[0] + 'x' + b[1])).size, 1, '같은 크기 ' + JSON.stringify(boxes));
-  assert.equal(new Set(boxes.map((b) => b[2])).size, 3, '세 줄');
+  assert.equal(new Set(boxes.map((b) => b[2])).size, 4, '네 줄');
+  // 글자가 버튼 안에 다 들어감
+  assert.deepEqual(await rels.evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)), []);
   assert.equal(await inp.isVisible(), false, '관계를 고르면 글 칸 없이 미리 보기');
   assert.equal(await sheet(page).locator('.nprev b').innerText(), full);
   await sheet(page).locator('[data-rel="기타"]').click();

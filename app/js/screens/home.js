@@ -1,8 +1,8 @@
-// 홈(9판): 날짜 한 줄 + 아기 카드. 사본이 바뀌면 다시 그림(창이 떠 있으면 닫힌 뒤). 흐르는 시간은 1초마다 글자만 바꿈.
+// 홈(9판): 날짜·요일·시계 한 줄 + 아기 카드. 사본이 바뀌면 다시 그림(창이 떠 있으면 닫힌 뒤). 흐르는 시간은 1초마다 글자만 바꿈.
 import { registerScreen } from '../shell.js';
 import * as store from '../store.js';
 import { h } from '../ui/dom.js';
-import { dateTitle, clock } from '../time.js';
+import { dateTitle, dayLabel, wallClock, clock } from '../time.js';
 import { visibleBabies, canEdit, sheetOpen, setOnSheetClosed, MIN } from './home/common.js';
 import { babyCard } from './home/card.js';
 import { tapItem, stop, editRecord, setRerender } from './home/actions.js';
@@ -36,14 +36,20 @@ function render() {
   const ctx = { now, editable, on, onLoad: schedule };
   const babies = visibleBabies();
   viewKey = curKey();
-  if (isTablet()) root.replaceChildren(tabletHome(babies, { ...ctx, title: dateTitle(now) }, innerWidth, innerHeight));
-  else root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'date' }, dateTitle(now)),
+  if (isTablet()) root.replaceChildren(tabletHome(babies, { ...ctx, title: dateHead(now) }, innerWidth, innerHeight));
+  else root.replaceChildren(h('div', { class: 'pg' + (babies.length === 1 ? ' solo' : '') }, h('div', { class: 'date' }, dateHead(now)),
     h('div', { class: 'babies' }, babies.map((b) => babyCard(b, ctx)))));
   if (bump) {
     const ab = root.querySelector(`[data-baby="${CSS.escape(bump.id)}"] :is(.a8,.tl8)[data-item="${CSS.escape(bump.item)}"]`);
     bump = null;
     if (ab) { ab.classList.remove('bump'); void ab.offsetWidth; ab.classList.add('bump'); }
   }
+}
+
+// 맨 위 왼쪽: 날짜·요일 + 시계(켜 둔 화면에서 지금 시각이 보이게). 분이 바뀌면 화면 전체를 다시 그리며 함께 바뀜
+function dateHead(now) {
+  return h('span', { class: 'dhead', 'aria-label': `${dateTitle(now)} ${wallClock(now)}` },
+    h('span', { class: 'dd' }, dayLabel(now)), h('time', { class: 'clk num', 'data-clock': '' }, wallClock(now)));
 }
 
 function schedule() {
@@ -53,6 +59,7 @@ function schedule() {
 }
 
 function tick() {
+  if (document.hidden) return; // 보이지 않을 때는 쉼(돌아오면 바로 맞춤)
   const now = Date.now();
   if (Math.floor(now / MIN) !== lastMin || (dirty && !sheetOpen())) return render();
   root?.querySelectorAll('.now .val[data-start], .lv .tm[data-start]').forEach((e) => { e.textContent = clock(now - Number(e.dataset.start)); });
@@ -72,12 +79,14 @@ registerScreen('home', {
     unsub = store.subscribe(schedule);
     timer = setInterval(tick, 1000);
     addEventListener('resize', onResize);
+    document.addEventListener('visibilitychange', tick);
     render();
   },
   unmount() {
     unsub?.(); unsub = null;
     clearInterval(timer); timer = null;
     removeEventListener('resize', onResize); clearTimeout(rzTimer);
+    document.removeEventListener('visibilitychange', tick);
     root = null;
   },
 });

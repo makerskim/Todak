@@ -71,7 +71,7 @@ export function plan(n, W, H, o = {}) {
     const cap = Math.max(LIVE_CAP, k * LIVE_MIN + (k - 1) * 8);
     if (liveH > cap) { const more = W < 1200 ? liveH - cap : Math.min(PROF_GROW, liveH - cap); prof += more; liveH -= more; } // 태블릿: 남는 높이는 모두 프로필로
     cwid = 4 * t + 3 * g;
-    if (!scroll && W >= 1200 && liveH > cap) { // 컴퓨터: 그래도 남으면 칸 높이를 줄임(태블릿은 진행 칸이 채움)
+    if (!scroll && W >= 1200 && n > 1 && liveH > cap) { // 컴퓨터: 그래도 남으면 칸 높이를 줄임(태블릿은 진행 칸이 채움)
       const cut = liveH - cap; liveH = cap; fixedH = true;
       return finish({ ih: ih - cut, ch: ch - cut, AH: AH - cut });
     }
@@ -99,15 +99,11 @@ export function plan(n, W, H, o = {}) {
     cwid = sw + ig + 4 * t + 3 * g;
     const need = Math.max(liveH + ig + tilesH(), 320);
     prof = need - ig - 150;
-    if (!scroll && need < ih && W < 1200) { liveH = ih - ig - tilesH(); prof = ih - ig - 150; } // 태블릿: 화면을 채움
-    else if (!scroll && need < ih) {
-      const cut = ih - need;
-      return finish({ ih: ih - cut, ch: ch - cut, AH: AH - cut, fixedH: true, prof });
-    }
+    if (!scroll && need < ih) liveH = ih - ig - tilesH(); // 아기 1명: 카드가 화면을 채움(진행 칸이 커짐)
     prof = ih - ig - 150;
   }
   // 넓은 화면: 진행 칸이 너무 높으면 칸 높이를 줄여 가운데에(빈 띠 대신 알맞은 카드)
-  if (!scroll && W >= 1200 && shape === 'stack' && n <= 2 && liveH > HERO_MAX) {
+  if (!scroll && W >= 1200 && shape === 'stack' && n === 2 && liveH > HERO_MAX) {
     const cut = liveH - HERO_MAX;
     liveH = HERO_MAX; fixedH = true;
     return finish({ ih: ih - cut, ch: ch - cut, AH: AH - cut });
@@ -140,11 +136,11 @@ export function sizes(L) {
   const compact = perH < 72;
   const tz = inline ? (compact ? 24 : perH >= 90 ? 34 : L.sw < 200 ? 28 : 32) : Math.max(36, Math.min(56, Math.floor(heroW / 6.5), Math.floor(perH * .3)));
   // 사진·이름: 누구인지 한눈에(칸이 허락하는 만큼 크게)
-  const pz = L.shape === 'side1' ? Math.max(120, Math.min(176, L.prof - 110))
+  const pz = L.shape === 'side1' ? Math.max(120, Math.min(240, L.prof - 140, L.sw - 100))
     : L.shape === 'strip' ? (L.liveH >= 90 ? 80 : 64)
       : L.shape === 'side' ? (L.leftMode === 'wide' ? 72 : 64)
         : L.prof >= 180 ? Math.max(96, Math.min(160, L.prof - 100)) : Math.max(56, Math.min(128, L.prof - 8));
-  const nz = pz >= 120 ? 36 : pz >= 96 ? 32 : pz >= 72 ? 28 : 24;
+  const nz = pz >= 200 ? 44 : pz >= 120 ? 36 : pz >= 96 ? 32 : pz >= 72 ? 28 : 24;
   const hg = perH < 230 ? 8 : 16;
   const bigProf = L.shape === 'side1' || (L.shape === 'stack' && L.prof >= 180); // 사진 위·이름 아래(세로)
   return { sz, iz, lz, vz, wz, ig2, vg, tp, tr, tz, pz, nz, hg, bigProf, perH, heroW, hero, inline, compact, gap, lvs: L.liveH < 230, cmpct: L.sw < 200 && L.shape === 'strip' };
