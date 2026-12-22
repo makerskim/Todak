@@ -15,7 +15,7 @@ test('가로 1180×820: 1명 side1, 2명 stack(2칸), 3명 side/wide(세 줄), 4
 test('세로 820×1180: 1명 stack, 2명 strip, 3·4명 side/tall(세로로 쌓음)', () => {
   assert.deepEqual(row(1, 820, 1180), ['1x1', 'stack', '', 174]);
   assert.deepEqual(row(2, 820, 1180), ['1x2', 'strip', '', 174]);
-  assert.deepEqual(row(3, 820, 1180), ['1x3', 'side', 'tall', 110]);
+  assert.deepEqual(row(3, 820, 1180), ['1x3', 'side', 'tall', 148]); // 오늘 합계 줄이 없어 타일이 큼
   assert.deepEqual(row(4, 820, 1180), ['1x4', 'side', 'tall', 104]);
 });
 

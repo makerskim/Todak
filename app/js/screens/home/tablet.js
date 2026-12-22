@@ -58,6 +58,7 @@ function tile(baby, btn, mine, ctx, S) {
 }
 
 function totals(baby, recs, now, mode = '') {
+  return null; // 오늘 합계는 홈에서 뺌(오늘 탭에 있음)
   const s = daySummary(recs, baby.id, dayStart(now), now);
   const rows = [['수유', String(s.feedMl), 'ml'], ['수면', s.sleepMin ? durText(s.sleepMin) : '0분', ''], ['기저귀', String(s.diapers), '회']];
   return h('div', { class: 'sm3 ' + mode }, rows.map(([a, b, u]) => h('div', {}, h('small', {}, `오늘 ${a}`), h('b', { class: 'num' }, b, u ? h('em', {}, u) : null))));
@@ -118,15 +119,16 @@ const latestDone = (mine) => mine.filter((r) => !(r.end === null && isTimedItem(
 function card(baby, recs, ctx, S, L) {
   const mine = recs.filter((r) => r.babyId === baby.id);
   const live = liveOf(baby.id);
-  const tiles = h('div', { class: 'tiles' }, homeButtons().map((b) => tile(baby, b, mine, ctx, S)));
+  const tiles = h('div', { class: 'tiles' + (L.shape === 'strip' && L.showSum ? ' fill' : '') }, homeButtons().map((b) => tile(baby, b, mine, ctx, S)));
   const last = latestDone(mine);
   const lv = () => liveBlock(baby, live, last, ctx, S, L);
   let inner;
-  if (L.shape === 'stack') inner = h('div', { class: 'cin' }, profile(baby, ctx, S, S.bigProf ? { big: true, h: L.prof } : { h: L.prof }), lv(), L.showSum ? totals(baby, recs, ctx.now, L.n === 1 ? 'tall' : '') : null, tiles);
+  if (L.shape === 'stack') inner = h('div', { class: 'cin' }, profile(baby, ctx, S, S.bigProf ? { big: true, h: L.prof } : { h: L.prof }), L.showSum ? totals(baby, recs, ctx.now, L.n === 1 ? 'tall' : '') : null, lv(), tiles);
   else if (L.shape === 'strip') {
     inner = h('div', { class: 'cin' }, h('div', { class: 'strip', style: `height:${L.liveH}px;flex:none` },
-      profile(baby, ctx, S, { noMore: true, short: L.sw < 200 }), lv(),
-      ctx.editable ? h('button', { type: 'button', class: 'ibtn more tap', 'aria-label': '더보기', html: icon('more'), onclick: () => ctx.on.more(baby) }) : null), tiles);
+      profile(baby, ctx, S, { noMore: true, short: L.sw < 300 }), lv(),
+      ctx.editable ? h('button', { type: 'button', class: 'ibtn more tap', 'aria-label': '더보기', html: icon('more'), onclick: () => ctx.on.more(baby) }) : null),
+      L.showSum ? totals(baby, recs, ctx.now) : null, tiles);
   } else if (L.shape === 'side' && L.leftMode === 'wide') {
     inner = h('div', { class: 'cin side' }, h('div', { class: 'colL', style: '--sw:240px' }, profile(baby, ctx, S), totals(baby, recs, ctx.now, 'rows')), h('div', { class: 'colM' }, lv()), tiles);
   } else if (L.shape === 'side') {

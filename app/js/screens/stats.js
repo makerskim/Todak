@@ -111,10 +111,17 @@ function chartOf(c, model, shown, el, cap) {
   charts.push({ svg: ch, series: shown.map((r) => ({ id: r.baby.id, name: r.baby.name, vars: babyVars(r.baby), pts: r.trend[c.key] })), spec: { unit: c.tick.unit, minSpan: c.tick.minSpan, line: c.tick.line, tick: c.tick.f, names: model.rows.length > 1, startDay: model.chartStart, endDay: model.range.to - DAY } });
 }
 
+/** "하루 평균"은 고른 기간 전체를 날수로 나눈 값: 기간 날수를 붙여 보여 줌(예: 7일 하루 평균) */
+function capText(cap, model) {
+  if (cap !== '하루 평균') return cap;
+  const days = Math.max(1, Math.round((model.range.to - model.labelFrom) / DAY));
+  return days > 1 ? `${days}일 하루 평균` : cap;
+}
+
 function graphCard(c, model) {
   const { rows } = model;
   const el = h('div', { class: 'card', 'data-card': c.key });
-  el.append(h('div', { class: 'ch' }, h('span', { class: 'ci', html: icon(c.ic) }), c.title, h('small', {}, c.cap)));
+  el.append(h('div', { class: 'ch' }, h('span', { class: 'ci', html: icon(c.ic) }), c.title, h('small', {}, capText(c.cap, model))));
   const shown = rows.filter((r) => r.has[c.key]);
   if (!shown.length) { el.append(none()); return el; }
   if (c.kind === 'value') {

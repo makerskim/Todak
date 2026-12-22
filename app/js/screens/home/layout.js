@@ -57,50 +57,49 @@ export function plan(n, W, H, o = {}) {
   const iw = cw - cp * 2, ih = ch - cp * 2;
   const ig = cp < 20 ? 12 : 16;
   let fixedH = false;
-  let g = 12, t, sw = 0, cwid, liveH, sumH = 64, prof = 56, showSum = false, sumPos = '', leftMode = '';
+  let g = 12, t, sw = 0, cwid, liveH, sumH = n <= 2 ? 80 : 64, prof = 56, showSum = false, sumPos = '', leftMode = '';
   const fit = (w, h) => Math.floor(Math.min((w - 3 * g) / 4, (h - (tr - 1) * g) / tr));
   const tilesH = () => tr * t + (tr - 1) * g;
   const liveMin = k * LIVE_MIN + (k - 1) * 8; // 타일이 세 줄 이상일 때 진행 칸에 남길 높이
   if (shape === 'stack') {
     prof = n === 1 ? 104 : 80;
-    t = Math.min(TILE_MAX, fit(iw, tr > 2 ? ih - prof - ig * 2 - liveMin - (n === 1 ? 112 + ig : 0) : ih - prof - ig * 2 - liveMin));
+    t = Math.min(TILE_MAX, fit(iw, tr > 2 ? ih - prof - ig * 2 - liveMin - 0 : ih - prof - ig * 2 - liveMin));
     const rest = ih - prof - tilesH() - ig * 2;
-    if (n === 1) { sumH = 112; showSum = true; }
-    else if (rest - sumH - ig >= 200) showSum = true;
+    // 오늘 합계는 홈에서 뺌(오늘 탭에 있음)
     liveH = rest - (showSum ? sumH + ig : 0);
     const cap = Math.max(LIVE_CAP, k * LIVE_MIN + (k - 1) * 8);
-    if (liveH > cap) { const more = W < 1200 ? liveH - cap : Math.min(PROF_GROW, liveH - cap); prof += more; liveH -= more; } // 태블릿: 남는 높이는 모두 프로필로
+    if (liveH > cap) { const more = n >= 2 ? Math.min(PROF_GROW, Math.round((liveH - cap) / 2)) : W < 1200 ? liveH - cap : Math.min(PROF_GROW, liveH - cap); prof += more; liveH -= more; } // 2명: 남는 높이를 사진 칸·기록 칸에 반씩(사진 옆 빈 띠 줄임) // 태블릿: 남는 높이는 모두 프로필로
     cwid = 4 * t + 3 * g;
-    if (!scroll && W >= 1200 && n > 1 && liveH > cap) { // 컴퓨터: 그래도 남으면 칸 높이를 줄임(태블릿은 진행 칸이 채움)
+    if (!scroll && W >= 1200 && n > 2 && liveH > cap) { // 컴퓨터: 그래도 남으면 칸 높이를 줄임(태블릿은 진행 칸이 채움)
       const cut = liveH - cap; liveH = cap; fixedH = true;
       return finish({ ih: ih - cut, ch: ch - cut, AH: AH - cut });
     }
   } else if (shape === 'strip') {
     const stripH = Math.max(ch < 400 ? 72 : 96, k > 1 ? k * LIVE_MIN + (k - 1) * 8 : 0);
     prof = stripH;
-    t = fit(iw, ih - stripH - ig); if (t < 110) { g = 8; t = fit(iw, ih - stripH - ig); }
+    const sumCut = 0;
+    t = fit(iw, ih - stripH - ig - sumCut); if (t < 110) { g = 8; t = fit(iw, ih - stripH - ig - sumCut); }
     t = Math.min(TILE_MAX, t);
-    cwid = k > 1 ? iw : 4 * t + 3 * g; // 진행 칸이 여럿이면 머리 줄이 칸 폭 전체를 씀(타일은 가운데)
+    cwid = iw; // 머리 줄(사진·이름·최근 기록)은 칸 폭 전체, 타일은 가운데 // 진행 칸이 여럿이면 머리 줄이 칸 폭 전체를 씀(타일은 가운데)
     liveH = stripH; sw = cwid < 560 ? 160 : 260;
   } else if (shape === 'side') {
     if (ih < 200) g = 8;
-    showSum = n === 3 && !land;               // 세로 화면 3명: 합계를 타일 위에
     t = Math.min(TILE_MAX, fit(9999, ih - (showSum ? sumH + ig : 0)));
     const R = 4 * t + 3 * g; sw = iw - R - ig; cwid = iw;
     leftMode = sw >= 560 ? 'wide' : 'tall';
     if (leftMode === 'tall') prof = Math.max(56, Math.min(96, Math.floor((ih - ig) * 0.4), ih - ig - liveMin));
-    if (leftMode === 'wide') { showSum = true; sumPos = 'left'; } else sumPos = showSum ? 'right' : '';
+    sumPos = '';
     liveH = leftMode === 'wide' ? ih : ih - prof - ig;
-  } else { // side1: 오른쪽 = 한 줄 진행 칸 + 타일, 왼쪽 = 큰 프로필 + 합계. 칸 높이는 오른쪽 내용만큼(화면 가운데)
+  } else { // side1: 오른쪽 = 한 줄 진행 칸 + 타일, 왼쪽 = 큰 프로필. 칸 높이는 오른쪽 내용만큼(화면 가운데)
     sw = W >= 1200 ? 360 : 320;
     liveH = k * LIVE_ROW + (k - 1) * 8;
     t = Math.min(TILE_MAX, fit(iw - sw - ig, ih - ig - liveH));
-    sumPos = 'rows'; showSum = true;
+    sumPos = '';
     cwid = sw + ig + 4 * t + 3 * g;
     const need = Math.max(liveH + ig + tilesH(), 320);
     prof = need - ig - 150;
     if (!scroll && need < ih) liveH = ih - ig - tilesH(); // 아기 1명: 카드가 화면을 채움(진행 칸이 커짐)
-    prof = ih - ig - 150;
+    prof = ih; // 왼쪽은 큰 프로필만(오늘 합계는 오늘 탭에)
   }
   // 넓은 화면: 진행 칸이 너무 높으면 칸 높이를 줄여 가운데에(빈 띠 대신 알맞은 카드)
   if (!scroll && W >= 1200 && shape === 'stack' && n === 2 && liveH > HERO_MAX) {
@@ -121,7 +120,7 @@ export function plan(n, W, H, o = {}) {
 /** 타일 크기별 글자: XL ≥170 · L ≥140 · M ≥110 · S ≥86 (두 줄) · XS (한 줄) */
 export const tsize = (t) => t >= 170 ? 'XL' : t >= 140 ? 'L' : t >= 110 ? 'M' : t >= 86 ? 'S' : 'XS';
 // [아이콘, 이름, 값, 때, 이름 위 간격, 값 위 간격, 안쪽 여백]
-const TS = { XL: [40, 20, 17, 14, 10, 6, 12], L: [36, 17, 15, 13, 8, 6, 10], M: [30, 15, 13, 12, 6, 5, 8], S: [22, 13, 12, 12, 3, 2, 4], XS: [22, 13, 12, 12, 3, 2, 4] };
+const TS = { XL: [40, 22, 19, 16, 10, 6, 12], L: [36, 19, 17, 15, 8, 5, 10], M: [30, 17, 15, 14, 5, 4, 8], S: [22, 15, 14, 13, 3, 2, 4], XS: [22, 14, 13, 13, 3, 2, 4] };
 
 /** 한 칸 안의 크기들(CSS 변수로 내보냄). 진행 칸이 여럿이면 항목 하나가 쓰는 높이로 줄여 잡음. */
 export function sizes(L) {
@@ -136,12 +135,12 @@ export function sizes(L) {
   const compact = perH < 72;
   const tz = inline ? (compact ? 24 : perH >= 90 ? 34 : L.sw < 200 ? 28 : 32) : Math.max(36, Math.min(56, Math.floor(heroW / 6.5), Math.floor(perH * .3)));
   // 사진·이름: 누구인지 한눈에(칸이 허락하는 만큼 크게)
-  const pz = L.shape === 'side1' ? Math.max(120, Math.min(240, L.prof - 140, L.sw - 100))
+  const pz = L.shape === 'side1' ? Math.max(112, Math.min(180, L.prof - 110, L.sw - 140))
     : L.shape === 'strip' ? (L.liveH >= 90 ? 80 : 64)
       : L.shape === 'side' ? (L.leftMode === 'wide' ? 72 : 64)
         : L.prof >= 180 ? Math.max(96, Math.min(160, L.prof - 100)) : Math.max(56, Math.min(128, L.prof - 8));
   const nz = pz >= 200 ? 44 : pz >= 120 ? 36 : pz >= 96 ? 32 : pz >= 72 ? 28 : 24;
   const hg = perH < 230 ? 8 : 16;
-  const bigProf = L.shape === 'side1' || (L.shape === 'stack' && L.prof >= 180); // 사진 위·이름 아래(세로)
+  const bigProf = L.shape === 'side1' || (L.shape === 'stack' && L.n === 1 && L.prof >= 180); // 2명 이상: 사진 왼쪽, 이름·D+ 오른쪽 // 사진 위·이름 아래(세로)
   return { sz, iz, lz, vz, wz, ig2, vg, tp, tr, tz, pz, nz, hg, bigProf, perH, heroW, hero, inline, compact, gap, lvs: L.liveH < 230, cmpct: L.sw < 200 && L.shape === 'strip' };
 }
