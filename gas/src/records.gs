@@ -64,7 +64,8 @@ function settingsFromRows(rows) {
   rows.forEach(function (r) { m[r['이름']] = r['값']; });
   return {
     recordName: m['기록이름'] === undefined ? '' : m['기록이름'],
-    nightStart: m['밤잠시작'], nightEnd: m['밤잠끝'], tz: m['시간대'], version: m['버전'],
+    nightStart: hhmmOf_(m['밤잠시작'], '19:00'), nightEnd: hhmmOf_(m['밤잠끝'], '07:00'),
+    tz: m['시간대'] === undefined ? undefined : String(m['시간대']), version: m['버전'] === undefined ? undefined : String(m['버전']),
     buttons: buttonsParse_(m['버튼']),
     sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
   };

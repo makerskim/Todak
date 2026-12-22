@@ -14,14 +14,27 @@ test('시트: 1부터 센 행·열, 날짜는 Date로, 크기 틀리면 던짐',
   assert.deepEqual(sh.getDataRange().getValues().length, 1);
 });
 
-test('시트: 서식 없는 칸의 "19:00"은 시각으로 바뀌고 "@" 칸은 글자 그대로', () => {
-  const { ss } = makeGoogle();
+test('시트: 서식 없는 칸의 "19:00"은 시각으로 바뀌고 "@" 칸은 setValues 때 글자 그대로', () => {
+  const { ss, globals } = makeGoogle();
+  ss.setSpreadsheetTimeZone('Asia/Seoul');
   const sh = ss.insertSheet('t');
   sh.getRange(1, 2, 10, 1).setNumberFormat('@');
-  sh.appendRow(['19:00', '19:00']);
-  const [a, b] = sh.getRange(1, 1, 1, 2).getValues()[0];
+  sh.getRange(1, 1, 1, 3).setValues([['19:00', '19:00', '2026-11-21']]);
+  const [a, b, c] = sh.getRange(1, 1, 1, 3).getValues()[0];
   assert.equal(Object.prototype.toString.call(a), '[object Date]');
+  // 진짜 시트에서 본 값: 1899-12-30T10:32:08.000Z(서울 1899년 시간대 +8:27:52)
+  assert.equal(a.toISOString(), '1899-12-30T10:32:08.000Z');
+  assert.equal(globals.Utilities.formatDate(a, 'Asia/Seoul', 'HH:mm'), '19:00');
   assert.equal(b, '19:00');
+  assert.equal(globals.Utilities.formatDate(c, 'Asia/Seoul', 'yyyy-MM-dd'), '2026-11-21');
+});
+
+test('시트: appendRow는 사람이 친 것처럼 해석해 "@" 칸이어도 "07:00"이 시각으로 바뀜(진짜 시트에서 본 일)', () => {
+  const { ss } = makeGoogle();
+  const sh = ss.insertSheet('t');
+  sh.getRange(1, 1, 10, 2).setNumberFormat('@');
+  sh.appendRow(['밤잠끝', '07:00']);
+  assert.equal(Object.prototype.toString.call(sh.getRange(1, 2).getValues()[0][0]), '[object Date]');
 });
 
 test('LockService: 부르는 횟수를 세고 겹쳐 잠그면 던진다', () => {

@@ -133,7 +133,7 @@ function card(baby, recs, ctx, S, L) {
     inner = h('div', { class: 'cin side' }, h('div', { class: 'colL' }, profile(baby, ctx, S), lv()),
       h('div', { class: 'colR' }, L.sumPos === 'right' ? totals(baby, recs, ctx.now) : null, tiles));
   } else {
-    inner = h('div', { class: 'cin side' }, h('div', { class: 'colL' }, profile(baby, ctx, S, { big: true, h: L.prof }), totals(baby, recs, ctx.now, 'col')),
+    inner = h('div', { class: 'cin side' }, h('div', { class: 'colL' }, profile(baby, ctx, S, { big: true, h: L.prof }), totals(baby, recs, ctx.now, L.sumPos === 'rows' ? 'rows' : 'col')),
       h('div', { class: 'colR' }, lv(), tiles));
   }
   return h('div', { class: 'tcard' + (live.length ? ' live' : ''), 'data-baby': baby.id, style: babyVars(baby) }, inner);
@@ -149,8 +149,9 @@ export function tabletHome(babies, ctx, W, H) {
   S.sz = tsize(L.t);
   const sz = (px) => `${px}px`;
   const vars = `--op:${sz(L.op)};--ob:${sz(L.ob)};--cg:${sz(L.cg)};--cp:${sz(L.cp)};--ig:${sz(L.ig)};--g:${sz(L.g)};--t:${sz(L.t)};--cw:${sz(L.cwid)};--sw:${sz(L.sw)};--iz:${sz(S.iz)};--lz:${sz(S.lz)};--vz:${sz(S.vz)};--wz:${sz(S.wz)};--ig2:${sz(S.ig2)};--vg:${sz(S.vg)};--tp:${sz(S.tp)};--tr:${sz(S.tr)};--tz:${sz(S.tz)};--pz:${sz(S.pz)};--nz:${sz(S.nz)};--sh:${sz(L.sumH)};--hg:${sz(S.hg)}`;
-  const rowsCss = L.scroll ? `repeat(${L.rows},${L.ch}px)` : `repeat(${L.rows},minmax(0,1fr))`;
-  return h('div', { class: 'pg tpg' + (S.lvs ? ' lvs' : '') + (S.cmpct ? ' cmpct' : '') + (L.scroll ? ' scrolls' : ''), 'data-shape': L.shape, style: vars + (L.scroll ? '' : `;height:${H - L.tab}px`) },
+  const rowsCss = L.scroll || L.fixedH ? `repeat(${L.rows},${L.ch}px)` : `repeat(${L.rows},minmax(0,1fr))`;
+  // 넓은 화면: 격자 폭은 칸 안 내용에 맞추고(usedW) 가운데, 높이를 줄인 칸(fixedH)은 위아래 가운데
+  return h('div', { class: 'pg tpg' + (S.lvs ? ' lvs' : '') + (S.cmpct ? ' cmpct' : '') + (L.scroll ? ' scrolls' : ''), 'data-shape': L.shape, style: vars + `;max-width:${L.usedW + L.op * 2}px;margin-inline:auto` + (L.scroll ? '' : `;height:${H - L.tab}px`) },
     h('div', { class: 'ttop' }, h('b', {}, ctx.title)),
-    h('div', { class: 'tgrid', style: `grid-template-columns:repeat(${L.cols},minmax(0,1fr));grid-template-rows:${rowsCss}` }, babies.map((b) => card(b, recs, ctx, S, L))));
+    h('div', { class: 'tgrid', style: `grid-template-columns:repeat(${L.cols},minmax(0,1fr));grid-template-rows:${rowsCss}` + (L.fixedH ? ';align-content:start' : '') }, babies.map((b) => card(b, recs, ctx, S, L))));
 }

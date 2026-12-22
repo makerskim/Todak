@@ -331,14 +331,17 @@ for (const size of SIZES) {
 
 // 아기 수에 따른 배치(전체 점검에서 찾음): 셋이면 아이폰 SE 통계 목록의 항목 이름이 값과 겹치고 오늘 합계가 말줄임,
 // 세로 태블릿 진행 칸의 "2시간 20분"이 [수정] 뒤로 넘침. 한 명이면 오늘 목록에 거를 칩·이름 칸이 없음.
-async function seededPage(size, scheme, n) {
+async function seededPage(size, scheme, n, o = {}) {
   const srv = await startServer();
   const { k } = await setupFamily(srv);
+  const names = o.name ? [o.name] : n > 1 && size.viewport && size.viewport.width >= 1024 ? ['김시영', '김서아', '김지안'] : ['하준', '서아', '지안'];
   const babies = await seedBabies(srv, k, [
-    { name: '하준', birth: K('2026-11-01T07:22') }, { name: '서아', sex: '여아', birth: K('2026-11-01T07:25') }, { name: '지안', birth: K('2026-11-01T07:31') },
+    { name: names[0], birth: K('2026-11-01T07:22') }, { name: names[1], sex: '여아', birth: K('2026-11-01T07:25') }, { name: names[2], birth: K('2026-11-01T07:31') },
   ].slice(0, n));
   await seedDays(srv, k, babies, { days: 14, now: NOW });
-  await addRecs(srv, k, [{ babyId: babies[0].id, item: '수면', start: NOW - 50 * MIN }]);
+  // 넓은 화면은 진행 중 없이 끝난 기록(체온)이 맨 위 칸에: 실제로 본 화면
+  if (size.viewport && size.viewport.width >= 1024) await addRecs(srv, k, [{ babyId: babies[0].id, item: '체온', start: NOW - 5 * MIN, value: 36.8 }]);
+  else await addRecs(srv, k, [{ babyId: babies[0].id, item: '수면', start: NOW - 50 * MIN }]);
   const ctx = await browser.newContext(ctxOpts(size, scheme));
   await ctx.addInitScript(([key, exec]) => { localStorage.setItem('bl.key', key); localStorage.setItem('bl.endpoint', exec); }, [k, srv.execUrl]);
   const page = await ctx.newPage();
@@ -389,3 +392,31 @@ test('아기 한 명: 오늘 목록은 거를 칩·이름 칸 없이 기록 수�
   } finally { await ctx.close(); await srv.close(); }
   assert.deepEqual(fmt(A.fails), []);
 });
+
+// 넓은 컴퓨터 화면(크롬 창 안쪽 크기, 1024~2048): 아기 1~3명. 실제로 본 일 — 2000×1030, 1명: 타일이 390px로 늘어나
+// 진행 칸이 42px로 눌려 "체온 18:23"이 잘리고 [수정]이 "36.8도" 위에, 이름 아래 "D+31"이 "오늘 수유" 위에 겹침. 오늘 목록 "김..."
+const WIDE = [[1024, 700], [1280, 680], [1440, 780], [1680, 950], [1920, 940], [2000, 1030], [2048, 1100]];
+for (const n of [1, 2, 3]) {
+  test(`넓은 화면 아기 ${n}명: 홈·오늘·통계·설정에 겹침·잘림·늘어남 없음(폭 1024~2048)`, { timeout: 240000 }, async () => {
+    const A = auditor(`넓은화면-${n}`);
+    for (const [width, height] of WIDE) {
+      const scheme = width === 2000 ? 'dark' : 'light';
+      const s = await seededPage({ viewport: { width, height } }, scheme, n, { name: n === 1 ? '김시영' : undefined });
+      try {
+        const tag = `${width}x${height}`;
+        await A.check(s.page, `홈 ${tag}`);
+        await goTab(s.page, 'today', '[data-view="today"] .dayrow');
+        const lb = s.page.locator('[data-view="today"] .seg button', { hasText: '목록' });
+        if (await lb.isVisible()) { await A.check(s.page, `오늘 그래프 ${tag}`); await lb.click(); }
+        await s.page.waitForSelector('.tl .it');
+        await A.check(s.page, `오늘 ${tag}`);
+        await goTab(s.page, 'stats', '[data-view="stats"] .card');
+        await A.check(s.page, `통계 ${tag}`);
+        await goTab(s.page, 'settings', '[data-view="settings"] .gl');
+        await A.check(s.page, `설정 ${tag}`);
+        assert.deepEqual(s.errors, []);
+      } finally { await s.ctx.close(); await s.srv.close(); }
+    }
+    assert.deepEqual(fmt(A.fails), []);
+  });
+}

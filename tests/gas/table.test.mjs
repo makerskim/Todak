@@ -129,3 +129,43 @@ test('없는 탭 이름이면 던진다', () => {
   gas.ensureTabs();
   assert.throws(() => gas.readAll('없는탭'));
 });
+
+// 진짜 시트(구글로 시트 만들기)에서 본 일: 설정 탭의 "19:00"·"07:00"이 시각 칸이 되어 getValues가 Date를 돌려줌
+// → 앱 설정에 "1899-12-30T10:32:08.000Z–1899-12-29T22:32:08.000Z"가 보임
+test('설정 탭 값이 시트에서 시각·날짜·숫자로 바뀌어 있어도 글자 "19:00"·"07:00"으로 읽음', () => {
+  const { g, gas } = setup();
+  gas.ensureTabs();
+  const sh = g.ss.getSheetByName('설정');
+  // 이미 망가진 시트 흉내: 서식을 지우고 사람이 친 것처럼 다시 씀
+  for (let r = 2; r <= sh.getLastRow(); r++) {
+    const [name, v] = sh.getRange(r, 1, 1, 2).getValues()[0];
+    sh.getRange(r, 2).setNumberFormat('General');
+    sh.getRange(r, 2).setValues([[v]]);
+    assert.ok(name);
+  }
+  const typed = Object.fromEntries(sh.getDataRange().getValues().slice(1).map((l) => [l[0], Object.prototype.toString.call(l[1])]));
+  assert.equal(typed['밤잠시작'], '[object Date]');
+  const s = plain(gas.settingsFromRows(gas.readAll('설정')));
+  assert.equal(s.nightStart, '19:00');
+  assert.equal(s.nightEnd, '07:00');
+  assert.equal(s.version, '1');
+});
+
+test('글자 칸에 시트가 바꾼 날짜는 "2026-11-21"로 읽음(찾기도 같은 글자로)', () => {
+  const { g, gas } = setup();
+  gas.ensureTabs();
+  const sh = g.ss.getSheetByName('초대');
+  sh.getRange(2, 1, 1, 4).setNumberFormat('General');
+  sh.getRange(2, 1, 1, 4).setValues([['0123', '기록', '', '2026-11-21']]);
+  const row = plain(gas.readAll('초대'))[0];
+  assert.equal(String(row['코드']), '123'); // 앞의 0은 시트가 이미 지움: 다시 못 만듦 → 쓸 때 막아야 함
+  assert.equal(row['사용한사람'], '2026-11-21');
+  assert.equal(gas.findRow('초대', '사용한사람', '2026-11-21').row, 2);
+});
+
+test('새 시트 설정 기본값은 appendRow가 아니라 글자 서식으로 써서 시각으로 바뀌지 않음', () => {
+  const { g, gas } = setup();
+  gas.ensureTabs();
+  const vals = g.ss.getSheetByName('설정').getDataRange().getValues().slice(1);
+  for (const [n, v] of vals) assert.equal(typeof v, 'string', `${n}: ${Object.prototype.toString.call(v)}`);
+});

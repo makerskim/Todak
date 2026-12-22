@@ -6,7 +6,7 @@ import * as store from '../store.js';
 import { h } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { seg } from '../ui/seg.js';
-import { durText, md, dayStart } from '../time.js';
+import { durText, md, dayStart, hhmmOf } from '../time.js';
 import { visibleBabies, babyVars } from './home/common.js';
 import { PERIODS, rangeLabel, compareLabel, vs, buildStats, isWeekly } from './stats-data.js';
 import { drawRings, countUp, stopCount } from './rings.js';
@@ -198,7 +198,7 @@ function otherCard(btn, model) {
 
 function nightOf() {
   const s = store.state.settings || {};
-  return s.nightStart && s.nightEnd ? { from: s.nightStart, to: s.nightEnd } : undefined;
+  return s.nightStart && s.nightEnd ? { from: hhmmOf(s.nightStart, '19:00'), to: hhmmOf(s.nightEnd, '07:00') } : undefined;
 }
 
 const today = () => dayStart(Date.now());

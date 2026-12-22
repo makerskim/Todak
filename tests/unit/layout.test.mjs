@@ -6,7 +6,7 @@ import { plan, tsize, sizes } from '../../app/js/screens/home/layout.js';
 const row = (n, W, H, o) => { const L = plan(n, W, H, o); return [L.cols + 'x' + L.rows, L.shape, L.leftMode, L.t]; };
 
 test('가로 1180×820: 1명 side1, 2명 stack(2칸), 3명 side/wide(세 줄), 4명 strip(2×2)', () => {
-  assert.deepEqual(row(1, 1180, 820), ['1x1', 'side1', '', 185]);
+  assert.deepEqual(row(1, 1180, 820), ['1x1', 'side1', '', 180]); // 타일 상한 180
   assert.deepEqual(row(2, 1180, 820), ['2x1', 'stack', '', 122]);
   assert.deepEqual(row(3, 1180, 820), ['1x3', 'side', 'wide', 92]);
   assert.deepEqual(row(4, 1180, 820), ['2x2', 'strip', '', 105]);

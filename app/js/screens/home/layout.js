@@ -9,6 +9,13 @@
 export const TABLET_MIN = 768;
 const LIVE_MIN = 56; // 진행 칸 한 줄의 가장 낮은 높이(누르는 곳 40 + 여백)
 export const TILE_MIN = 64;
+// 넓은 컴퓨터 화면: 타일은 이보다 크지 않게, 진행 칸(가운데 큰 글)은 이 높이 안에서. 남는 폭·높이는 비워 가운데 정렬
+export const TILE_MAX = 180;
+const HERO_MIN = 200;  // 가운데 큰 진행 칸: 머리 줄 + 큰 시각 + 버튼 + 여백
+const HERO_MAX = 320;
+const PROF_BIG = 184;  // 큰 프로필(사진 96 + 이름 + D+) 높이
+const SUM_COL = 285;   // 세로 합계 세 칸(큰 숫자)이 들어가는 높이
+const MAX_W = 1680;    // 칸 격자 전체 폭 상한
 
 /**
  * n: 아기 수, W·H: 창 크기, o.k: 한 아기가 한꺼번에 진행 중인 항목의 최대 수(≥1), o.tab: 아래 탭 막대 높이,
@@ -37,10 +44,13 @@ export function plan(n, W, H, o = {}) {
   else if (n === 2) [cols, rows, shape] = [1, 2, 'strip'];
   else [cols, rows, shape] = [1, n, 'side'];
   if (rows >= 3) cg = 12;
-  const scroll = n > 4 || extra > 0;
-  const AW = W - op * 2;
-  const AH = n > 4 ? rows * ((land ? 360 : 260) + extra) + (rows - 1) * cg
+  let scroll = n > 4 || extra > 0;
+  const AW = Math.min(W - op * 2, shape === 'side' ? 1440 : MAX_W);
+  let AH = n > 4 ? rows * ((land ? 360 : 260) + extra) + (rows - 1) * cg
     : extra > 0 ? rows * (Math.max(0, (H - top - tab - ob - (rows - 1) * cg) / rows) + extra) + (rows - 1) * cg : H - top - tab - ob;
+  // 낮은 가로 화면에 아기 셋(1280×680 등): 칸이 너무 낮아 타일 글이 잘리면 칸 높이를 지켜 위아래 스크롤(타일 88px 두 줄)
+  const NEED_CH = 2 * 88 + 12 + 28;
+  if (!scroll && land && rows >= 3 && tr <= 2 && (AH - cg * (rows - 1)) / rows < NEED_CH) { AH = rows * NEED_CH + (rows - 1) * cg; scroll = true; }
   const cw = (AW - cg * (cols - 1)) / cols, ch = (AH - cg * (rows - 1)) / rows;
   const cp = ch < 240 ? 14 : (cw < 600 || ch < 400) ? 16 : 20;
   const iw = cw - cp * 2, ih = ch - cp * 2;
@@ -51,7 +61,7 @@ export function plan(n, W, H, o = {}) {
   const liveMin = k * LIVE_MIN + (k - 1) * 8; // 타일이 세 줄 이상일 때 진행 칸에 남길 높이
   if (shape === 'stack') {
     prof = n === 1 ? 72 : 56;
-    t = fit(iw, tr > 2 ? ih - prof - ig * 2 - liveMin - (n === 1 ? 112 + ig : 0) : 9999);
+    t = Math.min(TILE_MAX, fit(iw, tr > 2 ? ih - prof - ig * 2 - liveMin - (n === 1 ? 112 + ig : 0) : ih - prof - ig * 2 - liveMin));
     const rest = ih - prof - tilesH() - ig * 2;
     if (n === 1) { sumH = 112; showSum = true; }
     else if (rest - sumH - ig >= 200) showSum = true;
@@ -61,20 +71,40 @@ export function plan(n, W, H, o = {}) {
     const stripH = Math.max(ch < 400 ? 72 : 96, k > 1 ? k * LIVE_MIN + (k - 1) * 8 : 0);
     prof = stripH;
     t = fit(iw, ih - stripH - ig); if (t < 110) { g = 8; t = fit(iw, ih - stripH - ig); }
+    t = Math.min(TILE_MAX, t);
     cwid = k > 1 ? iw : 4 * t + 3 * g; // 진행 칸이 여럿이면 머리 줄이 칸 폭 전체를 씀(타일은 가운데)
     liveH = stripH; sw = cwid < 560 ? 136 : 224;
   } else if (shape === 'side') {
     if (ih < 200) g = 8;
     showSum = n === 3 && !land;               // 세로 화면 3명: 합계를 타일 위에
-    t = fit(9999, ih - (showSum ? sumH + ig : 0));
+    t = Math.min(TILE_MAX, fit(9999, ih - (showSum ? sumH + ig : 0)));
     const R = 4 * t + 3 * g; sw = iw - R - ig; cwid = iw;
     leftMode = sw >= 560 ? 'wide' : 'tall';
     if (leftMode === 'wide') { showSum = true; sumPos = 'left'; } else sumPos = showSum ? 'right' : '';
     liveH = leftMode === 'wide' ? ih : ih - prof - ig;
-  } else { // side1
-    sw = 300; t = fit(iw - sw - ig, tr > 2 ? ih - ig - liveMin : 9999); liveH = ih - tilesH() - ig; prof = liveH; cwid = iw; showSum = true;
+  } else { // side1: 진행 칸은 가운데 큰 글이 들어갈 높이(HERO_MIN)를 남기고, 왼쪽 큰 프로필·세로 합계가 겹치지 않게
+    sw = 300;
+    t = Math.min(TILE_MAX, fit(iw - sw - ig, tr > 2 ? ih - ig - liveMin : ih - ig - Math.max(HERO_MIN, k * LIVE_MIN + (k - 1) * 8)));
+    liveH = ih - tilesH() - ig;
+    prof = Math.max(PROF_BIG, Math.min(liveH, ih - ig - SUM_COL));
+    if (ih - prof - ig < SUM_COL) prof = Math.max(PROF_BIG, ih - ig - SUM_COL);
+    sumPos = ih - prof - ig < SUM_COL ? 'rows' : 'col';
+    cwid = sw + ig + 4 * t + 3 * g; showSum = true;
   }
-  return { n, k, tr, land, op, top, tab, cg, ob, cols, rows, shape, cw, ch, cp, iw, ih, ig, g, t, sw, cwid, liveH, sumH, prof, showSum, sumPos, leftMode, scroll, AH };
+  // 넓은 화면: 진행 칸이 너무 높으면 칸 높이를 줄여 가운데에(빈 띠 대신 알맞은 카드)
+  let fixedH = false;
+  if (!scroll && W >= 1200 && (shape === 'side1' || (shape === 'stack' && n <= 2)) && liveH > HERO_MAX) {
+    const cut = liveH - HERO_MAX;
+    liveH = HERO_MAX; fixedH = true;
+    if (shape === 'side1') prof = Math.max(PROF_BIG, Math.min(liveH, ih - cut - ig - SUM_COL));
+    return finish({ ih: ih - cut, ch: ch - cut, AH: AH - cut });
+  }
+  return finish({});
+  function finish(o) {
+    // 칸 안 내용 폭에 맞춰 격자 전체 폭을 줄임(남는 폭은 양옆 여백)
+    const usedW = Math.min(AW, cols * (cwid + cp * 2) + (cols - 1) * cg);
+    return { n, k, tr, land, op, top, tab, cg, ob, cols, rows, shape, cw, ch, cp, iw, ih, ig, g, t, sw, cwid, liveH, sumH, prof, showSum, sumPos, leftMode, scroll, AH, usedW, fixedH, ...o };
+  }
 }
 
 /** 타일 크기별 글자: XL ≥170 · L ≥140 · M ≥110 · S ≥86 (두 줄) · XS (한 줄) */

@@ -1,6 +1,7 @@
-// 서비스 워커: 앱 파일과 글꼴은 저장해 둔 것을 먼저 쓰고(없으면 받아서 저장), 다른 출처(앱스 스크립트·구글)와 POST, server/ 는 건드리지 않는다.
+// 서비스 워커: 첫 화면(index.html)은 인터넷에서 먼저 받고(안 되면 저장해 둔 것), 나머지 앱 파일과 글꼴은 저장해 둔 것을 먼저 쓴다(없으면 받아서 저장).
+// 다른 출처(앱스 스크립트·구글)와 POST, server/ 는 건드리지 않는다.
 // 앱 파일을 고친 뒤에는 `npm run sw:version`으로 VERSION을 새로 계산해야 휴대폰이 새로 받는다(안 하면 tests/unit/sw-version.test.mjs가 실패).
-const VERSION = 'todak-2e7a35b775';
+const VERSION = 'todak-99e6ab3401';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'fonts/pretendard/pretendard.css',
   'css/tokens.css', 'css/app.css', 'css/motion.css', 'css/tablet.css',
@@ -27,11 +28,18 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.includes('/server/')) return; // 서버 코드(server/ 폴더)는 늘 새로 받음
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
-    // 주소 뒤 ?code= 같은 것이 붙은 첫 화면도 같은 index.html
-    // 안내 페이지(guide/)는 앱 껍데기가 아니라 자기 파일을 보여 준다.
-    const hit = req.mode === 'navigate' && !url.pathname.includes('/guide/')
-      ? (await cache.match('index.html')) || (await cache.match(req))
-      : await cache.match(req);
+    // 첫 화면: 인터넷 먼저(보통 새로고침으로 최신을 받게), 4초 안에 안 오거나 끊기면 저장해 둔 것.
+    // 주소 뒤 ?code= 같은 것이 붙은 첫 화면도 같은 index.html. 안내 페이지(guide/)는 앱 껍데기가 아니라 자기 파일.
+    if (req.mode === 'navigate' && !url.pathname.includes('/guide/')) {
+      const net = fetch(req.url, { cache: 'no-store', credentials: 'same-origin' }).then((res) => {
+        if (res.status === 200 && res.type === 'basic') { cache.put('index.html', res.clone()); return res; }
+        return null;
+      }).catch(() => null);
+      const late = new Promise((r) => setTimeout(() => r(null), 4000));
+      const res = await Promise.race([net, late]);
+      return res || (await cache.match('index.html')) || (await cache.match(req)) || (await net) || fetch(req);
+    }
+    const hit = await cache.match(req);
     if (hit) return hit;
     const res = await fetch(req);
     if (res.status === 200 && res.type === 'basic') cache.put(req, res.clone());

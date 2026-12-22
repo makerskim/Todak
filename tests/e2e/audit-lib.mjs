@@ -311,7 +311,8 @@ async function layoutInPage() {
       if (!ownText(e) || cs.display === 'inline' || !/nowrap|pre/.test(cs.whiteSpace)) continue;
       const txt = e.textContent.trim();
       if (cs.textOverflow === 'ellipsis') {
-        if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && /\d/.test(txt) && txt.length <= 14) add('값잘림', e, `말줄임 ${e.scrollWidth} > ${e.clientWidth}`);
+        // 숫자가 든 짧은 값(시각·양), 그리고 짧은 이름(예: "김시영"이 "김..."으로)은 잘리면 안 됨
+        if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && ((/\d/.test(txt) && txt.length <= 14) || txt.length <= 6 || e.matches('.nm'))) add('값잘림', e, `말줄임 ${e.scrollWidth} > ${e.clientWidth}`);
         continue;
       }
       // 자기 글자(직접 든 글자)가 안쪽 칸(여백 제외) 밖으로 나감
@@ -355,6 +356,50 @@ async function layoutInPage() {
       seen.add(key);
       add('겹침', a.el, `"${(b.n.textContent || '').trim().slice(0, 12)}" 와 ${w.toFixed(0)}x${hh.toFixed(0)}px`);
     }
+  }
+
+  // 2-1) 누르는 것(버튼)이 다른 글자 위에 겹침: 예) 넓은 화면 홈의 [수정]이 "36.8도" 위에 놓임
+  roots.forEach((r, ri) => {
+    for (const b of r.querySelectorAll('button, [role=button]')) {
+      if (skip(b) || !visible(b) || b.closest('svg')) continue;
+      const br = b.getBoundingClientRect();
+      for (const x of boxes) {
+        if (x.ri !== ri || b.contains(x.el) || x.el.contains(b)) continue;
+        const w = Math.min(x.r, br.right - 1) - Math.max(x.l, br.left + 1), hh = Math.min(x.b, br.bottom - 2) - Math.max(x.t, br.top + 2);
+        if (w > 1 && hh > 1) { add('겹침', b, `버튼이 "${(x.n.textContent || '').trim().slice(0, 12)}" 글자 위 ${w.toFixed(0)}x${hh.toFixed(0)}px`); break; }
+      }
+    }
+  });
+
+  // 2-2) 잘림: 글자 줄이 자기를 감싼 칸(overflow hidden·clip)의 밖으로 나가 안 보임. 예) 진행 칸 위쪽 "체온 18:23"이 잘림
+  //      말줄임·줄 수 제한처럼 안쪽 칸이 이미 자른 부분은 빼고(보이는 부분만 바깥 칸과 비교)
+  const clipSeen = new Set();
+  for (const x of boxes) {
+    if (x.el.closest('svg')) continue;
+    let b = { l: x.l, r: x.r, t: x.t, b: x.b };
+    for (let a = x.el; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+      const c = getComputedStyle(a);
+      const stop = roots.includes(a);
+      const clips = /hidden|clip/.test(c.overflowX + c.overflowY) && !/auto|scroll/.test(c.overflowX + c.overflowY);
+      if (clips) {
+        const ar = a.getBoundingClientRect();
+        const out = Math.max(ar.top - b.t, b.b - ar.bottom, ar.left - b.l, b.r - ar.right);
+        if (a !== x.el && out > 2) {
+          const key = pathOf(x.el);
+          if (!clipSeen.has(key)) { clipSeen.add(key); add('잘림', x.el, `칸 밖 ${out.toFixed(0)}px (${pathOf(a).replace(/ "[^"]*"$/, '')})`); }
+          break;
+        }
+        b = { l: Math.max(b.l, ar.left), r: Math.min(b.r, ar.right), t: Math.max(b.t, ar.top), b: Math.min(b.b, ar.bottom) };
+        if (b.r <= b.l || b.b <= b.t) break; // 안쪽 칸이 다 가림
+      }
+      if (stop) break;
+    }
+  }
+
+  // 2-3) 늘어남: 넓은 화면에서 타일·합계 칸이 지나치게 커짐(타일 한 변 200px, 합계 칸 높이 200px 넘음)
+  for (const r of roots) {
+    for (const e of r.querySelectorAll('.tl8')) if (visible(e) && e.getBoundingClientRect().width > 200.5) { add('늘어남', e, `타일 ${e.getBoundingClientRect().width.toFixed(0)}px`); break; }
+    for (const e of r.querySelectorAll('.sm3 > div')) if (visible(e) && e.getBoundingClientRect().height > 200.5) { add('늘어남', e, `합계 칸 높이 ${e.getBoundingClientRect().height.toFixed(0)}px`); break; }
   }
 
   // 3) 탭 줄 뒤: 맨 아래까지 내렸을 때 화면 내용의 끝이 탭 줄 위에 있어야 함

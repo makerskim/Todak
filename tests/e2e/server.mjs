@@ -30,6 +30,8 @@ export async function startServer({ port = 0 } = {}) {
   let n = 0;
   // 구글로 새로 만든 웹 앱 흉내: 주인이 주소를 인터넷 창에서 열어 "허용"하기 전에는 POST에 구글 오류 페이지(CORS 없음)
   let needAllow = false;
+  // 시험에서 앱 파일 하나를 바꿔 내보냄(예: 새 버전 sw.js) — {'/sw.js': '글'}
+  const overrides = new Map();
 
   const appSrv = http.createServer(async (req, res) => {
     try {
@@ -38,7 +40,8 @@ export async function startServer({ port = 0 } = {}) {
       const file = path.resolve(APP, '.' + path.sep + rel.replace(/^\/+/, ''));
       if (file !== APP && !file.startsWith(APP + path.sep)) { res.writeHead(404).end('not found'); return; }
       // 시험은 공개 설정을 비운 채로 시작한다(실제 키가 들어 있어도). 구글 시험은 page.route로 따로 넣는다.
-      const data = rel === '/js/config.js'
+      const key = '/' + rel.replace(/^\/+/, '');
+      const data = overrides.has(key) ? overrides.get(key) : rel === '/js/config.js'
         ? "export const GOOGLE_CLIENT_ID = '';\nexport const KAKAO_REST_KEY = '';\n"
         : await readFile(file);
       const type = MIME[path.extname(file).toLowerCase()];
@@ -102,6 +105,8 @@ export async function startServer({ port = 0 } = {}) {
     macroUrl: (id) => `${execOrigin}/macros/s/${id}/exec`,
     /** true면 주소를 GET으로 한 번 열 때까지 POST가 실패(구글 "허용" 전) */
     setNeedAllow(v) { needAllow = !!v; },
+    /** 앱 파일 하나를 이 글로 바꿔 내보냄(p는 '/sw.js' 모양). text가 null이면 원래대로 */
+    override(p, text) { if (text === null) overrides.delete(p); else overrides.set(p, text); },
     close: () => Promise.all([closeOne(appSrv), closeOne(execSrv)]).then(() => {}),
   };
 }

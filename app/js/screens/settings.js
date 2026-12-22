@@ -7,7 +7,7 @@ import { call } from '../api.js';
 import { h } from '../ui/dom.js';
 import { icon, brand } from '../ui/icons.js';
 import { toast } from '../ui/toast.js';
-import { dPlus } from '../time.js';
+import { dPlus, hhmmOf } from '../time.js';
 import { ava, babyVars, sheetOpen, setOnSheetClosed } from './home/common.js';
 import { inviteSheet, memberSheet, nameSheet, nightSheet, confirmSheet, openLinkSheet, applyMember, errText } from './settings/sheets.js';
 import { homeButtons } from './home/buttons.js';
@@ -22,7 +22,7 @@ const me = () => store.state.me;
 const role = () => (me() && me().role) || '보기';
 const isAdmin = () => role() === '관리자';
 const canWrite = () => role() !== '보기';
-const night = () => ({ start: store.state.settings.nightStart || '19:00', end: store.state.settings.nightEnd || '07:00' });
+const night = () => ({ start: hhmmOf(store.state.settings.nightStart, '19:00'), end: hhmmOf(store.state.settings.nightEnd, '07:00') });
 
 const group = (label, action, style) => h('div', { class: 'gl', style }, label, action);
 const link = (label, fn) => h('button', { type: 'button', onclick: fn }, label);
@@ -82,7 +82,7 @@ function render() {
   const n = night();
   const sheetUrl = store.state.settings.sheetUrl;
   const liveCode = code && code.who === (me() && me().id) && code.until > now ? code : null;
-  const nightKids = [h('span', { class: 'ri', html: icon('moon') }), '밤잠', h('span', { class: 'v num' }, `${n.start}–${n.end}`, isAdmin() ? h('span', { html: chev() }) : null)];
+  const nightKids = [h('span', { class: 'ri', html: icon('moon') }), '밤잠 시간', h('span', { class: 'v num' }, `${n.start}–${n.end}`, isAdmin() ? h('span', { html: chev() }) : null)];
 
   root.replaceChildren(h('div', { class: 'pg' },
     h('div', { class: 'top' }, h('h3', {}, '설정')),

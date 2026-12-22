@@ -4,14 +4,25 @@ import { randomUUID } from 'node:crypto';
 const isDate = (v) => Object.prototype.toString.call(v) === '[object Date]';
 const clone = (v) => (isDate(v) ? new Date(v.getTime()) : v);
 
-// 시트가 setValues로 들어온 값을 해석하는 방식 흉내:
-// 서식이 '@'(일반 텍스트)면 글자 그대로, 아니면 "19:00"은 시각, "000123"은 숫자로 바뀐다.
-function coerce(format, v) {
+// 시간대 tz의 벽시계 시각(y,mo,d,h,mi) → Date. 진짜 시트처럼 1899년은 그 시절 시간대(서울 +8:27:52)를 따른다.
+export function zonedDate(y, mo, d, h, mi, tz) {
+  const guess = Date.UTC(y, mo, d, h, mi);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })
+    .formatToParts(new Date(guess)).filter((p) => p.type !== 'literal').map((p) => [p.type, +p.value]));
+  const asUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+  return new Date(guess - (asUtc - guess));
+}
+
+// 시트가 들어온 값을 해석하는 방식 흉내:
+// 서식이 '@'(일반 텍스트)면 글자 그대로, 아니면 "19:00"은 시각(1899-12-30의 그 시각), "2026-11-21"은 날짜, "000123"은 숫자로 바뀐다.
+function coerce(format, v, tz = 'Asia/Seoul') {
   if (v === null || v === undefined) return '';
   if (format === '@') return v === '' ? '' : (isDate(v) ? v : String(v));
   if (typeof v === 'string') {
-    const m = /^(\d{1,2}):(\d{2})$/.exec(v);
-    if (m) return new Date(Date.UTC(1899, 11, 30, +m[1], +m[2]));
+    let m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(v);
+    if (m) return zonedDate(1899, 11, 30, +m[1], +m[2], tz);
+    m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v);
+    if (m) return zonedDate(+m[1], +m[2] - 1, +m[3], 0, 0, tz);
     if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);
   }
   return clone(v);
@@ -52,17 +63,18 @@ class FakeRange {
 }
 
 class FakeSheet {
-  constructor(name, stats) {
-    this.name = name; this.stats = stats;
+  constructor(name, stats, tz = () => 'Asia/Seoul') {
+    this.name = name; this.stats = stats; this.tz = tz;
     this.cells = new Map(); this.formats = new Map();
     this.frozen = 0; this.maxRows = 1000; this.maxCols = 26;
   }
   _get(r, c) { const v = this.cells.get(`${r},${c}`); return v === undefined ? '' : v; }
-  _set(r, c, v) {
+  _set(r, c, v, typed = false) {
     if (r < 1 || c < 1) throw new Error('행·열은 1부터');
     if (r > this.maxRows) this.maxRows = r;
     if (c > this.maxCols) this.maxCols = c;
-    const val = coerce(this.formats.get(`${r},${c}`), v);
+    // typed: appendRow는 사람이 친 것처럼 해석해 칸 서식이 '@'여도 "19:00"이 시각으로 바뀐다(진짜 시트에서 본 일)
+    const val = coerce(typed ? undefined : this.formats.get(`${r},${c}`), v, this.tz());
     if (val === '') this.cells.delete(`${r},${c}`); else this.cells.set(`${r},${c}`, val);
   }
   insertRowsAfter(after, n) {
@@ -91,7 +103,7 @@ class FakeSheet {
   getDataRange() { return this.getRange(1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   appendRow(values) {
     const row = this.getLastRow() + 1;
-    values.forEach((v, i) => this._set(row, i + 1, v));
+    values.forEach((v, i) => this._set(row, i + 1, v, true));
     return this;
   }
   setFrozenRows(n) { this.frozen = n; }
@@ -104,7 +116,7 @@ class FakeSpreadsheet {
   getSheetByName(name) { return this.sheets.find((s) => s.name === name) || null; }
   insertSheet(name) {
     if (this.getSheetByName(name)) throw new Error(`이미 있는 시트: ${name}`);
-    const s = new FakeSheet(name, this.stats);
+    const s = new FakeSheet(name, this.stats, () => this.tz);
     this.sheets.push(s);
     return s;
   }
@@ -182,6 +194,12 @@ export function makeGoogle({ now, kakao = {} } = {}) {
   };
   const Utilities = {
     getUuid: () => randomUUID(),
+    // 진짜와 같은 모양 글자(yyyy MM dd HH mm ss)만
+    formatDate(date, tz, pattern) {
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        .formatToParts(date).filter((x) => x.type !== 'literal').map((x) => [x.type, x.value]));
+      return pattern.replace(/yyyy|MM|dd|HH|mm|ss/g, (t) => ({ yyyy: p.year, MM: p.month, dd: p.day, HH: p.hour, mm: p.minute, ss: p.second })[t]);
+    },
     base64Encode: (x) => toBuffer(toBytes(x)).toString('base64'),
     base64Decode: (s) => toBytes(Buffer.from(s, 'base64')),
     newBlob,

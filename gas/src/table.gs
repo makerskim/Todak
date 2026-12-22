@@ -46,6 +46,33 @@ function isDateValue_(v) {
   return Object.prototype.toString.call(v) === '[object Date]';
 }
 
+// 시트가 글자를 멋대로 날짜·시각으로 바꾼 칸(예: 사람이 친 "19:00", appendRow로 넣은 값)을 다시 글자로.
+// 시각만 있는 값(1899-12-30)은 "HH:mm", 자정이면 "yyyy-MM-dd", 그 밖은 "yyyy-MM-dd HH:mm". 시트의 시간대로 읽는다.
+function cellText_(v) {
+  if (!isDateValue_(v)) return v;
+  const tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'Asia/Seoul';
+  const day = Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+  const time = Utilities.formatDate(v, tz, 'HH:mm');
+  if (day === '1899-12-30') return time;
+  return time === '00:00' ? day : day + ' ' + time;
+}
+
+// 설정의 밤잠 시각: "19:00" 모양이 아니면(시각 칸 Date, "19:00:00", "오후 7:00:00") 고쳐 읽고, 못 읽으면 기본값
+function hhmmOf_(v, fallback) {
+  const t = cellText_(v);
+  const s = String(t === null || t === undefined ? '' : t).trim();
+  let m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(s);
+  let h = m ? +m[1] : NaN;
+  const mi = m ? +m[2] : NaN;
+  if (!m) {
+    m = /^(오전|오후)\s*(\d{1,2}):(\d{2})/.exec(s);
+    if (m) return hhmmOf_(((+m[2] % 12) + (m[1] === '오후' ? 12 : 0)) + ':' + m[3], fallback);
+    return fallback;
+  }
+  if (h > 23 || mi > 59) return fallback;
+  return (h < 10 ? '0' : '') + h + ':' + m[2];
+}
+
 function sheetOf_(tab) {
   if (!TABS[tab]) throw new Error('없는 탭: ' + tab);
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(tab);
@@ -68,9 +95,9 @@ function ensureTabs() {
   });
   const have = {};
   readAll('설정').forEach(function (r) { have[r['이름']] = true; });
-  const sheet = sheetOf_('설정');
+  // appendRow는 사람이 친 것처럼 해석해 "19:00"을 시각으로 바꾸므로 글자 서식을 지정하는 upsert로 쓴다
   SETTING_DEFAULTS.forEach(function (d) {
-    if (!have[d[0]]) sheet.appendRow(d);
+    if (!have[d[0]]) upsert('설정', { 이름: d[0], 값: d[1] }, '이름');
   });
 }
 
@@ -81,7 +108,7 @@ function rowToObj_(tab, row) {
   heads.forEach(function (h, i) {
     const v = row[i];
     if (dates.indexOf(h) >= 0) obj[h] = isDateValue_(v) ? v.getTime() : (typeof v === 'number' ? v : null);
-    else obj[h] = v;
+    else obj[h] = TEXT_COLS[tab].indexOf(h) >= 0 ? cellText_(v) : v;
   });
   return obj;
 }
@@ -104,9 +131,11 @@ function findRow(tab, key, val) {
   const col = heads.indexOf(key);
   if (col < 0) throw new Error('없는 칸: ' + key);
   if (val === null || val === undefined || val === '') return null;
+  const text = TEXT_COLS[tab].indexOf(key) >= 0;
   const values = sheetOf_(tab).getDataRange().getValues();
   for (let i = 1; i < values.length; i++) {
-    if (String(values[i][col]) === String(val)) return { row: i + 1, obj: rowToObj_(tab, values[i]) };
+    const cell = text ? cellText_(values[i][col]) : values[i][col];
+    if (String(cell) === String(val)) return { row: i + 1, obj: rowToObj_(tab, values[i]) };
   }
   return null;
 }

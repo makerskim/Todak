@@ -82,3 +82,13 @@ export function relDay(ms, nowMs) {
 
 // 지난 시간: "2시간 10분 전"
 export const ago = (ms) => `${durText(ms / 60e3)} 전`;
+
+/** 설정의 시각 값 → "HH:mm". 서버가 옛 버전이라 "1899-12-30T10:32:08.000Z" 같은 날짜 글자가 오면 이 기기 시각으로 읽고, 못 읽으면 fallback. */
+export function hhmmOf(v, fallback) {
+  const s = String(v ?? '').trim();
+  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(s);
+  if (m) return +m[1] < 24 && +m[2] < 60 ? `${pad(+m[1])}:${m[2]}` : fallback;
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(s)) return fallback;
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? fallback : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}

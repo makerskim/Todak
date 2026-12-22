@@ -31,3 +31,13 @@ test('아기 추가의 생일 줄 글자: 날짜(요일)와 오전·오후 시�
   assert.equal(timeText('19:22'), '오후 7:22');
   assert.equal(birthMs('2026-11-01', '07:22'), Date.parse('2026-11-01T07:22:00+09:00'));
 });
+
+test('hhmmOf: "19:00"은 그대로, 옛 서버의 날짜 글자는 이 기기 시각으로, 못 읽으면 기본값', async () => {
+  const { hhmmOf } = await import('../../app/js/time.js');
+  assert.equal(hhmmOf('19:00', 'x'), '19:00');
+  assert.equal(hhmmOf('7:05', 'x'), '07:05');
+  assert.equal(hhmmOf('19:00:00', 'x'), '19:00');
+  const d = new Date('1899-12-30T10:32:08.000Z');
+  assert.equal(hhmmOf('1899-12-30T10:32:08.000Z', 'x'), `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+  for (const bad of [undefined, null, '', '25:00', 'abc', {}]) assert.equal(hhmmOf(bad, '07:00'), '07:00');
+});
