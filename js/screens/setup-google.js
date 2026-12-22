@@ -4,6 +4,7 @@ import { h } from '../ui/dom.js';
 import { icon, appIcon, brand } from '../ui/icons.js';
 import { showView } from '../shell.js';
 import * as auth from '../auth.js';
+import { getEndpoint, setEndpoint } from '../api.js';
 import { GOOGLE_CLIENT_ID, KAKAO_REST_KEY } from '../config.js';
 import { createSetup, loadServerCode, USER_SETTINGS } from '../google-setup.js';
 import { googleToken, loadGis, forgetToken } from '../google-token.js';
@@ -93,7 +94,22 @@ export function mountGoogleSetup(el) {
       h('div', { class: 'grow' }),
       h('div', { class: 'lnks' },
         h('a', { class: 'lnk', href: 'guide/start.html', target: '_blank', rel: 'noopener' }, '방법 보기'),
-        phase === 'allow' || phase === 'kakao' ? null : h('button', { type: 'button', class: 'lnk', onclick: () => showView('setup', { manual: true }) }, '시트 주소 직접 입력')));
+        h('button', { type: 'button', class: 'lnk', onclick: () => showView('setup', { manual: true }) }, '시트 주소 직접 입력'),
+        canRestart() ? h('button', { type: 'button', class: 'lnk', onclick: restart }, '처음부터 다시') : null));
+  }
+
+  // 하다 만 것이 있으면(진행 상황 저장됨 또는 첫 단계가 아님) 버릴 수 있음
+  const canRestart = () => phase !== 'busy' && (phase !== 'start' || Object.keys(readProgress()).length > 0);
+
+  // 처음부터 다시: 진행 상황과, 이 흐름이 저장한 주소(아직 기록이 시작되지 않은 것)를 지우고 새 기록 첫 화면으로
+  function restart() {
+    const mine = readProgress().endpoint || endpoint;
+    clearProgress();
+    if (mine) {
+      try { if (ls().getItem('bl.endpoint') === mine) ls().removeItem('bl.endpoint'); } catch { /* 없음 */ }
+      if (getEndpoint() === mine) setEndpoint('');
+    }
+    showView('setup');
   }
 
   function set(next, e) { phase = next; err = e || null; draw(); }

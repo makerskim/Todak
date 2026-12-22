@@ -291,7 +291,7 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .gbtn{align-self:stretch;margin-top:16px;min-height:56px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:var(--lift);color:var(--ink);font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
 .gbtn svg{width:20px;height:20px;flex:none}
 .gbtn.off{opacity:.55;pointer-events:none}
-.gsetup .lnks{margin-top:16px}
+.gsetup .lnks{margin-top:16px;flex-wrap:wrap;gap:0 4px}
 a.lnk{text-decoration:none}
 /* 설정 → 서버 줄 */
 .row .pill.upd{min-height:36px;padding:0 14px;border-radius:10px;background:var(--b1);color:#fff;font-size:14px}
