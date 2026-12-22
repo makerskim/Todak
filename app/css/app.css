@@ -498,8 +498,8 @@ a.cta{text-decoration:none}
 .c5 .ct.txt{font-weight:500;color:var(--sub);font-size:13px}
 .c5 .ct.none{color:var(--sub)}
 .c5 .ct.hot{color:var(--del-ink)}
-.c5 .ct.live{color:var(--del-ink)}
-.c5 .ct.live i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--now);margin-right:5px;vertical-align:2px;animation:blinkdot 1.6s ease-in-out infinite}
+.c5 .ct.live{color:var(--del-ink);font-size:13px;text-overflow:clip}
+.c5 .ct.live i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--now);margin-right:4px;vertical-align:2px;animation:blinkdot 1.6s ease-in-out infinite}
 @keyframes blinkdot{50%{opacity:.3}}
 .one .c5,.one .it .fg.c5{grid-template-columns:96px 44px 44px minmax(0,1fr)}
 .one .c5>.nm,.one .lh5>span:first-child{display:none}
