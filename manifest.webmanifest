@@ -2,8 +2,6 @@
   "name": "토닥",
   "short_name": "토닥",
   "description": "내 아이의 하루를 한곳에",
-  "id": "./",
-  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "display_override": [

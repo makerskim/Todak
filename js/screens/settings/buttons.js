@@ -158,7 +158,7 @@ const stepOk = (t) => { const n = Number(String(t).trim()); return String(t).tri
 
 /** [+ 버튼 추가] 창: 이름(1~6자) · 아이콘 12개 · 종류(시간·한 번·숫자) · 숫자면 단위·눈금 간격 → 맨 뒤에 추가 */
 export function addSheet() {
-  const d = { name: '', icon: CUSTOM_ICONS[0], kind: 0, unit: '', step: '10' };
+  const d = { name: '', icon: CUSTOM_ICONS[0], kind: 0, unit: '', step: '1' };
   const pv = h('span', { class: 'pvi', html: icon(d.icon) });
   const pvn = h('span', { class: 'pvn' }, '');
   const nameIn = h('input', { class: 'inp', type: 'text', 'aria-label': '이름', placeholder: '예: 터미타임', autocomplete: 'off', enterkeyhint: 'done' });
