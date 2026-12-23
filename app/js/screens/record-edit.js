@@ -5,7 +5,8 @@ import * as store from '../store.js';
 import { h } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { toast } from '../ui/toast.js';
-import { hm, md, durText, rangeText, dayStart } from '../time.js';
+import { hm, md, durText, rangeText, dayStart, kstParts, dayLabel } from '../time.js';
+import { pickWheel } from '../ui/wheel.js';
 import { validRange } from '../rules.js';
 import { isTimedItem, customButtons, unitOf } from './home/buttons.js';
 import { wheelSheet, mlSheet, COLORS, KINDS } from './home/sheets.js';
@@ -121,10 +122,6 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     ta.addEventListener('input', () => sv.classList.toggle('off', !ok()));
     const m = sheet(baby(), h('div', {}, head(baby(), `${baby().name} ${d.item} ${label}`, hm(d.start)), ta, sv));
   };
-  const moveDay = (dir) => {
-    d.start += dir * DAY; if (d.end !== null) d.end += dir * DAY;
-    paint();
-  };
 
   const chipsBaby = () => h('div', { class: 'chips who' }, babies.map((b) => h('button', {
     type: 'button', class: 'tap' + (b.id === d.babyId ? ' sel' : ''), 'aria-pressed': String(b.id === d.babyId), style: babyVars(b),
@@ -155,12 +152,41 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     inp.addEventListener('input', () => { d.vtext = inp.value; refreshCta(); });
     return h('label', { class: 'f' }, label, h('b', {}, inp, h('span', { class: 'u' }, unit)));
   };
-  const dateRow = () => {
-    const t = Date.now(), last = d.end ?? d.start;
-    return h('div', { class: 'f' }, '날짜', h('b', { class: 'dstep' },
-      h('button', { type: 'button', class: 'sbtn', 'aria-label': '하루 전', html: icon('left'), onclick: () => moveDay(-1) }),
-      h('span', {}, md(d.start)),
-      h('button', { type: 'button', class: 'sbtn', 'aria-label': '하루 뒤', html: icon('right'), disabled: last + DAY > t, onclick: () => moveDay(1) })));
+  // 날짜: 월·일 바퀴(생일 고르기처럼, 끝에서 처음으로 이어짐). 연도는 앞으로의 날짜가 안 되게 알아서
+  const pickDate = () => {
+    const p0 = kstParts(d.start), t = Date.now();
+    const daysIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const base = dayStart(d.start), yearOf = (m, dd) => [p0.y - 1, p0.y, p0.y + 1].reduce((a, y) => (Math.abs(dayOf(y, m, dd) - base) < Math.abs(dayOf(a, m, dd) - base) ? y : a), p0.y); // 기록 날짜에 가장 가까운 해
+    const dayOf = (y, m, dd) => dayStart(Date.UTC(y, m - 1, Math.min(dd, daysIn(y, m)), 12) - 9 * 3600e3);
+    const days = (y, m) => Array.from({ length: daysIn(y, m) }, (_, i) => `${i + 1}일`);
+    let cur = [p0.m, p0.d];
+    const target = () => dayOf(yearOf(cur[0], cur[1]), cur[0], cur[1]);
+    const val = h('small', { class: 'num', 'data-pick-value': '' });
+    const ok = button('cta tap', '확인', () => {
+      if (ok.classList.contains('off')) return;
+      const diff = target() - dayStart(d.start);
+      if (!m.close(true)) return;
+      d.start += diff; if (d.end !== null) d.end += diff; paint();
+    });
+    const show = () => {
+      const tg = target(), late = (d.end ?? d.start) - dayStart(d.start) + tg > t;
+      val.textContent = dayLabel(tg + 12 * 3600e3);
+      ok.classList.toggle('off', late); ok.setAttribute('aria-disabled', late ? 'true' : 'false');
+    };
+    const wheelEl = h('div', { class: 'wheel d2 num' });
+    const w = pickWheel(wheelEl, {
+      cols: [
+        { cls: 'mo', label: '월', items: Array.from({ length: 12 }, (_, i) => `${i + 1}월`), i: p0.m - 1, loop: true },
+        { cls: 'd', label: '일', items: days(p0.y, p0.m), i: p0.d - 1, loop: true },
+      ],
+      onChange: ([a, b]) => {
+        const mo = a + 1;
+        if (mo !== cur[0]) { const y = yearOf(mo, 1), n = daysIn(y, mo); w.setItems(1, days(y, mo)); b = Math.min(b, n - 1); }
+        cur = [mo, b + 1]; show();
+      },
+    });
+    const m = sheet(baby(), h('div', { class: 'bpick' }, h('div', { class: 'bph' }, h('h4', {}, '날짜'), val), wheelEl, ok));
+    show();
   };
 
   function paint() {
@@ -169,7 +195,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     const sub = timed() ? (d.end === null ? `${hm(d.start)} 시작` : `${hm(d.start)} – ${hm(d.end)}`) : hm(d.start);
     headBox.replaceChildren(head(b, add ? '지난 기록 추가' : `${b.name} ${d.item}`, add ? `${md(d.start)} ${sub}` : sub));
     const fields = [];
-    fields.push(dateRow()); // 이미 저장한 기록도 날짜를 바꿀 수 있음
+    fields.push(row('날짜', md(d.start), pickDate)); // 이미 저장한 기록도 날짜를 바꿀 수 있음
     fields.push(row(timed() ? '시작' : '시각', hm(d.start), pickStart));
     if (timed()) {
       fields.push(row('종료', d.end === null ? '진행 중' : hm(d.end), pickEnd));

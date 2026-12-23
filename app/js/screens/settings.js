@@ -16,8 +16,7 @@ import { initServerRow, serverRows } from './settings/server.js';
 import { GOOGLE_CLIENT_ID } from '../config.js';
 import { seg } from '../ui/seg.js';
 import { THEMES, getTheme, setTheme } from '../theme.js';
-import { autoSleepOn, setAutoSleep, sleepGaps } from '../autosleep.js';
-import * as sync from '../sync.js';
+import { autoSleepOn, setAutoSleep } from '../autosleep.js';
 
 let root = null, unsub = null, dirty = false, codeTimer = null;
 let code = null; // {value, until} 연결 코드(5분)
@@ -39,19 +38,6 @@ function sleepRow() {
   const sw = h('button', { type: 'button', class: 'sw2 tap' + (autoSleepOn() ? ' on' : ''), role: 'switch', 'aria-checked': String(autoSleepOn()), 'aria-label': '수유 뒤 수면 자동 시작',
     onclick: () => { const on = !autoSleepOn(); setAutoSleep(on); sw.classList.toggle('on', on); sw.setAttribute('aria-checked', String(on)); toast(on ? '수유 끝나면 수면 자동 시작' : '수면 자동 시작 끔'); } });
   return h('div', { class: 'row', 'data-row': 'autosleep' }, h('span', { class: 'ri', html: icon('moon') }), h('span', { class: 'nmw' }, '수유 뒤 수면', h('small', {}, '수유 끝나면 수면 시작')), sw);
-}
-
-/** 지난 기록에 수면 채우기: 수유와 수유 사이 빈 시간을 수면으로(겹치는 기록이 있으면 건너뜀) */
-function fillRow() {
-  const run = () => {
-    const gaps = sleepGaps([...store.state.records.values()]);
-    if (!gaps.length) { toast('채울 빈 시간 없음'); return; }
-    confirmSheet({ title: `수면 ${gaps.length}개 넣기`, sub: '수유와 수유 사이 빈 시간(10분~8시간)을 수면으로', ok: '넣기', danger: false, onOk: () => {
-      const added = gaps.map((g) => sync.addRecord(g));
-      toast(`수면 ${added.length}개 넣음`, { actions: [{ label: '취소', fn: () => { added.forEach((r) => sync.deleteRecord(r.id)); toast('수면 넣기 취소'); } }] });
-    } });
-  };
-  return h('button', { type: 'button', class: 'row', 'data-row': 'fillsleep', onclick: run }, h('span', { class: 'ri', html: icon('moon') }), '지난 기록에 수면 채우기', h('span', { class: 'v' }, h('span', { html: chev() })));
 }
 
 /** 화면 모드 줄: 자동(기기 설정 따름) · 화이트 · 블랙. 이 기기에만 저장 */
@@ -152,7 +138,6 @@ function render() {
         : h('div', { class: 'row ro', 'data-row': 'night' }, ...nightKids),
       h('button', { type: 'button', class: 'row', 'data-row': 'buttons', onclick: () => showView('buttons') }, h('span', { class: 'ri', html: icon('blocks') }), '버튼', h('span', { class: 'v num' }, `${homeButtons().length}개`, h('span', { html: chev() }))),
       canWrite() ? sleepRow() : null,
-      canWrite() ? fillRow() : null,
       canWrite() ? h('button', { type: 'button', class: 'row', 'data-row': 'siri', onclick: () => showView('siri') }, h('span', { class: 'ri', html: icon('mic') }), '시리', h('span', { class: 'v' }, '설정', h('span', { html: chev() }))) : null,
       isAdmin() ? serverRows() : null),
     // 다른 기기: 새 휴대폰·컴퓨터는 링크(QR)로, 같은 휴대폰의 홈 화면 앱은 6자리 코드로
