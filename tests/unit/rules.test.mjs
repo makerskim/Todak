@@ -51,3 +51,11 @@ test('wheelToMs (Review 5)', () => {
   assert.equal(wheelToMs(a, 23, 55, { after: a }), K('2026-12-19T23:55'));
   assert.equal(wheelToMs(a, 8, 5), K('2026-12-19T08:05'));
 });
+
+test('localToggle also: 수유 뒤 수면이 켜져 있으면 분유 시작이 진행 중 수면을 끝냄', () => {
+  const sleep = { id: 's1', babyId: 'a', item: '수면', start: 1000, end: null, deleted: false, by: '엄마' };
+  const off = localToggle([sleep], { babyId: 'a', item: '분유', at: 5000, newId: 'n1', by: '엄마' });
+  assert.equal(off.ended.length, 0);
+  const on = localToggle([sleep], { babyId: 'a', item: '분유', at: 5000, newId: 'n2', by: '엄마', also: ['수면'] });
+  assert.deepEqual(on.ended.map((r) => [r.id, r.end]), [['s1', 5000]]);
+});

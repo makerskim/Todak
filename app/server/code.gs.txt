@@ -5,7 +5,7 @@
 // 코드를 바꾼 뒤에는 배포 관리 → 수정 → 새 버전을 눌러야 주소가 그대로 유지됩니다.
 const KAKAO_REST_KEY = '';
 const KAKAO_CLIENT_SECRET = '';
-const SERVER_VERSION = '9b5e12cb53';
+const SERVER_VERSION = '7a8582632a';
 
 // ---- table.gs ----
 // 구글 시트를 표처럼 다루는 도구. 앱스 스크립트(V8)에서 그대로 돌아간다: 모듈 문법 없음.
@@ -249,6 +249,7 @@ function settingsFromRows(rows) {
     tz: m['시간대'] === undefined ? undefined : String(m['시간대']), version: m['버전'] === undefined ? undefined : String(m['버전']),
     buttons: buttonsParse_(m['버튼']),
     address: m['주소'] ? String(m['주소']) : '',
+    autoSleep: String(m['수유뒤수면']) === 'true', // 가족 모두 같음: 수유 끝나면 수면 자동 시작
     sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
   };
 }
@@ -377,6 +378,12 @@ function sameOwner_(by, member) {
   return ownerName_(by) === ownerName_(member.name);
 }
 
+const FEED_ITEMS_ = ['분유', '모유', '유축수유'];
+// 설정 "수유 뒤 수면"이 켜져 있으면 수유를 시작할 때 진행 중 수면을 끝냄(앱과 같게)
+function autoSleepSetting_() {
+  return readAll('설정').some(function (r) { return r['이름'] === '수유뒤수면' && String(r['값']) === 'true'; });
+}
+
 function opToggle_(member, op, now) {
   const babyId = op.babyId, item = op.item, at = op.at;
   if (!isTimedItem_(item)) return { ok: false, err: 'bad_item' };
@@ -398,9 +405,9 @@ function opToggle_(member, op, now) {
   })[0];
   if (already) return { ok: true, rec: already, ended: [] };
   const ended = [];
-  const other = AUTO_END[item];
-  if (other) {
-    recs.filter(function (r) { return isOpen_(r, babyId, other); }).forEach(function (r) {
+  const others = [AUTO_END[item]].concat(FEED_ITEMS_.indexOf(item) >= 0 && autoSleepSetting_() ? ['수면'] : []).filter(Boolean);
+  if (others.length) {
+    recs.filter(function (r) { return others.some(function (o) { return isOpen_(r, babyId, o); }); }).forEach(function (r) {
       r.end = Math.max(at, r.start);
       r.updated = now;
       ended.push(saveRec_(r));
@@ -721,7 +728,7 @@ function meRename(member, body) {
   });
 }
 
-const SETTING_KEYS = { recordName: '기록이름', nightStart: '밤잠시작', nightEnd: '밤잠끝', address: '주소' };
+const SETTING_KEYS = { recordName: '기록이름', nightStart: '밤잠시작', nightEnd: '밤잠끝', address: '주소', autoSleep: '수유뒤수면' };
 
 function settingsSave(member, body) {
   const s = body.settings;
@@ -734,6 +741,7 @@ function settingsSave(member, body) {
     return { ok: false, err: 'bad_request' };
   }
   if (s.buttons !== undefined && !Array.isArray(s.buttons)) return { ok: false, err: 'bad_request' };
+  if (s.autoSleep !== undefined && typeof s.autoSleep !== 'boolean') return { ok: false, err: 'bad_request' };
   if (s.address !== undefined && (typeof s.address !== 'string' || !EXEC_RE.test(s.address))) return { ok: false, err: 'bad_request' };
   return withLock_(function () {
     let buttons = null;

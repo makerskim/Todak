@@ -155,7 +155,7 @@ test('pull: since 이후만(5초 겹침), since=0은 삭제 포함 전부, now·
   assert.deepEqual(all.babies[0], { id: 'b1', name: '하준', sex: '남아', birth: T0, color: '#3366E6', photoId: null, order: 1, hidden: false });
   assert.deepEqual(all.family[0], { id: 'f1', name: '엄마', kind: 'kakao', role: '관리자', joined: T0, removed: false, hasSiriKey: true });
   assert.ok(!JSON.stringify(all).includes('SECRET'));
-  assert.deepEqual(all.settings, { recordName: '', nightStart: '19:00', nightEnd: '07:00', tz: 'Asia/Seoul', version: '1', buttons: null, address: '', sheetUrl: 'https://docs.google.com/spreadsheets/d/FAKE-SHEET-ID/edit' });
+  assert.deepEqual(all.settings, { recordName: '', nightStart: '19:00', nightEnd: '07:00', tz: 'Asia/Seoul', version: '1', buttons: null, address: '', autoSleep: false, sheetUrl: 'https://docs.google.com/spreadsheets/d/FAKE-SHEET-ID/edit' });
   assert.equal(all.me.name, '엄마');
   const some = plain(gas.pull(mom, T0 + 60000 - 4000));
   assert.deepEqual(some.records.map((r) => r.id).sort(), ['new', 'old']);

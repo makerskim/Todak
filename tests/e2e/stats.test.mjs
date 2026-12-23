@@ -87,9 +87,9 @@ function expected(id, kind) {
 const dur = (m) => { const t = Math.round(m); return t >= 60 ? (t % 60 ? `${Math.floor(t / 60)}시간 ${t % 60}분` : `${Math.floor(t / 60)}시간`) : `${t}분`; };
 const pctText = (cur, prev) => { const c = change(cur, prev); return c.pct === null || c.pct === 0 ? '' : `${c.up ? '+' : '−'}${c.pct}%`; };
 const bad = (t) => /NaN|undefined|Infinity/.test(t);
-const TITLES = ['수유량', '수면', '소변', '대변', '체온', '체중'];
+const TITLES = ['수유량', '수면', '소변', '대변', '기저귀', '체온', '체중'];
 
-test('그래프 1개월: 카드 6장, 링·추세선만(숫자 표 없음), 값·증감이 계산값과 같음', async () => {
+test('그래프 1개월: 카드 7장, 링·추세선만(숫자 표 없음), 값·증감이 계산값과 같음', async () => {
   const { page, errors } = await phone();
   await goStats(page);
   assert.equal(await view(page).locator('.top h3').innerText(), '통계');
@@ -143,7 +143,7 @@ test('목록: 숫자 표만(그래프 없음), 하루 평균·최대·밤잠 최
   await goStats(page, '목록');
   await page.waitForSelector('.tbl');
   assert.equal(await view(page).locator('svg.chart, svg.rings').count(), 0);
-  assert.equal(await view(page).locator('.tbl').count(), 6);
+  assert.equal(await view(page).locator('.tbl').count(), 7); // 기저귀 카드 더해 7장
   assert.deepEqual(await page.locator('[data-card] .ch').evaluateAll((es) => es.map((e) => e.childNodes[1].textContent)), TITLES);
   const [A, B] = babies.map((b) => expected(b.id, '1m'));
   const f = await cells(page, 'feed', '하루 평균');

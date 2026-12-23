@@ -3,6 +3,7 @@ import { call, getKey, ApiError } from './api.js';
 import * as store from './store.js';
 import * as outbox from './outbox.js';
 import { localToggle } from './rules.js';
+import { autoSleepOn, FEEDS } from './autosleep.js';
 
 const uuid = () => globalThis.crypto.randomUUID();
 const meName = () => (store.state.me && store.state.me.name) || '';
@@ -28,7 +29,8 @@ export const flushNow = () => outbox.flush();
 export function toggle(babyId, item) {
   const at = Date.now();
   const newId = uuid();
-  const r = localToggle([...store.state.records.values()], { babyId, item, at, newId, by: meName() });
+  const also = autoSleepOn() && FEEDS.includes(item) ? ['수면'] : []; // 수유 뒤 수면이 켜져 있으면 수유 시작 = 수면 끝(서버도 같게)
+  const r = localToggle([...store.state.records.values()], { babyId, item, at, newId, by: meName(), also });
   const before = new Map([...store.state.records].filter(([id]) => id === r.rec.id || r.ended.some((e) => e.id === id)));
   const undo = { remove: r.created ? [newId] : [], restore: [...before.values()] };
   outbox.enqueue({ t: 'toggle', babyId, item, at, newId }, undo); // 보낼 목록을 먼저 저장(사본 저장이 실패해도 잃지 않게)

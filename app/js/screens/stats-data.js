@@ -58,7 +58,7 @@ export function buildStats({ records, babies, period, custom, now, night, custom
     const inCur = rs.filter((r) => r.start >= cFrom && r.start < to);
     const some = (f) => inCur.some((r) => f(r.item));
     const has = {
-      feed: some((i) => FEEDS.includes(i)), sleep: some((i) => i === '수면'), pee: some((i) => i === '소변'), poo: some((i) => i === '대변'),
+      feed: some((i) => FEEDS.includes(i)), sleep: some((i) => i === '수면'), pee: some((i) => i === '소변'), poo: some((i) => i === '대변'), diaper: some((i) => i === '소변' || i === '대변'),
       temp: false, weight: false,
     };
     const diaper = [diaperStats(rs, id, cFrom, to), diaperStats(rs, id, pFrom, prevTo)].map((d) => ({ ...d, total: r1(d.pee + d.poo) }));
@@ -72,7 +72,7 @@ export function buildStats({ records, babies, period, custom, now, night, custom
       feed: [feedStats(rs, id, cFrom, to), feedStats(rs, id, pFrom, prevTo)],
       sleep: [sleepStats(rs, id, cFrom, to, opts), sleepStats(rs, id, pFrom, prevTo, opts)],
       diaper,
-      trend: { feed: ser('ml'), sleep: ser('sleep'), pee: ser('pee'), poo: ser('poo'), temp: valueDays(rs, id, '체온', cFrom, to), weight: valueDays(rs, id, '체중', cFrom, to) },
+      trend: { feed: ser('ml'), sleep: ser('sleep'), pee: ser('pee'), poo: ser('poo'), diaper: ser('diapers'), temp: valueDays(rs, id, '체온', cFrom, to), weight: valueDays(rs, id, '체중', cFrom, to) },
     };
   });
   const firstBirth = Math.min(...babies.map(birthDay));

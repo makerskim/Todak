@@ -35,7 +35,7 @@ test('값은 stats.js 를 그대로 부름, 이전이 0 이면 pct null, 기록 
   const m = buildStats({ records, babies, period: '1m', now: NOW });
   const r = periodRange('1m', NOW);
   assert.deepEqual(m.rows[0].feed[0], feedStats(records, 'a', r.from, r.to));
-  assert.deepEqual(m.rows[0].has, { feed: true, sleep: false, pee: true, poo: false, temp: false, weight: false });
+  assert.deepEqual(m.rows[0].has, { feed: true, sleep: false, pee: true, poo: false, diaper: true, temp: false, weight: false });
   assert.equal(vs(5, 0).pct, null);
   assert.equal(vs(110, 100).pct, 10);
   assert.equal(rangeLabel(r), '11.21 – 12.20');
@@ -88,7 +88,7 @@ test('1주·기간(직접): 범위·비교 글자·태어나기 전 자르기, �
   // 이 기간 안에 체온 없음 → null, NaN 없음
   const e = buildStats({ records: [], babies, period: 'custom', custom: { from: t0, to: t0 }, now: NOW });
   assert.equal(JSON.stringify(e).includes('NaN'), false);
-  assert.deepEqual(e.rows[0].has, { feed: false, sleep: false, pee: false, poo: false, temp: false, weight: false });
+  assert.deepEqual(e.rows[0].has, { feed: false, sleep: false, pee: false, poo: false, diaper: false, temp: false, weight: false });
 });
 
 test('아기가 늦게 태어나면 기간 선택 시작도 태어난 날로 잘려 평균이 나뉨', () => {

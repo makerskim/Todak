@@ -841,6 +841,6 @@ a.cta{text-decoration:none}
 .sizes>button{min-height:72px;border-radius:18px;background:var(--well);color:var(--ink);font-size:22px;font-weight:700}
 .sizes>button:active{background:var(--ink);color:var(--card)}
 /* 설정 줄 안의 두 줄 글(이름 + 작은 설명) */
-.list .row .nmw{display:flex;flex-direction:column;gap:2px;min-width:0}
+.list .row .nmw{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;margin-right:8px}
 .list .row .nmw small{font-size:13px;font-weight:500;color:var(--sub)}
 .wheel.d2{grid-template-columns:1fr 1fr;column-gap:8px}

@@ -215,7 +215,7 @@ function meRename(member, body) {
   });
 }
 
-const SETTING_KEYS = { recordName: '기록이름', nightStart: '밤잠시작', nightEnd: '밤잠끝', address: '주소' };
+const SETTING_KEYS = { recordName: '기록이름', nightStart: '밤잠시작', nightEnd: '밤잠끝', address: '주소', autoSleep: '수유뒤수면' };
 
 function settingsSave(member, body) {
   const s = body.settings;
@@ -228,6 +228,7 @@ function settingsSave(member, body) {
     return { ok: false, err: 'bad_request' };
   }
   if (s.buttons !== undefined && !Array.isArray(s.buttons)) return { ok: false, err: 'bad_request' };
+  if (s.autoSleep !== undefined && typeof s.autoSleep !== 'boolean') return { ok: false, err: 'bad_request' };
   if (s.address !== undefined && (typeof s.address !== 'string' || !EXEC_RE.test(s.address))) return { ok: false, err: 'bad_request' };
   return withLock_(function () {
     let buttons = null;

@@ -1,0 +1,88 @@
+// 수유 뒤 수면: 한 기기에서 켜면 가족 모두 켜짐 → 분유 끝 = 수면 시작 → 다음 분유 시작 = 수면 끝. 끄면 그대로 둠.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from './pw.mjs';
+import { startServer } from './server.mjs';
+import { api, setupFamily, joinAs, seedBabies, serverRecs, openPhone } from './helpers.mjs';
+
+const MIN = 60e3;
+const T0 = Date.UTC(2026, 11, 19, 18, 12); // 12월 20일 03:12 한국
+const BIRTH = Date.UTC(2026, 10, 1, 15);
+let browser;
+before(async () => { browser = await chromium.launch(); });
+after(async () => { await browser?.close(); });
+
+async function until(fn, ms = 10000) {
+  const t = Date.now(); let last;
+  while (Date.now() - t < ms) { last = await fn(); if (last) return last; await new Promise((r) => setTimeout(r, 150)); }
+  assert.fail('기다려도 안 됨: ' + JSON.stringify(last));
+}
+
+test('수유 뒤 수면: 켜면 다른 가족 기기도 켜짐, 분유 끝 → 수면 시작, 다음 분유 시작 → 수면 끝', async () => {
+  const srv = await startServer();
+  try {
+    const fam = await setupFamily(srv);
+    const babies = await seedBabies(srv, fam.k, [{ name: '하준', birth: BIRTH }, { name: '서아', sex: '여아', birth: BIRTH }]);
+    const dad = await joinAs(srv, fam.k, '기록', { id: 1002, nickname: '아빠' });
+    const recs = async (item) => (await serverRecs(srv, fam.k)).filter((r) => r.item === item && r.babyId === babies[0].id && !r.deleted);
+    const A = await openPhone(browser, srv, { k: fam.k, clock: T0 });
+    const B = await openPhone(browser, srv, { k: dad.k, clock: T0 });
+    const { page } = A;
+    const sw = (p) => p.locator('[data-row=autosleep] .sw2');
+    // 관리(엄마) 기기에서 켬
+    await page.locator('.tabbar button', { hasText: '설정' }).click();
+    assert.equal(await sw(page).getAttribute('aria-checked'), 'false');
+    await sw(page).click();
+    await until(async () => (await api(srv, 'pull', { k: fam.k, since: 0 })).settings?.autoSleep === true);
+    // 아빠 기기: 받아오면 켜진 상태로 보이고, 기록 권한이라 바꿀 수는 없음
+    await B.page.locator('.tabbar button', { hasText: '설정' }).click();
+    await B.page.clock.fastForward(20e3);
+    await until(async () => (await sw(B.page).getAttribute('aria-checked')) === 'true');
+    assert.equal(await sw(B.page).isDisabled(), true);
+    // 홈: 분유 시작 → 15분 뒤 종료 → 양 저장 → 수면이 끝난 시각부터 진행 중
+    await page.locator('.tabbar button', { hasText: '홈' }).click();
+    const card = page.locator('.baby', { has: page.locator('.bn', { hasText: /^하준$/ }) });
+    await card.locator('.acts8').getByRole('button', { name: '분유', exact: true }).click();
+    await page.clock.fastForward(15 * MIN);
+    await card.locator('.now[data-item="분유"]').getByRole('button', { name: '종료', exact: true }).click();
+    await page.locator('.sheet:not(.closing)').getByRole('button', { name: '저장', exact: true }).click();
+    await page.locator('.toast:not(.hide) .t').filter({ hasText: '하준 분유' }).waitFor();
+    assert.match(await page.locator('.toast:not(.hide) .t small').innerText(), /수면 시작$/);
+    await card.locator('.now[data-item="수면"]').waitFor();
+    const feed = await until(async () => (await recs('분유')).find((r) => r.end !== null));
+    const sleep = await until(async () => (await recs('수면')).find((r) => r.end === null));
+    assert.equal(sleep.start, feed.end, '수면은 분유 끝난 시각부터');
+    // 2시간 30분 뒤 다음 분유 시작 → 진행 중 수면이 그 시각에 끝남
+    await page.clock.fastForward(150 * MIN);
+    await card.locator('.acts8').getByRole('button', { name: '분유', exact: true }).click();
+    const ended = await until(async () => (await recs('수면')).find((r) => r.id === sleep.id && r.end !== null));
+    const feed2 = await until(async () => (await recs('분유')).find((r) => r.end === null));
+    assert.equal(ended.end, feed2.start, '다음 분유 시작 = 수면 끝');
+    assert.equal(Math.round((ended.end - ended.start) / MIN), 150);
+    assert.equal(await card.locator('.now[data-item="수면"]').count(), 0);
+    // 서아는 그대로(아기마다 따로)
+    assert.equal((await serverRecs(srv, fam.k)).filter((r) => r.babyId === babies[1].id).length, 0);
+    await A.ctx.close(); await B.ctx.close();
+  } finally { await srv.close(); }
+});
+
+test('수유 뒤 수면 꺼져 있으면: 분유 끝나도 수면 없음, 분유 시작해도 진행 중 수면은 그대로', async () => {
+  const srv = await startServer();
+  try {
+    const fam = await setupFamily(srv);
+    const babies = await seedBabies(srv, fam.k, [{ name: '하준', birth: BIRTH }]);
+    const { page, ctx } = await openPhone(browser, srv, { k: fam.k, clock: T0 });
+    const card = page.locator('.baby').first();
+    await card.locator('.acts8').getByRole('button', { name: '수면', exact: true }).click();
+    await page.clock.fastForward(10 * MIN);
+    await card.locator('.acts8').getByRole('button', { name: '분유', exact: true }).click();
+    await page.clock.fastForward(10 * MIN);
+    await card.locator('.now[data-item="분유"]').getByRole('button', { name: '종료', exact: true }).click();
+    await page.locator('.sheet:not(.closing)').getByRole('button', { name: '저장', exact: true }).click();
+    await page.waitForTimeout(800);
+    const rs = await until(async () => { const r = (await serverRecs(srv, fam.k)).filter((x) => x.babyId === babies[0].id); return r.some((x) => x.item === '분유' && x.end !== null) && r; });
+    const sleeps = rs.filter((r) => r.item === '수면');
+    assert.equal(sleeps.length, 1); assert.equal(sleeps[0].end, null, '꺼져 있으면 수면은 그대로 진행');
+    await ctx.close();
+  } finally { await srv.close(); }
+});

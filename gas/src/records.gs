@@ -68,6 +68,7 @@ function settingsFromRows(rows) {
     tz: m['시간대'] === undefined ? undefined : String(m['시간대']), version: m['버전'] === undefined ? undefined : String(m['버전']),
     buttons: buttonsParse_(m['버튼']),
     address: m['주소'] ? String(m['주소']) : '',
+    autoSleep: String(m['수유뒤수면']) === 'true', // 가족 모두 같음: 수유 끝나면 수면 자동 시작
     sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
   };
 }
@@ -196,6 +197,12 @@ function sameOwner_(by, member) {
   return ownerName_(by) === ownerName_(member.name);
 }
 
+const FEED_ITEMS_ = ['분유', '모유', '유축수유'];
+// 설정 "수유 뒤 수면"이 켜져 있으면 수유를 시작할 때 진행 중 수면을 끝냄(앱과 같게)
+function autoSleepSetting_() {
+  return readAll('설정').some(function (r) { return r['이름'] === '수유뒤수면' && String(r['값']) === 'true'; });
+}
+
 function opToggle_(member, op, now) {
   const babyId = op.babyId, item = op.item, at = op.at;
   if (!isTimedItem_(item)) return { ok: false, err: 'bad_item' };
@@ -217,9 +224,9 @@ function opToggle_(member, op, now) {
   })[0];
   if (already) return { ok: true, rec: already, ended: [] };
   const ended = [];
-  const other = AUTO_END[item];
-  if (other) {
-    recs.filter(function (r) { return isOpen_(r, babyId, other); }).forEach(function (r) {
+  const others = [AUTO_END[item]].concat(FEED_ITEMS_.indexOf(item) >= 0 && autoSleepSetting_() ? ['수면'] : []).filter(Boolean);
+  if (others.length) {
+    recs.filter(function (r) { return others.some(function (o) { return isOpen_(r, babyId, o); }); }).forEach(function (r) {
       r.end = Math.max(at, r.start);
       r.updated = now;
       ended.push(saveRec_(r));
