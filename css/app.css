@@ -844,3 +844,12 @@ a.cta{text-decoration:none}
 .list .row .nmw{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;margin-right:8px}
 .list .row .nmw small{font-size:13px;font-weight:500;color:var(--sub)}
 .wheel.d2{grid-template-columns:1fr 1fr;column-gap:8px}
+/* 통계 기저귀 카드: 기저귀·소변·대변 평균과 전체 */
+.tbl.parts{margin:4px 0 14px}
+.tbl.parts .r>b{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25}
+.tbl.parts .r>b small{font-size:12.5px;font-weight:500;color:var(--sub)}
+.tbl.parts .r[data-part="기저귀"]>span{font-weight:700}
+/* 오늘 합계: 기저귀 n회 + 아래 작게 소변·대변 */
+.sum .r b.dp{display:flex;flex-direction:column;line-height:1.25}
+.sum .r b.dp small{font-size:12.5px;font-weight:500;color:var(--sub);white-space:normal;word-break:keep-all;overflow:visible}
+.sum .r b.dp{overflow:visible}

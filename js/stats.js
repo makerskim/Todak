@@ -121,6 +121,9 @@ export function diaperStats(records, babyId, from, to) {
     diapers: r1(rs.filter((r) => r.item === '소변' || r.item === '대변').length / days), // 기저귀 교체 = 소변 + 대변
     diapersMax: Math.max(0, ...daily(records, babyId, from, to, 'diapers').map((p) => p.value)),
     diapersSum: rs.filter((r) => r.item === '소변' || r.item === '대변').length,
+    peeSum: rs.filter((r) => r.item === '소변').length,
+    pooSum: rs.filter((r) => r.item === '대변').length,
+    days, // 평균을 정수로 보일 때 합계 ÷ 날수로 한 번만 반올림
   };
 }
 
