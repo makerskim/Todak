@@ -412,7 +412,7 @@ test('지난 기록: [+ 지난 기록] → 어제 15:00 분유 100ml → 어제 
   // 양 100
   await field(top(page), '양').click();
   await until(async () => (await top(page).locator('.mv').innerText()) === '120');
-  await top(page).locator('.ruler .rs').evaluate((e) => { e.scrollTop += 24; });
+  await top(page).locator('.ruler .rs').evaluate((e) => { e.scrollTop += 240; }); // 1ml 한 칸 12px: 20칸
   await until(async () => (await top(page).locator('.mv').innerText()) === '100');
   await btn(top(page), '저장').click();
   await until(async () => (await sheets(page).count()) === 1);

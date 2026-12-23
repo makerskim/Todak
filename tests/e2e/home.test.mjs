@@ -102,7 +102,7 @@ test('수면: 누르면 0.1초 안에 아기 색과 진행 중 칸, 다시 누�
   assert.deepEqual(errors, []);
 });
 
-test('분유: 바로 시작, [종료] → 양 창(처음 120, 3칸 내리면 90) → 저장, 서아도 90ml, 배경 눌러 닫으면 다시 진행 중', async () => {
+test('분유: 바로 시작, [종료] → 양 창(처음 120, 30칸 내리면 90) → 저장, 서아도 90ml, 배경 눌러 닫으면 다시 진행 중', async () => {
   const { page, errors } = await phone();
   await act(page, '하준', '분유').click();
   await toastIs(page, '하준 분유 시작');
@@ -112,7 +112,7 @@ test('분유: 바로 시작, [종료] → 양 창(처음 120, 3칸 내리면 90)
   assert.equal(await sh.locator('.shh h4').innerText(), '하준 분유');
   assert.equal(await sh.locator('.shh small').innerText(), '03:12 – 03:27 · 15분');
   await until(async () => (await sh.locator('.mv').innerText()) === '120');
-  await sh.locator('.ruler .rs').evaluate((e) => { e.scrollTop += 36; });
+  await sh.locator('.ruler .rs').evaluate((e) => { e.scrollTop += 360; }); // 1ml 한 칸 12px: 30칸
   await until(async () => (await sh.locator('.mv').innerText()) === '90');
   await pill(sh, '저장').click();
   await toastIs(page, '하준 분유 90ml 저장', '03:12 – 03:27 · 15분');

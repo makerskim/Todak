@@ -73,7 +73,7 @@ function bottle(ml) {
 }
 
 /**
- * 양 창: 젖병 + 큰 숫자 + 세로 눈금(10ml). kv: [[이름, 값]], time: {text, onClick}이면 시간 줄.
+ * 양 창: 젖병 + 큰 숫자 + 세로 눈금(1ml). kv: [[이름, 값]], time: {text, onClick}이면 시간 줄.
  * → {setSub(글), setTime(글)}
  */
 export function mlSheet(baby, { title, sub, value, kv = [], time, onSave, onClose }) {

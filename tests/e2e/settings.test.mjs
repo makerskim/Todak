@@ -732,11 +732,12 @@ test('버튼 추가: 숫자(이유식 · g · 10씩) → 눈금 창 → 저장 "
   await sh.waitFor();
   await btn(sh, '숫자').click();
   assert.equal(await sh.locator('.khint').innerText(), '누르면 눈금 창에서 숫자 입력');
-  assert.equal(await sh.getByLabel('눈금 간격', { exact: true }).inputValue(), '10');
+  assert.equal(await sh.getByLabel('눈금 간격', { exact: true }).inputValue(), '1');
   await sh.getByLabel('이름', { exact: true }).fill('이유식');
   await sh.getByRole('button', { name: '그릇', exact: true }).click();
   assert.equal(await btn(sh, '추가').getAttribute('aria-disabled'), 'true', '단위가 없으면 꺼짐');
   await sh.getByLabel('단위', { exact: true }).fill('g');
+  await sh.getByLabel('눈금 간격', { exact: true }).fill('10');
   assert.equal(await btn(sh, '추가').getAttribute('aria-disabled'), 'false');
   await btn(sh, '추가').click();
   await sh.waitFor({ state: 'detached' });

@@ -115,7 +115,7 @@ for (const width of [375, 320]) {
           assert.ok(s.sw <= s.iw && s.bw <= s.iw, `${name} ${JSON.stringify(s)}`);
           if (view === 'stats') assert.equal(await page.locator('#x-stats').count(), 1);
           // 설정은 Task 14의 진짜 화면(빈 사본에서도 그룹 5개: 아기·가족·기록·기기·계정, 맨 위 내 정보 카드)
-          if (view === 'settings') assert.equal(await page.locator('[data-view=settings] .gl').count(), 5);
+          if (view === 'settings') assert.equal(await page.locator('[data-view=settings] .gl').count(), 6);
         }
         assert.deepEqual(await page.evaluate(() => window.__log), ['mount', 'unmount']);
         assert.deepEqual(errors, []);
