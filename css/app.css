@@ -356,10 +356,6 @@ a.lnk{text-decoration:none}
 .fields .f .vin{width:96px;min-height:40px;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:600;font-size:16px;text-align:right;outline:none}
 .fields .f .vin:focus{box-shadow:inset 0 -2px 0 var(--c)}
 .fields .f b .u{color:var(--sub);font-weight:500;margin-left:2px}
-.fields .f b.dstep{display:flex;align-items:center;gap:4px}
-.dstep .sbtn{width:40px;height:40px;border:0;border-radius:12px;background:none;color:var(--ink);display:grid;place-items:center}
-.dstep .sbtn svg{width:18px;height:18px}
-.dstep .sbtn:disabled{opacity:.3}
 .it .t{white-space:nowrap}
 .it .w b .nm{flex:none}
 @media (max-width:360px){.it .t{width:38px}}
@@ -783,7 +779,7 @@ a.cta{text-decoration:none}
 /* 기록 수정 창: 오른쪽 값이 한 줄로 맞게(화살표 없는 줄도 화살표 자리만큼 비움), 글씨 조금 크게 */
 .redit .fields .f{min-height:56px;font-size:16px;color:var(--sub)}
 .redit .fields .f>b{font-size:17px}
-.redit .fields .f>b:not(.chev):not(.dstep){padding-right:20px}
+.redit .fields .f>b:not(.chev){padding-right:20px}
 .redit .fields .f b.chev{gap:4px}
 /* 설정 목록: 화살표 없는 줄(서버 "최신" 등)도 오른쪽 글자가 화살표 있는 줄과 같은 선에 */
 .list .row .v:not(:has(svg)):not(:has(.pill)){padding-right:20px}
@@ -847,3 +843,4 @@ a.cta{text-decoration:none}
 /* 설정 줄 안의 두 줄 글(이름 + 작은 설명) */
 .list .row .nmw{display:flex;flex-direction:column;gap:2px;min-width:0}
 .list .row .nmw small{font-size:13px;font-weight:500;color:var(--sub)}
+.wheel.d2{grid-template-columns:1fr 1fr;column-gap:8px}
