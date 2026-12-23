@@ -153,6 +153,7 @@ test('홈: 돌리면 다시 맞춤(세로 ↔ 가로, 칸 모양이 바뀜), 자
       const tile = page.locator('.tcard', { has: page.locator('.bn', { hasText: /^서아$/ }) }).locator('.tl8[data-item="소변"]');
       assert.match(await tile.innerText(), /기록 없음/);
       await tile.click();
+      await page.locator('.sheet [data-size="소"]').click(); // 양 고르기 창
       await page.locator('.toast:not(.hide) .t', { hasText: '서아 소변 저장' }).waitFor();
       await page.waitForFunction(() => /오늘 1회/.test(document.querySelector('.tcard:nth-child(2) .tl8[data-item="소변"]').textContent));
       const t = await page.locator('.toast:not(.hide)').boundingBox();

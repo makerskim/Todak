@@ -10,7 +10,7 @@ import { validRange } from '../rules.js';
 import { isTimedItem, customButtons, unitOf } from './home/buttons.js';
 import { wheelSheet, mlSheet, COLORS, KINDS } from './home/sheets.js';
 import { ICON } from './timeline.js';
-import { head, sheet, button, babyVars, visibleBabies, lastMl } from './home/common.js';
+import { head, sheet, button, babyVars, visibleBabies, lastMl, SIZES } from './home/common.js';
 
 const MIN = 60e3, H = 3600e3, DAY = 24 * H;
 const BASE_ITEMS = ['분유', '모유', '수면', '소변', '대변', '유축수유', '유축', '체온', '체중', '키', '약', '메모', '특이사항'];
@@ -34,7 +34,7 @@ export const babyById = (id) => store.state.babies.find((b) => b.id === id) || s
 const num = (t) => { const s = String(t ?? '').trim().replace(',', '.'); if (s === '') return null; const n = Number(s); return Number.isFinite(n) ? n : NaN; };
 const valOf = (item, t) => { const n = num(t); return item === '체중' && n !== null && Number.isFinite(n) ? Number(n.toFixed(2)) : n; };
 const inRange = (x, lo, hi) => x !== null && Number.isFinite(x) && x >= lo && x <= hi;
-const pooParts = (poo) => { const p = String(poo || '').split('/'); return { color: p.find((x) => COLORS.some((c) => c[0] === x)) || '', kind: p.find((x) => KINDS.includes(x)) || '' }; };
+const pooParts = (poo) => { const p = String(poo || '').split('/'); return { size: p.find((x) => SIZES.includes(x)) || '', color: p.find((x) => COLORS.some((c) => c[0] === x)) || '', kind: p.find((x) => KINDS.includes(x)) || '' }; };
 
 /** 지울지 한 번 더 묻기. parent: 같이 닫을 수정 창. 지운 뒤 알림 [취소]로 되살림. */
 export function confirmDelete(rec, parent) {
@@ -141,9 +141,11 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     const p = pooParts(d.poo);
     const group = (items, key) => h('div', { class: 'chips' }, items.map(([name, color]) => h('button', {
       type: 'button', class: 'tap' + (p[key] === name ? ' sel' : ''), 'aria-pressed': String(p[key] === name),
-      onclick: () => { const q = { ...p, [key]: p[key] === name ? '' : name }; d.poo = [q.color, q.kind].filter(Boolean).join('/'); paint(); },
+      onclick: () => { const q = { ...p, [key]: p[key] === name ? '' : name }; d.poo = [q.size, q.color, q.kind].filter(Boolean).join('/'); paint(); },
     }, color ? h('i', { style: { background: color } }) : null, name)));
-    return [h('div', { class: 'sl' }, '색'), group(COLORS, 'color'), h('div', { class: 'sl' }, '묽기'), group(KINDS.map((k) => [k]), 'kind')];
+    const sizes = [h('div', { class: 'sl' }, '양'), group(SIZES.map((k) => [k]), 'size')];
+    if (d.item === '소변') return sizes;
+    return [...sizes, h('div', { class: 'sl' }, '색'), group(COLORS, 'color'), h('div', { class: 'sl' }, '묽기'), group(KINDS.map((k) => [k]), 'kind')];
   };
   const valueRow = () => {
     const [label, unit, ph] = { 체온: ['체온', '도', '36.5'], 체중: ['체중', 'kg', '4.2'], 키: ['키', 'cm', '52'], 키몸무게: ['몸무게', 'kg', '4.2'] }[d.item] || ['값', unitOf(d.item), ''];
@@ -177,7 +179,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     fields.push(row('기록', add ? (store.state.me?.name || '') : (rec.by || ''), null));
     body.replaceChildren(...[
       add && babies.length > 1 ? chipsBaby() : null, add ? chipsItem() : null,
-      d.item === '대변' ? pooChips() : null,
+      d.item === '대변' || d.item === '소변' ? pooChips() : null,
       h('div', { class: 'fields num' }, fields)].flat().filter(Boolean));
     refreshCta();
   }
@@ -187,7 +189,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     if (d.start !== rec.start) p.start = d.start;
     if (timed() && d.end !== rec.end) p.end = d.end;
     if (ML.includes(d.item) && d.ml !== null && d.ml !== rec.ml) p.ml = d.ml;
-    if (d.item === '대변' && d.poo !== (rec.poo || '')) p.poo = d.poo || null;
+    if ((d.item === '대변' || d.item === '소변') && d.poo !== (rec.poo || '')) p.poo = d.poo || null;
     if (valued(d.item) && valOf(d.item, d.vtext) !== (rec.value ?? null)) p.value = valOf(d.item, d.vtext);
     if (d.memo !== (rec.memo || '')) p.memo = d.memo;
     return p;
@@ -215,7 +217,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     const r = { id: crypto.randomUUID(), babyId: d.babyId, item: d.item, start: d.start, by: store.state.me?.name || '' };
     if (timed()) r.end = d.end;
     if (ML.includes(d.item)) r.ml = mlNow();
-    if (d.item === '대변' && d.poo) r.poo = d.poo;
+    if ((d.item === '대변' || d.item === '소변') && d.poo) r.poo = d.poo;
     const v = valOf(d.item, d.vtext);
     if (valued(d.item) && v !== null) r.value = v;
     if (d.memo) r.memo = d.memo;

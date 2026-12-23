@@ -112,7 +112,9 @@ export function avg7(babyId, item, now) {
   return xs.length ? Math.round(xs.reduce((s, x) => s + x.ml, 0) / xs.length) : null;
 }
 
-export const pooText = (poo) => String(poo || '').split('/').filter(Boolean).join(' · ');
+// 소변·대변 상태("중/노랑/보통"): 양(소·중·대)은 "양 중"으로 보임
+export const SIZES = ['소', '중', '대'];
+export const pooText = (poo) => String(poo || '').split('/').filter(Boolean).map((x) => (SIZES.includes(x) ? `양 ${x}` : x)).join(' · ');
 
 /**
  * 최근 기록 칸 글자: {since: 항목 옆 작은 글, main: 큰 글, small: 큰 글 옆 작은 글, hot}
@@ -153,7 +155,7 @@ export function doneText(r, now) {
   if (r.item === '체중' && num) return { since, main: `${v.toFixed(2)}kg`, small: a };
   if (r.item === '키몸무게' && num) return { since, main: `${v}kg`, small: a };
   if (r.item === '키' && num) return { since, main: `${v}cm`, small: a };
-  if (r.item === '대변' && r.poo) return { since, main: pooText(r.poo), small: a };
+  if ((r.item === '대변' || r.item === '소변') && r.poo) return { since, main: pooText(r.poo), small: a };
   if (num) { const u = unitOf(r.item); return { since, main: `${v}${u}`, small: a }; } // 새 숫자 버튼
   if (r.memo) return { since, main: r.memo, small: '', text: true };
   return { since, main: a, small: '' };

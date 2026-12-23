@@ -55,12 +55,12 @@ async function wheelMove(page, col, by) {
   const to = await c.evaluate((el, n) => {
     const i = Math.max(0, Math.min(el.querySelectorAll('.w8').length - 1, Math.round(el.scrollTop / 40) + n));
     el.scrollTop = i * 40;
-    return i;
+    return el.querySelectorAll('.w8')[i].textContent; // 바퀴는 끝에서 처음으로 이어지므로 자리 대신 글자로 확인
   }, by);
-  await page.waitForFunction(([cls, i]) => {
+  await page.waitForFunction(([cls, t]) => {
     const s = [...document.querySelectorAll('.sheet:not(.closing)')].pop();
-    const el = s && s.querySelector(`.wheel .col.${cls}`);
-    return !!el && Math.round(el.scrollTop / 40) === i && el.querySelectorAll('.w8')[i].classList.contains('on');
+    const on = s && s.querySelector(`.wheel .col.${cls} .w8.on`);
+    return !!on && on.textContent === t;
   }, [col, to]);
 }
 
@@ -159,26 +159,35 @@ test('서아 모유 중 수면 → 모유 종료 + 수면 시작, [취소]는 �
   assert.deepEqual(errors, []);
 });
 
-test('소변은 바로 저장, 대변은 저장 후 색·묽기 창([건너뛰기] 가능)', async () => {
+test('소변은 저장 후 양(소·중·대) 창, 대변은 저장 후 양·색·묽기 창([건너뛰기] 가능)', async () => {
   const { page, errors } = await phone();
   await act(page, '하준', '소변').click();
-  await toastIs(page, '하준 소변 저장', '03:12');
-  assert.equal(await done(page, '하준').locator('.when').textContent(), '03:12 (방금)');
-  assert.equal(await done(page, '하준').locator('.lab').textContent(), '소변', '값 없는 기록은 항목만');
-  await until(async () => (await recsOf('소변')).length === 1);
+  const ps = sheet(page);
+  assert.equal(await ps.locator('.shh h4').innerText(), '하준 소변');
+  assert.deepEqual(await ps.locator('.sizes button').allInnerTexts(), ['소', '중', '대']);
+  await until(async () => (await recsOf('소변')).length === 1); // 창이 뜨기 전에 이미 저장
+  await ps.locator('[data-size="중"]').click();
+  await toastIs(page, '하준 소변 저장', '03:12 · 양 중');
+  await until(async () => (await recsOf('소변'))[0].poo === '중');
+  assert.equal(await done(page, '하준').locator('.lab').textContent(), '소변양 중');
+  await act(page, '서아', '소변').click();
+  await pill(sheet(page), '건너뛰기').click();
+  await toastIs(page, '서아 소변 저장', '03:12');
+  assert.equal(await done(page, '서아').locator('.lab').textContent(), '소변', '양 없으면 항목만');
   await act(page, '하준', '대변').click();
   const sh = sheet(page);
   assert.equal(await sh.locator('.shh h4').innerText(), '하준 대변');
-  assert.deepEqual(await sh.locator('.chips').first().locator('button').allInnerTexts(), ['노랑', '초록', '갈색', '검정', '빨강']);
-  assert.deepEqual(await sh.locator('.chips').nth(1).locator('button').allInnerTexts(), ['묽음', '보통', '단단']);
-  await until(async () => (await recsOf('대변')).length === 1); // 창이 뜨기 전에 이미 저장
+  assert.deepEqual(await sh.locator('.chips').first().locator('button').allInnerTexts(), ['소', '중', '대']);
+  assert.deepEqual(await sh.locator('.chips').nth(1).locator('button').allInnerTexts(), ['노랑', '초록', '갈색', '검정', '빨강']);
+  assert.deepEqual(await sh.locator('.chips').nth(2).locator('button').allInnerTexts(), ['묽음', '보통', '단단']);
+  await until(async () => (await recsOf('대변')).length === 1);
+  await sh.getByRole('button', { name: '대', exact: true }).click();
   await sh.getByRole('button', { name: '초록' }).click();
   await sh.getByRole('button', { name: '묽음' }).click();
   await pill(sh, '저장').click();
-  await toastIs(page, '하준 대변 저장', '03:12 · 초록 · 묽음');
-  await until(async () => (await recsOf('대변'))[0].poo === '초록/묽음');
-  assert.equal((await done(page, '하준').locator('.when').textContent()).replace(/ \(.*\)$/, ''), '03:12');
-  assert.equal(await done(page, '하준').locator('.val').textContent(), '초록 · 묽음');
+  await toastIs(page, '하준 대변 저장', '03:12 · 양 대 · 초록 · 묽음');
+  await until(async () => (await recsOf('대변'))[0].poo === '대/초록/묽음');
+  assert.equal(await done(page, '하준').locator('.val').textContent(), '양 대 · 초록 · 묽음');
   await act(page, '서아', '대변').click();
   await pill(sheet(page), '건너뛰기').click();
   await toastIs(page, '서아 대변 저장', '03:12');

@@ -202,7 +202,7 @@ async function settingsViews(page, A) {
   await page.waitForSelector('[data-view="settings"] .gl');
   // 가족 권한 창 + 내보내기 확인
   await page.locator('[data-member]', { hasText: '아빠' }).click();
-  await waitSheet(page, '아빠');
+  await waitSheet(page, '권한');
   await A.check(page, '가족 권한 창');
   await btn(top(page), '내보내기').click();
   await waitSheet(page, '아빠 내보내기');
@@ -370,10 +370,13 @@ test('비행기 모드에서 기록 5개 → 다시 연결하면 시트에 정�
     await p.ctx.setOffline(true);
     const act = (name, item) => card(page, name).locator('.acts8').getByRole('button', { name: item, exact: true });
     await act('하준', '소변').click();
+    await top(page).locator('[data-size="소"]').click();
     await page.clock.fastForward(MIN);
     await act('서아', '소변').click();
+    await top(page).locator('[data-size="소"]').click();
     await page.clock.fastForward(MIN);
     await act('하준', '소변').click();
+    await top(page).locator('[data-size="소"]').click();
     await page.clock.fastForward(MIN);
     await act('하준', '대변').click();
     await waitSheet(page, '하준 대변');

@@ -288,6 +288,7 @@ for (const size of SIZES) {
         // 새 기록에는 고른 이름이 기록한 사람으로
         await goTab(page, 'home', '[data-view="home"] :is(.baby,.tcard)');
         await page.locator('[data-view="home"] :is(.baby,.tcard)').first().locator('.a8[data-item="소변"], .tl8[data-item="소변"], .a8:has-text("소변")').first().click();
+        await page.locator('.sheet [data-size="중"]').click(); // 양 고르기 창
         await goTab(page, 'today', '[data-view="today"] .dayrow');
         const lb = page.locator('[data-view="today"] .seg button', { hasText: '목록' });
         if (await lb.isVisible()) await lb.click();

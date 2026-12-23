@@ -39,7 +39,7 @@ export function rowCols(r, now) {
     return out;
   }
   if (typeof r.ml === 'number') out.text = `${r.ml}ml`;
-  else if (r.item === '대변' && r.poo) out.text = pooText(r.poo);
+  else if ((r.item === '대변' || r.item === '소변') && r.poo) out.text = pooText(r.poo);
   else if (r.item === '체온' && hasV) { const t = Number(v.toFixed(1)); out.text = `${t.toFixed(1)}도`; if (t >= 38) out.kind = 'hot'; }
   else if (r.item === '체중' && hasV) out.text = `${v.toFixed(2)}kg`;
   else if (r.item === '키몸무게' && hasV) { const cm = /(\d+(?:\.\d+)?)\s*cm/.exec(r.memo || ''); out.text = `${v}kg` + (cm ? ` · ${cm[1]}cm` : ''); }
