@@ -94,8 +94,10 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
   const s = sheet(baby(), h('div', { class: 'redit' }, headBox, body, cta, add ? null : button('cta del tap', '삭제', () => confirmDelete(rec, s))));
   const refreshCta = () => { const bad = !check(); cta.classList.toggle('off', bad); cta.setAttribute('aria-disabled', bad ? 'true' : 'false'); };
 
+  // 이 창이 맨 위일 때만 안쪽 창을 엶: 닫히는 중이거나 이미 다른 창(메모 등)이 떠 있으면 두 번 뜨지 않게
+  const onTop = () => !s.el.classList.contains('closing') && [...document.querySelectorAll('.sheet:not(.closing)')].pop() === s.el;
   const row = (label, text, onclick, { dim } = {}) => (onclick
-    ? h('button', { type: 'button', class: 'f tap', onclick }, label, h('b', { class: 'chev' + (dim ? ' dim' : ''), html: '' }, h('span', { class: 'bv' }, text), h('span', { html: icon('chev') })))
+    ? h('button', { type: 'button', class: 'f tap', onclick: (e) => { if (onTop()) onclick(e); } }, label, h('b', { class: 'chev' + (dim ? ' dim' : ''), html: '' }, h('span', { class: 'bv' }, text), h('span', { html: icon('chev') })))
     : h('div', { class: 'f' }, label, h('b', {}, text)));
 
   const pickStart = () => {
@@ -126,7 +128,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
 
   const chipsBaby = () => h('div', { class: 'chips who' }, babies.map((b) => h('button', {
     type: 'button', class: 'tap' + (b.id === d.babyId ? ' sel' : ''), 'aria-pressed': String(b.id === d.babyId), style: babyVars(b),
-    onclick: () => { d.babyId = b.id; d.ml = null; paint(); },
+    onclick: () => { if (d.babyId === b.id) return; d.babyId = b.id; if (add) d.ml = null; paint(); },
   }, h('i', { style: 'background:var(--c)' }), b.name)));
   const chipsItem = () => h('div', { class: 'chips item' }, ITEMS().map((it) => h('button', {
     type: 'button', class: 'tap' + (it === d.item ? ' sel' : ''), 'aria-pressed': String(it === d.item),
@@ -167,7 +169,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     const sub = timed() ? (d.end === null ? `${hm(d.start)} 시작` : `${hm(d.start)} – ${hm(d.end)}`) : hm(d.start);
     headBox.replaceChildren(head(b, add ? '지난 기록 추가' : `${b.name} ${d.item}`, add ? `${md(d.start)} ${sub}` : sub));
     const fields = [];
-    if (add) fields.push(dateRow());
+    fields.push(dateRow()); // 이미 저장한 기록도 날짜를 바꿀 수 있음
     fields.push(row(timed() ? '시작' : '시각', hm(d.start), pickStart));
     if (timed()) {
       fields.push(row('종료', d.end === null ? '진행 중' : hm(d.end), pickEnd));
@@ -178,7 +180,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     fields.push(row(MEMO_LABEL[d.item] || '메모', d.memo ? d.memo : '없음', pickMemo, { dim: !d.memo }));
     fields.push(row('기록', add ? (store.state.me?.name || '') : (rec.by || ''), null));
     body.replaceChildren(...[
-      add && babies.length > 1 ? chipsBaby() : null, add ? chipsItem() : null,
+      babies.length > 1 ? chipsBaby() : null, add ? chipsItem() : null, // 잘못 고른 아기는 고쳐서 바로 옮김
       d.item === '대변' || d.item === '소변' ? pooChips() : null,
       h('div', { class: 'fields num' }, fields)].flat().filter(Boolean));
     refreshCta();
@@ -186,6 +188,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
 
   function patchOf() {
     const p = {};
+    if (d.babyId !== rec.babyId) p.babyId = d.babyId;
     if (d.start !== rec.start) p.start = d.start;
     if (timed() && d.end !== rec.end) p.end = d.end;
     if (ML.includes(d.item) && d.ml !== null && d.ml !== rec.ml) p.ml = d.ml;
