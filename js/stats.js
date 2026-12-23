@@ -118,6 +118,9 @@ export function diaperStats(records, babyId, from, to) {
     poo: r1(rs.filter((r) => r.item === '대변').length / days),
     peeMax: Math.max(0, ...daily(records, babyId, from, to, 'pee').map((p) => p.value)),
     pooMax: Math.max(0, ...daily(records, babyId, from, to, 'poo').map((p) => p.value)),
+    diapers: r1(rs.filter((r) => r.item === '소변' || r.item === '대변').length / days), // 기저귀 교체 = 소변 + 대변
+    diapersMax: Math.max(0, ...daily(records, babyId, from, to, 'diapers').map((p) => p.value)),
+    diapersSum: rs.filter((r) => r.item === '소변' || r.item === '대변').length,
   };
 }
 

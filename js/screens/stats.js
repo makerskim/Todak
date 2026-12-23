@@ -1,4 +1,4 @@
-// 통계(시안 ⑨): [그래프|목록], 기간(1주·1개월·3개월·6개월·1년·기간), 아기, 카드 6장(수유량·수면·소변·대변·체온·체중) + 새 버튼마다 그 외 카드.
+// 통계(시안 ⑨): [그래프|목록], 기간(1주·1개월·3개월·6개월·1년·기간), 아기, 카드 7장(수유량·수면·소변·대변·기저귀(소변+대변)·체온·체중) + 새 버튼마다 그 외 카드.
 // 그래프 = 링·추세선만, 목록 = 숫자 표만. 계산은 stats-data.js(→ stats.js)가 렌더마다 한 번. 새 카드(예: 그 외)는 CARDS 에 한 줄 더하면 됨.
 // 숫자가 세어 올라가는 것은 처음·바꿀 때만. 사본이 다시 와도 값이 같으면 다시 안 그림.
 import { registerScreen, playScreen } from '../shell.js';
@@ -68,6 +68,8 @@ const CARDS = [
     rows: [['하루 평균', (r) => times(r.diaper[0].pee), 0], ['하루 최대', (r) => times(r.diaper[0].peeMax)]] },
   { key: 'poo', kind: 'ring', ic: 'poo', title: '대변', cap: '하루 평균', fmt: 'dec', unit: '회', pick: (r) => r.diaper.map((x) => x.poo), tick: { unit: 1, minSpan: 2, f: (v) => `${Math.round(v * 10) / 10}회` },
     rows: [['하루 평균', (r) => times(r.diaper[0].poo), 0], ['하루 최대', (r) => times(r.diaper[0].pooMax)]] },
+  { key: 'diaper', kind: 'ring', ic: 'diaper', title: '기저귀', cap: '하루 평균', fmt: 'dec', unit: '회', pick: (r) => r.diaper.map((x) => x.diapers), tick: { unit: 1, minSpan: 2, f: (v) => `${Math.round(v * 10) / 10}회` },
+    rows: [['하루 평균', (r) => times(r.diaper[0].diapers), 0], ['하루 최대', (r) => times(r.diaper[0].diapersMax)], ['기간 합계', (r) => `${r.diaper[0].diapersSum}회`]] },
   { key: 'temp', kind: 'value', ic: 'temp', title: '체온', cap: '기간 최고', chartCap: '날마다 가장 높은 체온', tick: { unit: 0.5, minSpan: 2, line: 38, f: (v) => v.toFixed(1) },
     big: (r) => ({ text: r.temp.max.toFixed(1), unit: '도', hot: r.temp.max >= 38 }),
     sub: (r) => [`${md(r.temp.maxAt)} · 38.0 넘음 ${r.temp.fever ? r.temp.fever + '번' : '없음'}`],

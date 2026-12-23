@@ -16,7 +16,7 @@ import { initServerRow, serverRows } from './settings/server.js';
 import { GOOGLE_CLIENT_ID } from '../config.js';
 import { seg } from '../ui/seg.js';
 import { THEMES, getTheme, setTheme } from '../theme.js';
-import { autoSleepOn, setAutoSleep } from '../autosleep.js';
+import { autoSleepOn } from '../autosleep.js';
 
 let root = null, unsub = null, dirty = false, codeTimer = null;
 let code = null; // {value, until} 연결 코드(5분)
@@ -33,11 +33,23 @@ const link = (label, fn) => h('button', { type: 'button', onclick: fn }, label);
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 /** 로그인 종류: 서버가 알려 주면 그대로, 아니면 id 앞부분(google: / kakao:) */
-/** 수유 뒤 수면: 켜면 수유를 끝낼 때 그 아기 수면이 바로 시작됨(이 기기) */
+/** 수유 뒤 수면: 켜면 수유를 끝낼 때 그 아기 수면이 바로 시작됨. 가족 모두 같음(관리자만 바꿈) */
 function sleepRow() {
-  const sw = h('button', { type: 'button', class: 'sw2 tap' + (autoSleepOn() ? ' on' : ''), role: 'switch', 'aria-checked': String(autoSleepOn()), 'aria-label': '수유 뒤 수면 자동 시작',
-    onclick: () => { const on = !autoSleepOn(); setAutoSleep(on); sw.classList.toggle('on', on); sw.setAttribute('aria-checked', String(on)); toast(on ? '수유 끝나면 수면 자동 시작' : '수면 자동 시작 끔'); } });
-  return h('div', { class: 'row', 'data-row': 'autosleep' }, h('span', { class: 'ri', html: icon('moon') }), h('span', { class: 'nmw' }, '수유 뒤 수면', h('small', {}, '수유 끝나면 수면 시작')), sw);
+  const admin = isAdmin();
+  let busy = false;
+  const sw = h('button', { type: 'button', class: 'sw2 tap' + (autoSleepOn() ? ' on' : ''), role: 'switch', 'aria-checked': String(autoSleepOn()), 'aria-label': '수유 뒤 수면 자동 시작', disabled: !admin,
+    onclick: async () => {
+      if (busy) return; busy = true;
+      const on = !autoSleepOn(), before = store.state.settings;
+      store.state.settings = { ...before, autoSleep: on }; store.changed(); // 바로 보이게
+      try {
+        const r = await call('settings.save', { settings: { autoSleep: on } });
+        store.state.settings = r.settings; store.changed();
+        toast(on ? '수유 끝나면 수면 자동 시작 · 가족 모두' : '수면 자동 시작 끔 · 가족 모두');
+      } catch (e) { store.state.settings = before; store.changed(); toast('저장 못 함', { sub: '인터넷 확인 후 다시' }); }
+      busy = false;
+    } });
+  return h('div', { class: 'row', 'data-row': 'autosleep' }, h('span', { class: 'ri', html: icon('moon') }), h('span', { class: 'nmw' }, '수유 뒤 수면', h('small', {}, admin ? '수유 끝나면 자동 시작' : '관리만 바꿈')), sw);
 }
 
 /** 화면 모드 줄: 자동(기기 설정 따름) · 화이트 · 블랙. 이 기기에만 저장 */

@@ -11,7 +11,8 @@ const MAX_RANGE_MS = 16 * H;
 const owner = (by) => String(by ?? '').replace(/\(시리\)$/, '');
 const isOpen = (r, babyId, item) => !r.deleted && r.babyId === babyId && r.item === item && r.end === null;
 
-export function localToggle(records, { babyId, item, at, newId, by }) {
+/** also: 시작할 때 함께 끝낼 항목들(예: 수유 뒤 수면이 켜져 있으면 수유 시작 → 진행 중 수면 끝) */
+export function localToggle(records, { babyId, item, at, newId, by, also = [] }) {
   const same = records.find((r) => r.id === newId);
   if (same) return { rec: same, ended: [] };
   const open = records.find((r) => isOpen(r, babyId, item));
@@ -23,10 +24,8 @@ export function localToggle(records, { babyId, item, at, newId, by }) {
   const already = records.find((r) => !r.deleted && r.babyId === babyId && r.item === item && r.end === at);
   if (already) return { rec: already, ended: [] };
   const ended = [];
-  const other = AUTO_END[item];
-  if (other) {
-    for (const r of records) if (isOpen(r, babyId, other)) ended.push({ ...r, end: Math.max(at, r.start), updated: at });
-  }
+  const others = [AUTO_END[item], ...also].filter(Boolean);
+  for (const r of records) if (others.some((o) => isOpen(r, babyId, o))) ended.push({ ...r, end: Math.max(at, r.start), updated: at });
   const created = {
     id: newId, babyId, item, start: at, end: null, ml: null, poo: null, value: null, memo: '',
     by, created: at, updated: at, deleted: false,
