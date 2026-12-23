@@ -334,7 +334,7 @@ test('진행 중 칸은 [종료]만 → 종료 알림 [수정]은 종료 바퀴(
   await pill(done(page, '하준'), '수정').click();
   sh = sheet(page);
   assert.equal(await sh.locator('.shh h4').innerText(), '하준 수면');
-  assert.deepEqual(await sh.locator('.fields .f').allInnerTexts().then((a) => a.slice(0, 3).map((t) => t.replace(/\s+/g, ' '))), ['시작 02:22', '종료 03:08', '걸린 시간 46분']);
+  assert.deepEqual(await sh.locator('.fields .f').allInnerTexts().then((a) => a.slice(1, 4).map((t) => t.replace(/\s+/g, ' '))), ['시작 02:22', '종료 03:08', '걸린 시간 46분']); // 맨 위는 날짜 줄
   await page.mouse.click(180, 20);
   await until(async () => (await page.locator('.sheet').count()) === 0);
   assert.equal(await done(page, '하준').locator('.val').textContent(), '46분');

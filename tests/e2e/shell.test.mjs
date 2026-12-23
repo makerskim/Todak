@@ -194,10 +194,10 @@ for (const width of [375, 320]) {
           window.__wheel = timeWheel(el, { hh: 3, mm: 12, onChange: (hh, mm) => window.__ch.push([hh, mm]) });
           return await new Promise((res) => setTimeout(() => res({ init: window.__wheel.get(), n: el.querySelectorAll('.col.h .w8').length, nm: el.querySelectorAll('.col.m .w8').length }), 300));
         });
-        assert.deepEqual(w.init, { hh: 3, mm: 12 }); assert.equal(w.n, 24); assert.equal(w.nm, 60);
+        assert.deepEqual(w.init, { hh: 3, mm: 12 }); assert.equal(w.n % 24, 0); assert.equal(w.nm % 60, 0); // 끝에서 처음으로 이어지게 여러 벌
         const w2 = await page.evaluate(async () => {
           const col = document.querySelector('.wheel .col.m'); window.__vib = 0; window.__ch = [];
-          col.scrollTop = 17 * 40; await new Promise((r) => setTimeout(r, 300));
+          col.scrollTop += 5 * 40; await new Promise((r) => setTimeout(r, 300));
           return { got: window.__wheel.get(), vib: window.__vib, ch: window.__ch.at(-1) };
         });
         assert.deepEqual(w2.got, { hh: 3, mm: 17 }); assert.deepEqual(w2.ch, [3, 17]); assert.ok(w2.vib >= 1);

@@ -844,3 +844,6 @@ a.cta{text-decoration:none}
 .sizes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 16px}
 .sizes>button{min-height:72px;border-radius:18px;background:var(--well);color:var(--ink);font-size:22px;font-weight:700}
 .sizes>button:active{background:var(--ink);color:var(--card)}
+/* 설정 줄 안의 두 줄 글(이름 + 작은 설명) */
+.list .row .nmw{display:flex;flex-direction:column;gap:2px;min-width:0}
+.list .row .nmw small{font-size:13px;font-weight:500;color:var(--sub)}
