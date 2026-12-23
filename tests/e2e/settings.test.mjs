@@ -958,8 +958,9 @@ test('버튼: 시트의 버튼 줄에 모르는 아이콘이 있어도 홈·태�
   const sh = srv.google.ss.getSheetByName('설정');
   const key = [...sh.cells].find(([, v]) => v === '버튼')[0].split(',');
   sh._set(+key[0], +key[1] + 1, JSON.stringify([...BASE8, { id: 'c1', name: '터미타임', icon: 'rocket', kind: 'time', on: true }]));
-  const t = Date.now() - 3600e3;
-  await addRecs(srv, fam.k, [{ babyId: babies[0].id, item: '터미타임', start: t, end: t + 15 * 60e3 }]);
+  const now = Date.now(), today = Math.floor((now + 9 * 3600e3) / 86400e3) * 86400e3 - 9 * 3600e3; // 자정 직후에 돌려도 오늘 목록에 보이게
+  const t = Math.max(now - 3600e3, today);
+  await addRecs(srv, fam.k, [{ babyId: babies[0].id, item: '터미타임', start: t, end: Math.min(t + 15 * 60e3, now) }]);
   const { page, errors } = await phone(fam.k);
   const a = page.locator('.baby').first().locator('.a8[data-item="터미타임"]');
   await a.waitFor();

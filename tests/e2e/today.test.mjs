@@ -100,9 +100,9 @@ test('그래프: 날짜 넘기기(오늘 너머 못 감), 시계 고리·점, �
   assert.equal(await page.locator(`#dial circle.pp[data-baby="${babies[1].id}"]`).count(), 2); // 분유 + 모유
   assert.match(await page.locator('#dial').textContent(), /21:40/);
   assert.deepEqual(await page.locator('.legend span').allInnerTexts(), ['하준', '서아', '수면', '수유']);
-  // 합계 표: 수유 ml, 수면 시간, 소변 · 대변
+  // 합계 표: 수유 ml, 수면 시간, 기저귀(아래 작게 소변·대변)
   const sum = await page.locator('.sum .r').evaluateAll((es) => es.map((e) => [...e.children].map((c) => c.textContent)));
-  assert.deepEqual(sum, [['', '하준', '서아'], ['수유', '240ml', '110ml'], ['수면', '1시간 36분', '3시간 36분'], ['소변 · 대변', '1 · 0', '0 · 1']]);
+  assert.deepEqual(sum, [['', '하준', '서아'], ['수유', '240ml', '110ml'], ['수면', '1시간 36분', '3시간 36분'], ['기저귀', '1회소변 1 · 대변 0', '1회소변 0 · 대변 1']]);
   // 어제로: 서아의 22:00~24:00
   await btn(page, '이전 날').click();
   assert.equal(await title(page), '12월 19일 토요일');
@@ -110,7 +110,7 @@ test('그래프: 날짜 넘기기(오늘 너머 못 감), 시계 고리·점, �
   assert.deepEqual(await arcs(babies[1].id), [[22, 24]]);
   assert.equal(await page.locator('#dial path.dr').count(), 1);
   const sum2 = await page.locator('.sum .r').evaluateAll((es) => es.map((e) => [...e.children].map((c) => c.textContent)));
-  assert.deepEqual(sum2.slice(1), [['수유', '0ml', '0ml'], ['수면', '0분', '2시간'], ['소변 · 대변', '1 · 0', '0 · 0']]);
+  assert.deepEqual(sum2.slice(1), [['수유', '0ml', '0ml'], ['수면', '0분', '2시간'], ['기저귀', '1회소변 1 · 대변 0', '0회소변 0 · 대변 0']]);
   await btn(page, '다음 날').click();
   assert.equal(await title(page), '12월 20일 일요일');
   assert.deepEqual(errors, []);

@@ -65,7 +65,7 @@ export const legend = (babies) => h('div', { class: 'legend' },
 
 export const sleepText = (min) => (min ? durText(min) : '0분');
 
-/** 합계 표: 수유 ml, 수면 시간, 소변 · 대변 횟수. 아기마다 한 칸 */
+/** 합계 표: 수유 ml, 수면 시간, 기저귀 횟수(소변·대변 따로도). 아기마다 한 칸 */
 export function summary(babies, records, day, now) {
   const sums = babies.map((b) => daySummary(records, b.id, day, now));
   const cols = babies.length > 2 ? `grid-template-columns:72px repeat(${babies.length},minmax(0,1fr))` : null;
@@ -74,5 +74,5 @@ export function summary(babies, records, day, now) {
     row('', (x, b) => h('b', { style: babyVars(b) + ';color:var(--cink)', title: b.name }, b.name), 'h'),
     row('수유', (x) => h('b', {}, `${x.feedMl}ml`)),
     row('수면', (x) => h('b', {}, sleepText(x.sleepMin))),
-    row('소변 · 대변', (x) => h('b', {}, `${x.pee} · ${x.poo}`)));
+    row('기저귀', (x) => h('b', { class: 'dp' }, `${x.diapers}회`, h('small', {}, `소변 ${x.pee} · 대변 ${x.poo}`)))); // 기저귀 = 소변 + 대변
 }

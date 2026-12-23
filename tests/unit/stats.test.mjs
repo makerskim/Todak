@@ -96,7 +96,7 @@ test('sleepStats: 낮 시작은 밤잠 아님, 02:00 시작은 밤잠', () => {
 test('diaperStats 하루 평균 소수 1자리', () => {
   const from = K('2026-12-20T00:00'), to = from + 2 * DAY;
   const r = [rec('소변', from + 3600e3), rec('소변', from + 7200e3), rec('소변', from + DAY + 3600e3), rec('대변', from + 5e3)];
-  assert.deepEqual(S.diaperStats(r, 'b1', from, to), { pee: 1.5, poo: 0.5, peeMax: 2, pooMax: 1, diapers: 2, diapersMax: 3, diapersSum: 4 }); // 기저귀 = 소변 + 대변
+  assert.deepEqual(S.diaperStats(r, 'b1', from, to), { pee: 1.5, poo: 0.5, peeMax: 2, pooMax: 1, diapers: 2, diapersMax: 3, diapersSum: 4, peeSum: 3, pooSum: 1, days: 2 }); // 기저귀 = 소변 + 대변
 });
 
 test('daily / movingAvg / bucketWeekly', () => {

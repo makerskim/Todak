@@ -1,4 +1,4 @@
-// 통계(시안 ⑨): [그래프|목록], 기간(1주·1개월·3개월·6개월·1년·기간), 아기, 카드 7장(수유량·수면·소변·대변·기저귀(소변+대변)·체온·체중) + 새 버튼마다 그 외 카드.
+// 통계(시안 ⑨): [그래프|목록], 기간(1주·1개월·3개월·6개월·1년·기간), 아기, 카드 5장(수유량·수면·기저귀(소변+대변, 따로도)·체온·체중) + 새 버튼마다 그 외 카드.
 // 그래프 = 링·추세선만, 목록 = 숫자 표만. 계산은 stats-data.js(→ stats.js)가 렌더마다 한 번. 새 카드(예: 그 외)는 CARDS 에 한 줄 더하면 됨.
 // 숫자가 세어 올라가는 것은 처음·바꿀 때만. 사본이 다시 와도 값이 같으면 다시 안 그림.
 import { registerScreen, playScreen } from '../shell.js';
@@ -64,12 +64,15 @@ const CARDS = [
       ['밤잠 최장', (r) => (r.sleep[0].nightMaxMin ? dur(r.sleep[0].nightMaxMin) : null)],
       ['낮잠 하루', (r) => times(r.sleep[0].napCount)],
     ] },
-  { key: 'pee', kind: 'ring', ic: 'drop', title: '소변', cap: '하루 평균', fmt: 'dec', unit: '회', pick: (r) => r.diaper.map((x) => x.pee), tick: { unit: 1, minSpan: 2, f: (v) => `${Math.round(v * 10) / 10}회` },
-    rows: [['하루 평균', (r) => times(r.diaper[0].pee), 0], ['하루 최대', (r) => times(r.diaper[0].peeMax)]] },
-  { key: 'poo', kind: 'ring', ic: 'poo', title: '대변', cap: '하루 평균', fmt: 'dec', unit: '회', pick: (r) => r.diaper.map((x) => x.poo), tick: { unit: 1, minSpan: 2, f: (v) => `${Math.round(v * 10) / 10}회` },
-    rows: [['하루 평균', (r) => times(r.diaper[0].poo), 0], ['하루 최대', (r) => times(r.diaper[0].pooMax)]] },
-  { key: 'diaper', kind: 'ring', ic: 'diaper', title: '기저귀', cap: '하루 평균', fmt: 'dec', unit: '회', pick: (r) => r.diaper.map((x) => x.diapers), tick: { unit: 1, minSpan: 2, f: (v) => `${Math.round(v * 10) / 10}회` },
-    rows: [['하루 평균', (r) => times(r.diaper[0].diapers), 0], ['하루 최대', (r) => times(r.diaper[0].diapersMax)], ['기간 합계', (r) => `${r.diaper[0].diapersSum}회`]] },
+  // 기저귀 = 소변 + 대변 한 장: 큰 숫자는 기저귀 하루 평균(정수), 아래 표에 기저귀·소변·대변 평균과 전체, 추세선은 기저귀만
+  { key: 'diaper', kind: 'ring', ic: 'diaper', title: '기저귀', cap: '하루 평균', fmt: 'int', unit: '회', pick: (r) => r.diaper.map((x) => x.diapersSum / x.days), tick: { unit: 1, minSpan: 2, f: (v) => `${Math.round(v * 10) / 10}회` },
+    parts: [['기저귀', 'diapers', 'diapersSum'], ['소변', 'pee', 'peeSum'], ['대변', 'poo', 'pooSum']],
+    rows: [
+      ['기저귀 전체', (r) => times(r.diaper[0].diapersSum)], ['기저귀 하루', (r) => times(Math.round(r.diaper[0].diapersSum / r.diaper[0].days)), 0],
+      ['소변 전체', (r) => times(r.diaper[0].peeSum)], ['소변 하루', (r) => times(Math.round(r.diaper[0].peeSum / r.diaper[0].days))],
+      ['대변 전체', (r) => times(r.diaper[0].pooSum)], ['대변 하루', (r) => times(Math.round(r.diaper[0].pooSum / r.diaper[0].days))],
+      ['하루 최대', (r) => times(r.diaper[0].diapersMax)],
+    ] },
   { key: 'temp', kind: 'value', ic: 'temp', title: '체온', cap: '기간 최고', chartCap: '날마다 가장 높은 체온', tick: { unit: 0.5, minSpan: 2, line: 38, f: (v) => v.toFixed(1) },
     big: (r) => ({ text: r.temp.max.toFixed(1), unit: '도', hot: r.temp.max >= 38 }),
     sub: (r) => [`${md(r.temp.maxAt)} · 38.0 넘음 ${r.temp.fever ? r.temp.fever + '번' : '없음'}`],
@@ -110,7 +113,7 @@ const svgEl = (cls, label) => {
 function chartOf(c, model, shown, el, cap) {
   const ch = svgEl('chart', `${c.title} 추세선`); ch.setAttribute('width', '100%');
   el.append(h('div', { class: 'cap' }, cap), ch);
-  charts.push({ svg: ch, series: shown.map((r) => ({ id: r.baby.id, name: r.baby.name, vars: babyVars(r.baby), pts: r.trend[c.key] })), spec: { unit: c.tick.unit, minSpan: c.tick.minSpan, line: c.tick.line, tick: c.tick.f, names: model.rows.length > 1, startDay: model.chartStart, endDay: model.range.to - DAY } });
+  return charts[charts.push({ svg: ch, series: shown.map((r) => ({ id: r.baby.id, name: r.baby.name, vars: babyVars(r.baby), pts: r.trend[c.key] })), spec: { unit: c.tick.unit, minSpan: c.tick.minSpan, line: c.tick.line, tick: c.tick.f, names: model.rows.length > 1, startDay: model.chartStart, endDay: model.range.to - DAY } }) - 1];
 }
 
 /** "하루 평균"은 고른 기간 전체를 날수로 나눈 값: 기간 날수를 붙여 보여 줌(예: 7일 하루 평균) */
@@ -152,6 +155,17 @@ function graphCard(c, model) {
   const svg = svgEl('rings', `${c.title} 고리`); svg.setAttribute('viewBox', '0 0 128 128');
   drawRings(svg, items);
   el.append(h('div', { class: 'ringrow sm' }, svg, rv));
+  if (!c.parts) { chartOf(c, model, shown, el, isWeekly(model.range) ? '추세 · 주 평균' : '추세 · 7일 평균'); return el; }
+  // 나눠 보기 표: 줄 = 기저귀·소변·대변, 칸 = 아기마다 전체(굵게, 소변+대변=기저귀가 맞음)와 하루 평균(정수, 작게)
+  const tbl = h('div', { class: 'tbl num parts' + (rows.length > 2 ? ' many' : ''), style: `--cols:${rows.length}` });
+  if (rows.length > 1) tbl.append(h('div', { class: 'r h' }, h('span'), rows.map((r) => h('b', { style: babyVars(r.baby), class: 'bn', 'data-baby': r.baby.id }, r.baby.name))));
+  for (const [label, avg, sum] of c.parts) {
+    tbl.append(h('div', { class: 'r', 'data-part': label }, h('span', {}, label), rows.map((row) => (row.has[c.key]
+      ? h('b', {}, `전체 ${row.diaper[0][sum]}회`, h('small', {}, `하루 약 ${Math.round(row.diaper[0][sum] / row.diaper[0].days)}회`))
+      : h('b', { class: 'dash' }, DASH)))));
+  }
+  el.append(tbl);
+  // 추세선은 기저귀(소변+대변)만 대표로
   chartOf(c, model, shown, el, isWeekly(model.range) ? '추세 · 주 평균' : '추세 · 7일 평균');
   return el;
 }
