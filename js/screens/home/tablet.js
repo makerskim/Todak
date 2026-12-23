@@ -30,7 +30,7 @@ export function tileInfo(btn, mine, now) {
   if (!r) return none;
   if (btn.id === '소변' || (!btn.base && btn.kind === 'once')) {
     const n = rs.filter((x) => relDay(x.start, now) === '오늘').length;
-    return { v: `오늘 ${n}회`, w: whenText(r.start, now) };
+    return { v: `오늘 ${n}회`, w: whenText(r.start, now) + (btn.id === '소변' && r.poo ? ` · ${pooText(r.poo)}` : '') };
   }
   if (btn.id === '대변') return { v: r.poo ? pooText(r.poo) : '', w: whenText(r.start, now) };
   if (btn.kind === 'value') {

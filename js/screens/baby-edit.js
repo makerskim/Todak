@@ -46,8 +46,8 @@ function dateSheet(vars, date, onPick) {
   const w = pickWheel(wheelEl, {
     cols: [
       { cls: 'y', label: '연', items: years.map((y) => `${y}년`), i: years.indexOf(y0) },
-      { cls: 'mo', label: '월', items: Array.from({ length: 12 }, (_, i) => `${i + 1}월`), i: m0 - 1 },
-      { cls: 'd', label: '일', items: days(y0, m0), i: d0 - 1 },
+      { cls: 'mo', label: '월', items: Array.from({ length: 12 }, (_, i) => `${i + 1}월`), i: m0 - 1, loop: true },
+      { cls: 'd', label: '일', items: days(y0, m0), i: d0 - 1, loop: true },
     ],
     onChange: ([a, b, c]) => {
       const y = years[a], m = b + 1;

@@ -3,7 +3,7 @@
 import * as sync from '../../sync.js';
 import { toast } from '../../ui/toast.js';
 import { hm, rangeText } from '../../time.js';
-import { wheelSheet, mlSheet, pooSheet } from './sheets.js';
+import { wheelSheet, mlSheet, pooSheet, peeSheet } from './sheets.js';
 import { otherBaby, recById, liveOf, lastMl, hasMl, avg7, pooText } from './common.js';
 import { openTemp } from './temp.js';
 import { openWeight } from './weight.js';
@@ -31,7 +31,10 @@ export function tapItem(baby, btn) {
   }
   if (item === '소변') {
     const rec = sync.addRecord({ babyId: baby.id, item, start: now });
-    return toast(`${baby.name} 소변 저장`, { sub: hm(now), actions: [undo(() => { sync.deleteRecord(rec.id); toast(`${baby.name} 소변 취소`); })] });
+    return peeSheet(baby, now, (size) => {
+      if (size) sync.updateRecord(rec.id, { poo: size });
+      toast(`${baby.name} 소변 저장`, { sub: size ? `${hm(now)} · ${pooText(size)}` : hm(now), actions: [undo(() => { sync.deleteRecord(rec.id); toast(`${baby.name} 소변 취소`); })] });
+    });
   }
   if (item === '대변') {
     const rec = sync.addRecord({ babyId: baby.id, item, start: now });

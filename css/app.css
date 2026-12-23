@@ -751,7 +751,7 @@ a.cta{text-decoration:none}
 @media (max-width:340px){.pg.solo .acts8 .a8{font-size:15px}.pg.solo .acts8 .a8 svg{width:28px;height:28px}}
 .row2.one{grid-template-columns:1fr}
 /* 창 아래 나란한 [내보내기]·[확인]: 내보내기도 버튼 모양(옅은 빨강) */
-.row2 .cta.del{background:color-mix(in srgb,var(--del) 10%,var(--card));margin:0}
+.row2 .cta.del{background:color-mix(in srgb,var(--del) 10%,var(--card));color:color-mix(in srgb,var(--del-ink) 82%,var(--ink));margin:0}
 /* 최근 기록 띠: 언제나 두 줄(1줄 항목·시각, 2줄 값 · 걸린 시간)로 같은 자리에 */
 .baby .now.done .l{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .baby .now.done .val small{font-weight:500;margin-left:10px}
@@ -840,3 +840,7 @@ a.cta{text-decoration:none}
 .row.theme .seg{width:auto;min-width:196px;margin:0 0 0 auto;flex:none;box-shadow:none;background:var(--well)}
 .row.theme .seg>*{font-size:14px;padding:0 10px;min-height:40px}
 @media (max-width:350px){.row.theme .seg{min-width:168px}.row.theme .seg>*{padding:0 6px}}
+/* 소변 창: 양 [소][중][대] 큰 버튼 세 개 */
+.sizes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 16px}
+.sizes>button{min-height:72px;border-radius:18px;background:var(--well);color:var(--ink);font-size:22px;font-weight:700}
+.sizes>button:active{background:var(--ink);color:var(--card)}
