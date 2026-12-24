@@ -5,7 +5,7 @@
 // 코드를 바꾼 뒤에는 배포 관리 → 수정 → 새 버전을 눌러야 주소가 그대로 유지됩니다.
 const KAKAO_REST_KEY = '';
 const KAKAO_CLIENT_SECRET = '';
-const SERVER_VERSION = '77ec02cd1f';
+const SERVER_VERSION = '419a2e623e';
 
 // ---- table.gs ----
 // 구글 시트를 표처럼 다루는 도구. 앱스 스크립트(V8)에서 그대로 돌아간다: 모듈 문법 없음.
@@ -1119,6 +1119,23 @@ function siriHandle(body) {
   }
 }
 
+// 주소로 온 시리: 말이 비면 기록하지 않음. 인터넷이 같은 요청을 다시 보내도 두 번 적지 않게 8초 동안 같은 말은 앞의 대답을 그대로.
+function siriByUrl_(q) {
+  let say = String(q.say || '');
+  try { if (/%[0-9A-Fa-f]{2}/.test(say)) say = decodeURIComponent(say); } catch (e) { /* 그대로 */ }
+  if (!stripSpace_(say)) return '못 들음';
+  let cache = null, k = '';
+  try {
+    cache = CacheService.getScriptCache();
+    k = 'siri:' + q.siri + ':' + stripSpace_(say).slice(0, 60);
+    const seen = cache.get(k);
+    if (seen) return seen;
+  } catch (e) { cache = null; }
+  const text = siriHandle({ siri: q.siri, say: say });
+  try { if (cache && text !== '저장 실패') cache.put(k, text, 8); } catch (e) { /* 대답은 그대로 */ }
+  return text;
+}
+
 // ---- main.gs ----
 // 웹 앱 진입점: 동작 이름으로 나누고, 열쇠로 가족을 찾아 권한을 확인한다.
 
@@ -1208,7 +1225,10 @@ function doPost(e) {
 }
 
 // 주소를 인터넷 창에서 열었을 때(처음 한 번 주인이 "허용"한 뒤): 돌아가라는 작은 페이지
-function doGet() {
+// 시리 단축어도 이 길로 옴: 주소 뒤 siri(열쇠)·say(말한 것). 대답은 글자만.
+function doGet(e) {
+  const q = (e && e.parameter) || {};
+  if (q.siri) return ContentService.createTextOutput(siriByUrl_(q));
   const html = '<!DOCTYPE html><html lang="ko"><body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;'
     + 'background:#F4F5F7;color:#191B20;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center">'
     + '<div style="padding:24px"><div style="font-size:48px;line-height:1">✓</div>'

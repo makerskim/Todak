@@ -1,4 +1,4 @@
-// 시리 화면: [열쇠 만들기] → 열쇠와 시트 주소를 단축어에 붙여넣도록 [복사] 두 개, [안내 보기].
+// 시리 화면: 주소 하나 만들고, 단축어 앱에 붙여넣을 이름을 차례로 [복사]. 단축어 하나("토닥")로 모든 아기·항목.
 import { registerScreen, showTab } from '../shell.js';
 import * as store from '../store.js';
 import { call, getEndpoint } from '../api.js';
@@ -7,38 +7,62 @@ import { icon } from '../ui/icons.js';
 import { toast } from '../ui/toast.js';
 import { copyText, confirmSheet, errText } from './settings/sheets.js';
 
-let made = null; // {who, key}: 이 앱을 연 동안 만든 열쇠(저장하지 않음, 사람이 바뀌면 버림)
+// 단축어 앱을 오가는 동안 토닥이 꺼져도 주소가 남게 이 휴대폰에 기억(로그아웃하면 지움)
+const KEY = 'bl.siri';
+const ASK = '뭐라고 기록할까요?';
+let made = null; // {who, key}
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+const save = (v) => { made = v; try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* 이번 동안만 */ } };
+/** 단축어에 넣는 주소: 끝에 말한 것이 붙음 */
+export const siriUrl = (endpoint, key) => `${endpoint}?siri=${key}&say=`;
 
 function mount(el) {
   const who = store.state.me && store.state.me.id;
-  const body = h('div', {});
+  const body = h('div', { class: 'siri' });
   let busy = false;
-  const hasKey = () => !!(made && made.who === who) || !!(store.state.me && store.state.me.hasSiriKey);
+  const mine = () => { const m = made || load(); return m && m.who === who && typeof m.key === 'string' ? m.key : null; };
+  const hasKey = () => !!mine() || !!(store.state.me && store.state.me.hasSiriKey);
 
   async function create() {
     if (busy) return; busy = true;
     try {
       const r = await call('siri.key');
-      made = { who, key: r.siriKey };
+      save({ who, key: r.siriKey });
       if (store.state.me) store.state.me = { ...store.state.me, hasSiriKey: true };
       draw();
     } catch (e) { toast(errText(e)); }
     busy = false;
   }
   const press = () => {
-    if (!hasKey()) return create(); // 이미 열쇠가 있으면(예전에 만들었거나 이번에 만듦) 꼭 묻기
-    confirmSheet({ title: '새 열쇠?', sub: '예전 단축어는 멈춤', ok: '만들기', danger: false, onOk: create });
+    if (!hasKey()) return create();
+    confirmSheet({ title: '새 주소?', sub: '예전 단축어는 멈춤', ok: '만들기', danger: false, onOk: create });
   };
-  const row = (label, value) => h('div', { class: 'krow', 'data-key-row': label },
-    h('div', { class: 'kt' }, h('small', {}, label), h('b', { class: 'num' }, value)),
-    h('button', { type: 'button', class: 'pill tap', onclick: async () => { toast((await copyText(value)) ? '복사' : '복사 안 됨'); } }, '복사'));
+  const copy = (value, label = '복사') => h('button', { type: 'button', class: 'pill tap', onclick: async () => { toast((await copyText(value)) ? '복사' : '복사 안 됨'); } }, label);
+  const step = (n, name, note, extra) => h('div', { class: 'krow st', 'data-step': name },
+    h('i', { class: 'no num' }, n),
+    h('div', { class: 'kt' }, h('b', {}, name), note ? h('small', {}, note) : null, extra || null),
+    copy(name));
 
   function draw() {
-    const k = made && made.who === who ? made.key : null;
+    const k = mine(), url = k ? siriUrl(getEndpoint(), k) : null;
+    const guide = h('a', { class: 'cta soft tap', href: 'guide/siri.html', target: '_blank', rel: 'noopener' }, '그림 보기');
+    const make = h('button', { type: 'button', class: k ? 'cta soft tap' : 'cta ink mk2 tap', onclick: press }, hasKey() ? '새 주소 만들기' : '주소 만들기');
+    if (!k) { body.replaceChildren(h('p', { class: 'say' }, '"시리야, 토닥" → "시영 분유"', h('small', {}, '단축어 하나로 모두 기록 · 아이폰 전용')), make, guide); return; }
     body.replaceChildren(
-      ...(k ? [h('div', { class: 'list', 'data-keys': '' }, row('열쇠', k), row('시트 주소', getEndpoint()))] : []),
-      h('button', { type: 'button', class: 'cta ink mk2 tap', onclick: press }, hasKey() ? '새 열쇠 만들기' : '열쇠 만들기'),
-      h('a', { class: 'cta soft tap', href: 'guide/siri.html', target: '_blank', rel: 'noopener' }, '안내 보기'));
+      h('p', { class: 'say' }, '"시리야, 토닥" → "시영 분유"', h('small', {}, '아래 이름 다섯 개를 차례로 붙여넣기')),
+      h('a', { class: 'cta ink tap', href: 'shortcuts://create-shortcut' }, '새 단축어 열기'),
+      h('p', { class: 'how' }, '검색 칸에 이름을 붙여넣고, 나온 같은 이름을 누르기'),
+      h('div', { class: 'list', 'data-steps': '' },
+        step('1', '입력 요청', '질문 칸에 붙여넣기 · 안 해도 됨',
+          h('div', { class: 'addr' }, h('b', {}, ASK), copy(ASK, '질문 복사'))),
+        step('2', 'URL 인코딩'),
+        step('3', '텍스트', '빈칸에 주소 붙여넣기 → 바로 뒤에 키보드 위 "URL 인코딩" 글자 누르기',
+          h('div', { class: 'addr', 'data-key-row': '주소' }, h('b', { class: 'num' }, url), copy(url, '주소 복사'))),
+        step('4', 'URL 내용 가져오기'),
+        step('5', '텍스트 말하기'),
+        step('6', '토닥', '맨 위 이름을 눌러 이 이름으로 바꾸기')),
+      h('p', { class: 'how' }, '주소는 비밀번호와 같음 · 남에게 보내지 않기'),
+      guide, make);
   }
 
   el.append(h('div', { class: 'pg' },

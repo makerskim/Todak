@@ -5,18 +5,18 @@ import * as store from '../store.js';
 import { h } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { seg } from '../ui/seg.js';
-import { dateTitle, dayStart } from '../time.js';
+import { dateTitle, dayStart, durText } from '../time.js';
 import { visibleBabies, canEdit, sheetOpen, setOnSheetClosed, babyVars, MIN, DAY } from './home/common.js';
 import { setMoreExtras } from './home.js';
 import { drawDial, legend, summary } from './dial.js';
-import { dayRecords, timeline, listHead } from './timeline.js';
+import { dayRecords, timeline, listHead, itemGaps, itemDay } from './timeline.js';
 import { openRecordEdit, confirmDelete, setAddedHook, babyById } from './record-edit.js';
 
 // 홈 더보기 끝에 [지난 기록 추가] (보기 권한은 없음)
 setMoreExtras((baby) => (canEdit() ? [{ label: '지난 기록 추가', run: () => openRecordEdit(null, { babyId: baby.id }) }] : []));
 
 let root = null, unsub = null, timer = null, queued = false, dirty = false, lastMin = 0, down = false;
-let day = 0, mode = 0, filter = null, swiped = null; // mode 0 그래프, 1 목록
+let day = 0, mode = 0, filter = null, item = null, swiped = null; // mode 0 그래프, 1 목록. filter 아기, item 항목
 const VIEW_KEY = 'bl.todayView';
 const savedMode = () => { try { return localStorage.getItem(VIEW_KEY) === 'list' ? 1 : 0; } catch { return 0; } };
 const saveMode = (m) => { try { localStorage.setItem(VIEW_KEY, m ? 'list' : 'graph'); } catch { /* 기억 못 해도 이번엔 그대로 */ } };
@@ -70,20 +70,13 @@ function render(replay = false) {
   const perLine = (globalThis.innerWidth || 999) <= 400 ? 3 : 6;
   body.style.setProperty('--nmw', `${Math.min(perLine, longest) * 14 + 2}px`);
   if (both) {
-    if (filter && !babies.some((b) => b.id === filter)) filter = null;
-    const ids = new Set(babies.filter((b) => !filter || b.id === filter).map((b) => b.id));
-    const recs = dayRecords(records, ids, day, now);
     body.replaceChildren(
       h('div', { class: 'tcol', 'data-col': 'dial' }, dialPane(babies, records, now)),
-      h('div', { class: 'tcol', 'data-col': 'list' }, filterChips(babies, recs.length), listHead(), timeline(recs, babyById, now, canEdit() ? on : null, swiped)));
+      h('div', { class: 'tcol', 'data-col': 'list' }, listPane(babies, records, now)));
   } else if (mode === 0) {
     body.replaceChildren(...dialPane(babies, records, now));
   } else {
-    if (filter && !babies.some((b) => b.id === filter)) filter = null;
-    const ids = new Set(babies.filter((b) => !filter || b.id === filter).map((b) => b.id));
-    const recs = dayRecords(records, ids, day, now);
-    const chips = filterChips(babies, recs.length);
-    body.replaceChildren(chips, listHead(), timeline(recs, babyById, now, canEdit() ? on : null, swiped));
+    body.replaceChildren(...listPane(babies, records, now));
   }
   if (replay) playScreen();
 }
@@ -94,6 +87,42 @@ function dialPane(babies, records, now) {
   svg.setAttribute('aria-label', `${dateTitle(day)} 24시간 시계`);
   drawDial(svg, { babies, records, day, now });
   return [h('div', { class: 'dialcard' }, svg, legend(babies)), summary(babies, records, day, now)];
+}
+
+// 목록 쪽: 아기 고르기 · 항목 고르기 · (항목을 골랐으면 간격 표) · 줄
+function listPane(babies, records, now) {
+  if (filter && !babies.some((b) => b.id === filter)) filter = null;
+  const shown = babies.filter((b) => !filter || b.id === filter);
+  const all = dayRecords(records, new Set(shown.map((b) => b.id)), day, now);
+  const recs = item ? all.filter((r) => r.item === item) : all;
+  const gaps = item ? itemGaps(records, item) : null;
+  return [filterChips(babies, recs.length), itemChips(all), gaps ? gapCard(shown, records, gaps, now) : null,
+    listHead(), timeline(recs, babyById, now, canEdit() ? on : null, swiped, gaps)].filter(Boolean);
+}
+
+// 항목 고르기: 그 날 있는 항목만(고른 것은 없어도 남김). 고를 것이 하나뿐이면 없음
+const ORDER = ['분유', '모유', '유축수유', '유축', '수면', '소변', '대변', '체온', '체중'];
+function itemChips(all) {
+  const names = [...new Set([...all.map((r) => r.item), ...(item ? [item] : [])])];
+  if (names.length < 2 && !item) return null;
+  const at = (n) => (ORDER.includes(n) ? ORDER.indexOf(n) : 99);
+  names.sort((a, b) => at(a) - at(b) || a.localeCompare(b, 'ko'));
+  const chip = (n, label) => h('button', { type: 'button', class: 'tap' + (item === n ? ' sel' : ''), 'aria-pressed': String(item === n), onclick: () => setItem(n) }, label);
+  return h('div', { class: 'ifilt', role: 'group', 'aria-label': '항목' }, chip(null, '모든 항목'), names.map((n) => chip(n, n)));
+}
+
+// 고른 항목을 몇 시간마다 했는지: 횟수 · 평균 간격 · 가장 긴 간격 · (오늘이면) 마지막에서 지금까지
+function gapCard(shown, records, gaps, now) {
+  const xs = shown.map((b) => itemDay(records, b.id, item, day, gaps));
+  const cols = shown.length === 1 ? 'grid-template-columns:minmax(72px,1fr) auto' : shown.length > 2 ? `grid-template-columns:72px repeat(${shown.length},minmax(0,1fr))` : 'grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.1fr)';
+  const row = (label, f, cls) => h('div', { class: 'r' + (cls ? ' ' + cls : ''), style: cols }, h('span', {}, label), xs.map((x, i) => f(x, shown[i])));
+  const span = (ms) => h('b', {}, ms === null ? '–' : durText(ms / MIN));
+  return h('div', { class: 'sum num gapsum' + (shown.length > 2 ? ' many' : ''), 'data-gap': item },
+    row(item, (x, b) => h('b', { style: babyVars(b) + ';color:var(--cink)', title: b.name }, b.name), 'h'),
+    row('횟수', (x) => h('b', {}, `${x.n}회`)),
+    row('평균 간격', (x) => span(x.avg)),
+    row('최대 간격', (x) => span(x.max)),
+    day === dayStart(now) ? row('마지막', (x) => h('b', {}, x.last === null ? '–' : now - x.last < MIN ? '방금' : `${durText((now - x.last) / MIN)} 전`)) : null);
 }
 
 // 아기가 한 명이면 거를 것이 없어 칩 없이 [+]만(이름 칸도 숨김: .one)
@@ -107,6 +136,7 @@ function filterChips(babies, n) {
     canEdit() ? h('button', { type: 'button', class: 'addp tap', 'aria-label': '지난 기록 추가', html: icon('plus'), onclick: () => openRecordEdit(null, { day }) }) : null);
 }
 
+function setItem(n) { item = n; swiped = null; render(true); }
 function setFilter(id) { filter = id; swiped = null; render(true); }
 
 function schedule() {
@@ -118,10 +148,10 @@ function schedule() {
 registerScreen('today', {
   mount(el) {
     root = el;
-    day = dayStart(Date.now()); filter = null; swiped = null; down = false; mode = savedMode();
+    day = dayStart(Date.now()); filter = null; item = null; swiped = null; down = false; mode = savedMode();
     build();
     setOnSheetClosed(() => { if (dirty) schedule(); });
-    setAddedHook((rec) => { day = dayStart(rec.start); filter = null; render(true); });
+    setAddedHook((rec) => { day = dayStart(rec.start); filter = null; if (item !== rec.item) item = null; render(true); });
     // 줄을 밀거나 누르는 동안은 다시 그리지 않음
     const pd = (e) => { if (e.target.closest?.('.it .fg')) down = true; };
     const pu = () => { if (!down) return; down = false; if (dirty) schedule(); };
