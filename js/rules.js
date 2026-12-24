@@ -68,3 +68,42 @@ export function splitSleep(records, babyId, start, end, now, feeds) {
   if (last && end <= now && now - end < DAY) adds.push({ start: end, end: null });
   return { patches, adds };
 }
+
+/**
+ * 저장된 수유의 시간을 고쳤을 때(old → next) 맞닿은 앞뒤 수면을 따라가게 하는 방법(순수 함수).
+ * 앞뒤 수면이 다 있으면 원래 자리를 이어 붙인 뒤 새 시간에서 나눔. 한쪽만 있으면 그쪽 끝을 새 시간에 맞춤(사이에 다른 수유·수면이 있으면 안 늘림).
+ * 새 시간과 겹치는 다른 수면도 나눔. 진행 중이던 수유를 고쳐서 끝냈고 마지막이면 수면 시작.
+ * 반환 { patches: [{id, patch, before}], removes: [id], adds: [{start, end}] }
+ */
+export function moveSleep(records, old, next, now, feeds) {
+  const out = { patches: [], removes: [], adds: [] };
+  if (old.start === next.start && old.end === next.end || next.end !== null && (next.end < next.start || next.end > now)) return out;
+  const hi = (v) => (v === null ? Infinity : v);
+  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < MIN; // 바퀴는 분까지라 1분 안은 맞닿은 것
+  const mine = records.filter((r) => !r.deleted && r.id !== old.id && r.babyId === old.babyId && (r.item === '수면' || feeds.includes(r.item))).map((r) => ({ ...r }));
+  const sleeps = mine.filter((r) => r.item === '수면'), was = new Map(sleeps.map((r) => [r.id, { start: r.start, end: r.end }]));
+  const A = sleeps.find((r) => near(r.end, old.start) && r.start < old.start);
+  const B = old.end === null ? undefined : sleeps.find((r) => r !== A && near(r.start, old.end) && hi(r.end) > old.end);
+  const clear = (from, to) => to - from < DAY && !mine.some((r) => r !== A && r !== B && r.start < to && hi(r.end) > from);
+  let joined = false;
+  if (A && B && next.end !== null && clear(A.end, B.start)) { A.end = B.end; B.deleted = joined = true; }
+  else {
+    if (A && next.start > A.end && clear(A.end, next.start)) A.end = next.start;
+    if (B && next.end !== null && next.end < B.start && clear(next.end, B.start)) B.start = next.end;
+  }
+  const cut = splitSleep([...mine, next], next.babyId, next.start, next.end ?? next.start, old.end === null && next.end !== null ? now : -Infinity, feeds);
+  if (next.end === null && A && A.end > next.start && next.start > A.start) A.end = next.start;
+  for (const c of cut.patches) Object.assign(sleeps.find((r) => r.id === c.id), c.patch);
+  for (const a of cut.adds) {
+    if (joined && B.deleted) Object.assign(B, a, { deleted: false }); // 뒤 수면은 새로 만들지 않고 그대로 씀
+    else out.adds.push(a);
+  }
+  for (const r of sleeps) {
+    const b = was.get(r.id);
+    if (r.deleted) { out.removes.push(r.id); continue; }
+    const patch = {}, before = {};
+    for (const k of ['start', 'end']) if (r[k] !== b[k]) { patch[k] = r[k]; before[k] = b[k]; }
+    if (Object.keys(patch).length) out.patches.push({ id: r.id, patch, before });
+  }
+  return out;
+}
