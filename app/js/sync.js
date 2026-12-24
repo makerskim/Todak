@@ -2,7 +2,7 @@
 import { call, getKey, ApiError } from './api.js';
 import * as store from './store.js';
 import * as outbox from './outbox.js';
-import { localToggle, splitSleep, moveSleep } from './rules.js';
+import { localToggle, splitSleep, moveSleep, joinSleep } from './rules.js';
 import { autoSleepOn, FEEDS } from './autosleep.js';
 
 const uuid = () => globalThis.crypto.randomUUID();
@@ -107,9 +107,21 @@ export function sleepAfterPast(babyId, item, start, end) {
   return undo && { text: plan.patches.length ? ' · 수면 나눔' : ' · 수면 시작', undo };
 }
 
-/** 저장된 수유의 시간을 고친 뒤: 맞닿은 수면도 따라 맞춤(아기를 바꾼 것은 안 함). 반환은 위와 같음 */
+/** 저장된 수유의 시간을 고친 뒤: 맞닿은 수면도 따라 맞춤. 아기를 바꿨으면 원래 아기는 지운 것처럼 잇고, 바꾼 아기는 지난 수유를 넣은 것처럼. 반환은 위와 같음 */
 export function sleepAfterEdit(old, next) {
-  if (!autoSleepOn() || !FEEDS.includes(old.item) || old.babyId !== next.babyId) return null;
+  if (!autoSleepOn() || !FEEDS.includes(old.item)) return null;
+  if (old.babyId !== next.babyId) {
+    const a = applySleep(old.babyId, joinSleep(store.list(), old, FEEDS));
+    const b = sleepAfterPast(next.babyId, next.item, next.start, next.end);
+    return a || b ? { text: ' · 수면도 맞춤', undo: () => { b?.undo(); a?.(); } } : null;
+  }
   const undo = applySleep(old.babyId, moveSleep(store.list(), old, next, Date.now(), FEEDS));
+  return undo && { text: ' · 수면도 맞춤', undo };
+}
+
+/** 수유를 지운 뒤: 끊겼던 앞뒤 수면을 다시 이음. 반환은 위와 같음 */
+export function sleepAfterDelete(rec) {
+  if (!autoSleepOn() || !FEEDS.includes(rec.item)) return null;
+  const undo = applySleep(rec.babyId, joinSleep(store.list(), rec, FEEDS));
   return undo && { text: ' · 수면도 맞춤', undo };
 }

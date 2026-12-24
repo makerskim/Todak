@@ -118,3 +118,25 @@ test('moveSleep: 수유 시간을 고치면 앞뒤 수면이 따라감, 다른 �
   // 스스로 깨어 있던 것으로 둔 수유(뒤 수면 없음)는 고쳐도 새 수면을 만들지 않음
   assert.deepEqual(go([], old, 200, 240), []);
 });
+
+test('joinSleep: 수유를 지우면 앞뒤 수면을 하나로, 한쪽만 있거나 그 자리에 다른 기록이 있으면 그대로', async () => {
+  const { joinSleep } = await import('../../app/js/rules.js');
+  const M = 60e3, F = ['분유', '모유', '유축수유'];
+  const r = (id, a, b, x = {}) => ({ id, babyId: 'b1', item: '수면', start: a * M, end: b === null ? null : b * M, deleted: false, ...x });
+  const f = (id, a, b) => r(id, a, b, { item: '분유' });
+  const go = (rs, feed) => joinSleep(rs, feed, F), none = { patches: [], removes: [], adds: [] };
+  const me = f('me', 200, 230), A = r('A', 100, 200), B = r('B', 230, null);
+  const joined = (end) => ({ patches: [{ id: 'A', patch: { end }, before: { end: 200 * M } }], removes: ['B'], adds: [] });
+  assert.deepEqual(go([A, B, { ...me, deleted: true }], me), joined(null));
+  assert.deepEqual(go([A, r('B', 230, 300), f('n', 300, 320)], me), joined(300 * M));
+  assert.deepEqual(go([A], me), none);
+  assert.deepEqual(go([B], me), { patches: [], removes: ['B'], adds: [] }); // 이 수유로 저절로 시작된 수면
+  assert.deepEqual(go([r('B', 230, 300)], me), none);
+  assert.deepEqual(go([B, f('dup', 200, 230)], me), none);
+  assert.deepEqual(go([A, B, f('dup', 200, 230)], me), none); // 같은 시각에 두 번 적은 수유 하나를 지움
+  assert.deepEqual(go([A, r('B', 230, null, { babyId: 'b2' })], me), none);
+  // 잘못 눌러 진행 중인 수유를 지움 → 자던 수면이 이어짐, 뒤에 다른 기록이 있으면 그대로
+  const on = f('me', 200, null);
+  assert.deepEqual(go([A], on), { patches: [{ id: 'A', patch: { end: null }, before: { end: 200 * M } }], removes: [], adds: [] });
+  assert.deepEqual(go([A, f('n', 250, 260)], on), none);
+});

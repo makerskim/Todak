@@ -107,3 +107,27 @@ export function moveSleep(records, old, next, now, feeds) {
   }
   return out;
 }
+
+/**
+ * 수유를 지웠을 때 그 수유로 끊긴 수면을 다시 잇는 방법(순수 함수).
+ * 앞뒤 수면이 다 맞닿아 있으면 하나로. 진행 중이던 수유는 앞 수면을 다시 진행 중으로(뒤에 다른 수유·수면이 없을 때).
+ * 앞 수면 없이 이 수유 뒤에 저절로 시작돼 진행 중인 수면은 뺌. 그 밖에 한쪽만 있거나 그 자리에 다른 수유·수면이 있으면 그대로 둠.
+ * 반환 모양은 moveSleep 과 같음
+ */
+export function joinSleep(records, feed, feeds) {
+  const out = { patches: [], removes: [], adds: [] };
+  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < MIN;
+  const mine = records.filter((r) => !r.deleted && r.id !== feed.id && r.babyId === feed.babyId && (r.item === '수면' || feeds.includes(r.item)));
+  const A = mine.find((r) => r.item === '수면' && near(r.end, feed.start) && r.start < feed.start);
+  const B = feed.end === null ? null : mine.find((r) => r.item === '수면' && r !== A && near(r.start, feed.end) && (r.end === null || r.end > feed.end));
+  if (!A) {
+    if (B && B.end === null && !mine.some((r) => r !== B && (r.end === null || r.end > feed.start))) out.removes.push(B.id);
+    return out;
+  }
+  if (feed.end !== null && !B) return out;
+  const to = B ? B.start : Infinity;
+  if (mine.some((r) => r !== A && r !== B && r.start < to && (r.end === null || r.end > A.end))) return out;
+  out.patches.push({ id: A.id, patch: { end: B ? B.end : null }, before: { end: A.end } });
+  if (B) out.removes.push(B.id);
+  return out;
+}

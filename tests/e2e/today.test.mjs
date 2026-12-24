@@ -286,7 +286,7 @@ test('수정: 줄 누르면 창, 종료를 시작보다 앞으로 돌리면 저�
   assert.deepEqual(errors, []);
 });
 
-test('수유 뒤 수면: 저장된 분유의 시간을 고치면 앞뒤 수면도 맞춤, 홈 시간도, [취소]면 모두 원래대로, 꺼져 있으면 그대로', async () => {
+test('수유 뒤 수면: 저장된 분유의 시간을 고치면 앞뒤 수면도 맞춤, 홈 시간도, 지우거나 아기를 바꾸면 다시 이어짐, [취소]면 모두 원래대로, 꺼져 있으면 그대로', async () => {
   const id = babies[0].id;
   await addRecs(srv, fam.k, [
     { babyId: id, item: '수면', start: K('2026-12-20T18:00'), end: K('2026-12-20T20:30') },
@@ -329,6 +329,29 @@ test('수유 뒤 수면: 저장된 분유의 시간을 고치면 앞뒤 수면�
   await page.locator('#tabbar [data-tab="home"]').click();
   assert.match(await page.locator('.baby').first().locator('.now[data-item="수면"]').innerText(), /21:00 시작/);
   await cancel();
+  // 삭제: 앞뒤 수면이 하나로 이어지고, [취소]면 수유와 두 수면이 돌아옴
+  await goToday(page);
+  if (!(await rowAt(page, '20:30').count())) await btn(page, '목록').click();
+  await rowAt(page, '20:30').click();
+  await btn(top(page), '삭제').click();
+  await btn(top(page), '삭제').click();
+  await toast(page).locator('.t', { hasText: '하준 분유 삭제' }).waitFor();
+  assert.match(await toast(page).innerText(), /수면도 맞춤/);
+  await until(async () => (await sleeps()) === '[["18:00",null]]');
+  await cancel();
+  // 아기 바꾸기: 하준 수면은 이어지고, 서아는 자던 수면이 그 시간에서 나뉨. [취소]면 모두 돌아옴
+  await addRecs(srv, fam.k, [{ babyId: babies[1].id, item: '수면', start: K('2026-12-20T19:00') }]);
+  const by = async (i) => JSON.stringify((await serverRecs(srv, fam.k)).filter((r) => r.item === '수면' && r.babyId === babies[i].id).sort((a, b) => a.start - b.start).map((r) => [hhmm(r.start), hhmm(r.end)]));
+  await page.clock.fastForward(20e3);
+  await rowAt(page, '19:00').waitFor();
+  await rowAt(page, '20:30').click();
+  await btn(top(page).locator('.chips.who'), '서아').click();
+  await btn(top(page), '저장').click();
+  await toast(page).locator('.t', { hasText: '서아 분유 수정' }).waitFor();
+  assert.match(await toast(page).innerText(), /수면도 맞춤/);
+  await until(async () => (await by(0)) === '[["18:00",null]]' && (await by(1)) === '[["19:00","20:30"],["20:50",null]]');
+  await btn(toast(page), '취소').click();
+  await until(async () => (await by(0)) === orig && (await by(1)) === '[["19:00",null]]');
   assert.deepEqual(errors, []);
 });
 
