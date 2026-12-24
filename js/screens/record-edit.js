@@ -50,8 +50,10 @@ export function confirmDelete(rec, parent) {
       button('cta dng tap', '삭제', () => {
         if (!s.close(true)) return;
         parent?.close(true);
+        const cur = { ...(store.state.records.get(rec.id) || rec) }; // 창이 떠 있는 동안 바뀌었을 수 있음
         sync.deleteRecord(rec.id);
-        toast(`${baby.name} ${rec.item} 삭제`, { sub: hm(rec.start), actions: [{ label: '취소', fn: () => { sync.restoreRecord(rec.id); toast(`${baby.name} ${rec.item} 삭제 취소`); } }] });
+        const zz = sync.sleepAfterDelete(cur);
+        toast(`${baby.name} ${rec.item} 삭제`, { sub: hm(rec.start) + (zz ? zz.text : ''), actions: [{ label: '취소', fn: () => { zz?.undo(); sync.restoreRecord(rec.id); toast(`${baby.name} ${rec.item} 삭제 취소`); } }] });
       }))));
   s.el.classList.add('dlg');
   return s;
