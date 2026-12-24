@@ -236,7 +236,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     const b = baby();
     const old = { ...rec };
     sync.updateRecord(rec.id, patch);
-    const zz = sync.sleepAfterEdit(old, { ...old, ...patch }); // 수유 시간을 고치면 앞뒤 수면도
+    const zz = sync.sleepAfterEdit(old, { ...old, ...patch }); // 수유 뒤 수면이 켜져 있으면 앞뒤 수면·수유도
     const at = patch.start ?? rec.start, en = 'end' in patch ? patch.end : rec.end;
     toast(`${b.name} ${rec.item} 수정`, {
       sub: (isTimedItem(rec.item) && en !== null ? rangeText(at, en) : hm(at)) + (zz ? zz.text : ''),
