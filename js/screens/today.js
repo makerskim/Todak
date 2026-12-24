@@ -9,7 +9,7 @@ import { dateTitle, dayStart, durText } from '../time.js';
 import { visibleBabies, canEdit, sheetOpen, setOnSheetClosed, babyVars, MIN, DAY } from './home/common.js';
 import { setMoreExtras } from './home.js';
 import { drawDial, legend, summary } from './dial.js';
-import { dayRecords, timeline, listHead, itemGaps, itemDay } from './timeline.js';
+import { dayRecords, timeline, listHead, ICON_OF, gapOnly, itemGaps, itemDay } from './timeline.js';
 import { openRecordEdit, confirmDelete, setAddedHook, babyById } from './record-edit.js';
 
 // 홈 더보기 끝에 [지난 기록 추가] (보기 권한은 없음)
@@ -33,7 +33,7 @@ function build() {
   const segEl = h('div', { class: 'tseg' });
   const sg = seg(segEl, ['그래프', '목록'], mode, (i) => { mode = i; saveMode(i); render(true); });
   const body = h('div', { class: 'tbody' });
-  root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'dayrow' }, prev, title, next), segEl, body));
+  root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'dayrow' }, prev, title, next), h('div', { class: 'segrow' }, segEl), body));
   parts = { title, prev, next, body, sg, segEl };
 }
 
@@ -60,6 +60,11 @@ function render(replay = false) {
   const both = wideQ.matches;
   parts.sg.set(mode);
   parts.segEl.classList.toggle('both', both);
+  // [+]는 권한이 바뀌면 그 자리에서 생기거나 사라짐. 가로 태블릿은 목록 쪽 줄에 있음
+  const segRow = parts.segEl.parentElement;
+  segRow.classList.toggle('both', both);
+  segRow.querySelector('.addp')?.remove();
+  if (!both && canEdit()) segRow.append(addBtn());
   parts.body.classList.toggle('two', both);
   const babies = visibleBabies();
   const records = store.list();
@@ -96,46 +101,74 @@ function listPane(babies, records, now) {
   const all = dayRecords(records, new Set(shown.map((b) => b.id)), day, now);
   const recs = item ? all.filter((r) => r.item === item) : all;
   const gaps = item ? itemGaps(records, item) : null;
-  return [filterChips(babies, recs.length), itemChips(all), gaps ? gapCard(shown, records, gaps, now) : null,
-    listHead(), timeline(recs, babyById, now, canEdit() ? on : null, swiped, gaps)].filter(Boolean);
+  return [filterChips(babies, recs.length, itemPick(dayRecords(records, new Set(babies.map((b) => b.id)), day, now))), gaps ? gapCard(shown, records, gaps, now) : null,
+    listHead(gaps && gapOnly(recs, now) ? '간격' : '내용'), timeline(recs, babyById, now, canEdit() ? on : null, swiped, gaps)].filter(Boolean);
 }
 
-// 항목 고르기: 그 날 있는 항목만(고른 것은 없어도 남김). 고를 것이 하나뿐이면 없음
+// 항목 고르기: 그 날 있는 항목만(고른 것은 없어도 남김). 아기를 바꿔도 목록이 달라지지 않게 모든 아기 기록에서 모음
 const ORDER = ['분유', '모유', '유축수유', '유축', '수면', '소변', '대변', '체온', '체중'];
-function itemChips(all) {
-  const names = [...new Set([...all.map((r) => r.item), ...(item ? [item] : [])])];
-  if (names.length < 2 && !item) return null;
-  const at = (n) => (ORDER.includes(n) ? ORDER.indexOf(n) : 99);
-  names.sort((a, b) => at(a) - at(b) || a.localeCompare(b, 'ko'));
-  const chip = (n, label) => h('button', { type: 'button', class: 'tap' + (item === n ? ' sel' : ''), 'aria-pressed': String(item === n), onclick: () => setItem(n) }, label);
-  return h('div', { class: 'ifilt', role: 'group', 'aria-label': '항목' }, chip(null, '모든 항목'), names.map((n) => chip(n, n)));
+const itemIcon = (n) => h('i', { class: 'ii', html: icon(n ? ICON_OF(n) : 'blocks', 1.9) });
+function itemPick(all) {
+  const items = new Set(all.map((r) => r.item));
+  if (item) items.add(item);
+  if (!items.size) return null;
+  return h('button', { type: 'button', class: 'ipick tap' + (item ? ' on' : ''), 'data-pick': '', 'aria-label': `항목: ${item || '전체'}`, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => openMenu(e.currentTarget, items) },
+    itemIcon(item), h('b', {}, item || '전체'), h('i', { class: 'dn', html: icon('chev', 2.2) }));
 }
 
-// 고른 항목을 몇 시간마다 했는지: 횟수 · 평균 간격 · 가장 긴 간격 · (오늘이면) 마지막에서 지금까지
+// 항목 목록: 버튼이 같은 폭 그대로 아래로 늘어난 모양(맨 윗줄 = 지금 고른 것, 아래 = 나머지). 바깥을 누르거나 Esc면 닫힘
+let closeMenu = null;
+function openMenu(btn, items) {
+  if (closeMenu) return closeMenu();
+  const at = (n) => (ORDER.includes(n) ? ORDER.indexOf(n) : 99);
+  const names = [...items].sort((a, b) => at(a) - at(b) || a.localeCompare(b, 'ko'));
+  const row = (n, label) => h('button', { type: 'button', role: 'menuitem', class: 'mi', onclick: () => { closeMenu(); setItem(n); } }, itemIcon(n), h('span', {}, label));
+  const menu = h('div', { class: 'imenu', role: 'menu', 'aria-label': '항목' },
+    h('button', { type: 'button', class: 'mh', 'aria-label': '닫기', onclick: () => closeMenu() }, itemIcon(item), h('b', {}, item || '전체'), h('i', { class: 'dn', html: icon('chev', 2.2) })),
+    item ? row(null, '전체') : null, names.filter((n) => n !== item).map((n) => row(n, n)));
+  const back = h('div', { class: 'imenu-back', onclick: () => closeMenu() });
+  const b = btn.getBoundingClientRect();
+  const top = b.top;
+  menu.style.width = `${b.width}px`;
+  menu.style.setProperty('--h', `${b.height}px`);
+  menu.style.top = `${top}px`;
+  menu.style.right = `${document.documentElement.clientWidth - b.right}px`;
+  menu.style.maxHeight = `${Math.max(180, innerHeight - top - 84)}px`;
+  const key = (e) => { if (e.key === 'Escape') closeMenu(); };
+  closeMenu = () => { back.remove(); menu.classList.add('bye'); setTimeout(() => menu.remove(), 190); removeEventListener('keydown', key); removeEventListener('resize', moved); removeEventListener('scroll', moved, true); btn.setAttribute('aria-expanded', 'false'); closeMenu = null; };
+  const moved = (e) => { if (e.type === 'resize' || !menu.contains(e.target)) closeMenu?.(); }; // 화면이 움직이면 자리가 어긋나므로 닫음
+  addEventListener('keydown', key); addEventListener('resize', moved); addEventListener('scroll', moved, true);
+  btn.setAttribute('aria-expanded', 'true');
+  [...menu.children].forEach((e, i) => e.style.setProperty('--i', i));
+  document.body.append(back, menu);
+  menu.firstChild.focus({ preventScroll: true });
+}
+
+// 고른 항목을 몇 시간마다 했는지: 아기마다 한 줄, 횟수 · 평균 간격 · (오늘이면) 마지막에서 지금까지
 function gapCard(shown, records, gaps, now) {
-  const xs = shown.map((b) => itemDay(records, b.id, item, day, gaps));
-  const cols = shown.length === 1 ? 'grid-template-columns:minmax(72px,1fr) auto' : shown.length > 2 ? `grid-template-columns:72px repeat(${shown.length},minmax(0,1fr))` : 'grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.1fr)';
-  const row = (label, f, cls) => h('div', { class: 'r' + (cls ? ' ' + cls : ''), style: cols }, h('span', {}, label), xs.map((x, i) => f(x, shown[i])));
-  const span = (ms) => h('b', {}, ms === null ? '–' : durText(ms / MIN));
-  return h('div', { class: 'sum num gapsum' + (shown.length > 2 ? ' many' : ''), 'data-gap': item },
-    row(item, (x, b) => h('b', { style: babyVars(b) + ';color:var(--cink)', title: b.name }, b.name), 'h'),
-    row('횟수', (x) => h('b', {}, `${x.n}회`)),
-    row('평균 간격', (x) => span(x.avg)),
-    row('최대 간격', (x) => span(x.max)),
-    day === dayStart(now) ? row('마지막', (x) => h('b', {}, x.last === null ? '–' : now - x.last < MIN ? '방금' : `${durText((now - x.last) / MIN)} 전`)) : null);
+  const today = day === dayStart(now);
+  const line = (cls, cells) => h('div', { class: 'gr' + cls }, cells);
+  return h('div', { class: 'gapt num' + (today ? '' : ' past'), 'data-gap': item },
+    line(' h', [h('span', {}, ''), h('span', {}, '횟수'), h('span', {}, '평균 간격'), today ? h('span', {}, '마지막') : null]),
+    shown.map((b) => {
+      const x = itemDay(records, b.id, item, day, gaps);
+      return line('', [h('b', { class: 'gn', style: babyVars(b) + ';color:var(--cink)' }, b.name), h('b', {}, `${x.n}회`), h('b', {}, x.avg === null ? '–' : durText(x.avg / MIN)),
+        today ? h('b', {}, x.last === null ? '–' : now - x.last < MIN ? '방금' : `${durText((now - x.last) / MIN)} 전`) : null]);
+    }));
 }
 
 // 아기가 한 명이면 거를 것이 없어 칩 없이 [+]만(이름 칸도 숨김: .one)
-function filterChips(babies, n) {
+function filterChips(babies, n, pick) {
   const one = babies.length < 2;
   return h('div', { class: 'filt' },
     one ? h('span', { class: 'fcnt num' }, `기록 ${n}개`) : null,
     one ? null : h('button', { type: 'button', class: 'tap' + (filter === null ? ' sel' : ''), 'aria-pressed': String(filter === null), onclick: () => setFilter(null) }, '전체'),
     one ? null : babies.map((b) => h('button', { type: 'button', class: 'tap' + (filter === b.id ? ' sel' : ''), 'aria-pressed': String(filter === b.id), onclick: () => setFilter(b.id) },
       h('i', { style: babyVars(b) + ';background:var(--c)' }), b.name)),
-    canEdit() ? h('button', { type: 'button', class: 'addp tap', 'aria-label': '지난 기록 추가', html: icon('plus'), onclick: () => openRecordEdit(null, { day }) }) : null);
+    pick, wideQ.matches ? addBtn() : null);
 }
 
+const addBtn = () => (canEdit() ? h('button', { type: 'button', class: 'addp tap', 'aria-label': '지난 기록 추가', html: icon('plus'), onclick: () => openRecordEdit(null, { day }) }) : null);
 function setItem(n) { item = n; swiped = null; render(true); }
 function setFilter(id) { filter = id; swiped = null; render(true); }
 
