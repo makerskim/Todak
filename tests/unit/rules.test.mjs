@@ -59,3 +59,21 @@ test('localToggle also: 수유 뒤 수면이 켜져 있으면 분유 시작이 �
   const on = localToggle([sleep], { babyId: 'a', item: '분유', at: 5000, newId: 'n2', by: '엄마', also: ['수면'] });
   assert.deepEqual(on.ended.map((r) => [r.id, r.end]), [['s1', 5000]]);
 });
+
+test('splitSleep: 지난 수유를 넣으면 겹친 수면을 나눔(진행 중·끝난 수면·수유 중 시작), 다른 아기·지운 것·맞닿은 것은 그대로', async () => {
+  const { splitSleep } = await import('../../app/js/rules.js');
+  const z = (id, start, end, x = {}) => ({ id, babyId: 'b1', item: '수면', start, end, deleted: false, ...x });
+  const go = (...rs) => splitSleep(rs, 'b1', 100, 130, 500, ['분유', '모유', '유축수유']);
+  assert.deepEqual(go(z('a', 10, null)), { patches: [{ id: 'a', patch: { end: 100 }, before: { end: null } }], adds: [{ start: 130, end: null }] });
+  assert.deepEqual(go(z('a', 10, 200)), { patches: [{ id: 'a', patch: { end: 100 }, before: { end: 200 } }], adds: [{ start: 130, end: 200 }] });
+  assert.deepEqual(go(z('a', 10, 120)), { patches: [{ id: 'a', patch: { end: 100 }, before: { end: 120 } }], adds: [{ start: 130, end: null }] });
+  assert.deepEqual(go(z('a', 110, null)), { patches: [{ id: 'a', patch: { start: 130 }, before: { start: 110 } }], adds: [] });
+  assert.deepEqual(go(z('a', 10, 100), z('b', 130, null), z('c', 105, 120), z('d', 10, null, { babyId: 'b2' }), z('e', 10, null, { deleted: true })), { patches: [], adds: [] });
+  // 자던 기록이 없고 이 수유가 마지막 → 끝난 시각부터 수면 시작(넣은 수유 자신은 안 셈)
+  const f = (id, start, end) => z(id, start, end, { item: '분유' });
+  const begin = { patches: [], adds: [{ start: 130, end: null }] }, none = { patches: [], adds: [] };
+  assert.deepEqual(go(f('me', 100, 130), z('a', 10, 90), f('old', 5, 9), z('d', 140, null, { babyId: 'b2' })), begin);
+  // 뒤에 다른 수유·수면이 있거나, 수유가 진행 중이거나, 하루가 지났으면 시작 안 함
+  for (const r of [f('n', 200, 230), z('n', 200, 210), f('n', 90, null), f('n', 200, null)]) assert.deepEqual(go(f('me', 100, 130), r), none);
+  assert.deepEqual(splitSleep([], 'b1', 100, 130, 130 + 24 * 3600e3, []), none);
+});

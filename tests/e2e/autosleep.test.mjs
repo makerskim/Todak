@@ -122,3 +122,57 @@ test('수유 뒤 수면: 분유 저장 [취소]는 수면도 되돌림, "서아�
     await ctx.close();
   } finally { await srv.close(); }
 });
+
+test('수유 뒤 수면: 오늘 탭에서 지난 분유를 추가하면 진행 중인 수면이 수유 앞뒤로 나뉨, [취소]면 원래대로, 꺼져 있으면 그대로', async () => {
+  const srv = await startServer();
+  try {
+    const fam = await setupFamily(srv);
+    const [a] = await seedBabies(srv, fam.k, [{ name: '하준', birth: BIRTH }, { name: '서아', sex: '여아', birth: BIRTH }]);
+    const { page, ctx, errors } = await openPhone(browser, srv, { k: fam.k, clock: T0 });
+    const recs = async (item) => (await serverRecs(srv, fam.k)).filter((r) => r.babyId === a.id && r.item === item && !r.deleted).sort((x, y) => x.start - y.start);
+    const toast = page.locator('.toast:not(.hide)');
+    const add = async () => {
+      await page.getByRole('button', { name: '지난 기록 추가', exact: true }).click();
+      await page.locator('.sheet:not(.closing)').getByRole('button', { name: '저장', exact: true }).click();
+      await toast.locator('.t', { hasText: '하준 분유' }).waitFor();
+      return until(async () => { const f = await recs('분유'); return f.length === 1 && f[0]; });
+    };
+    const cancel = async () => { await toast.getByRole('button', { name: '취소' }).click(); await until(async () => !(await recs('분유')).length); };
+    await page.locator('.baby').first().locator('.acts8').getByRole('button', { name: '수면', exact: true }).click();
+    const [first] = await until(async () => { const r = await recs('수면'); return r.length && r; });
+    await page.clock.fastForward(180 * MIN);
+    await page.locator('.tabbar button', { hasText: '오늘' }).click();
+    await page.getByRole('button', { name: '목록', exact: true }).click();
+    // 꺼짐: 수면 그대로
+    await add();
+    assert.deepEqual((await recs('수면')).map((r) => [r.start, r.end]), [[first.start, null]]);
+    await cancel();
+    // 켬
+    await api(srv, 'settings.save', { k: fam.k, settings: { autoSleep: true } });
+    await page.clock.fastForward(20e3);
+    await until(() => page.evaluate(async () => (await import('/js/store.js')).state.settings?.autoSleep === true).catch(() => page.evaluate(async () => (await import(new URL('js/store.js', location.href).href)).state.settings?.autoSleep === true)));
+    const f = await add();
+    assert.match(await toast.innerText(), /수면 나눔/);
+    const two = await until(async () => { const r = await recs('수면'); return r.length === 2 && r[0].end !== null && r; });
+    assert.deepEqual(two.map((r) => [r.start, r.end]), [[first.start, f.start], [f.end, null]]);
+    await cancel();
+    await until(async () => { const r = await recs('수면'); return r.length === 1 && r[0].end === null && r[0].start === first.start; });
+    // 자던 기록이 없을 때: 마지막 수유 끝(45분 전)부터 수면 시작, 홈의 진행 중 시간도 그때부터
+    await api(srv, 'ops', { k: fam.k, ops: [{ opId: 'endsleep', t: 'update', id: first.id, patch: { end: first.start + 30 * MIN } }] });
+    await page.clock.fastForward(20e3);
+    await page.locator('.tabbar button', { hasText: '홈' }).click();
+    const now = page.locator('.baby').first().locator('.now[data-item="수면"]');
+    await until(async () => /03:42/.test(await now.innerText())); // 끝난 수면으로 보임
+    await page.locator('.tabbar button', { hasText: '오늘' }).click();
+    const g = await add();
+    assert.match(await toast.innerText(), /수면 시작/);
+    await until(async () => { const r = await recs('수면'); return r.length === 2 && r[1].start === g.end && r[1].end === null; });
+    await page.locator('.tabbar button', { hasText: '홈' }).click();
+    await until(async () => !/03:42/.test(await now.innerText()));
+    const shown = await now.innerText();
+    assert.match(shown, /4[5-9]분|45:|4[5-9]:/, shown);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { await srv.close(); }
+});

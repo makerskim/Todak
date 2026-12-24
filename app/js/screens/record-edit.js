@@ -251,9 +251,10 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     if (valued(d.item) && v !== null) r.value = v;
     if (d.memo) r.memo = d.memo;
     const full = sync.addRecord(r);
+    const zz = sync.sleepAfterPast(r.babyId, r.item, r.start, r.end); // 겹친 수면은 나누고, 마지막 수유면 그 끝부터 수면
     const title = `${b.name} ${d.item}` + (typeof r.ml === 'number' ? ` ${r.ml}ml` : '') + (valued(d.item) && 'value' in r ? ` ${r.value}${unitText(d.item)}` : '') + ' 저장';
     const when = timed() && r.end !== null ? rangeText(r.start, r.end) : hm(r.start);
-    toast(title, { sub: dayStart(r.start) === dayStart(t) ? when : `${md(r.start)} ${when}`, actions: [{ label: '취소', fn: () => { sync.deleteRecord(full.id); toast(`${b.name} ${d.item} 취소`); } }] });
+    toast(title, { sub: (dayStart(r.start) === dayStart(t) ? when : `${md(r.start)} ${when}`) + (zz ? zz.text : ''), actions: [{ label: '취소', fn: () => { zz?.undo(); sync.deleteRecord(full.id); toast(`${b.name} ${d.item} 취소`); } }] });
     addedHook?.(full);
   }
 

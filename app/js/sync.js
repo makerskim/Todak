@@ -2,7 +2,7 @@
 import { call, getKey, ApiError } from './api.js';
 import * as store from './store.js';
 import * as outbox from './outbox.js';
-import { localToggle } from './rules.js';
+import { localToggle, splitSleep } from './rules.js';
 import { autoSleepOn, FEEDS } from './autosleep.js';
 
 const uuid = () => globalThis.crypto.randomUUID();
@@ -83,5 +83,18 @@ export function start({ interval = 15000 } = {}) {
     clearInterval(id);
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis);
     if (typeof window !== 'undefined') window.removeEventListener('online', onOnline);
+  };
+}
+
+/** 지난 수유를 넣은 뒤: "수유 뒤 수면"이 켜져 있으면 수면을 맞춤. 바꾼 게 없으면 null, 있으면 { text: 알림에 붙일 글, undo } */
+export function sleepAfterPast(babyId, item, start, end) {
+  if (!autoSleepOn() || !FEEDS.includes(item) || typeof end !== 'number') return null;
+  const { patches, adds } = splitSleep(store.list(), babyId, start, end, Date.now(), FEEDS);
+  if (!patches.length && !adds.length) return null;
+  for (const p of patches) updateRecord(p.id, p.patch);
+  const made = adds.map((a) => addRecord({ babyId, item: '수면', start: a.start, end: a.end }));
+  return {
+    text: patches.length ? ' · 수면 나눔' : ' · 수면 시작',
+    undo: () => { for (const r of made) deleteRecord(r.id); for (const p of patches) updateRecord(p.id, p.before); },
   };
 }
