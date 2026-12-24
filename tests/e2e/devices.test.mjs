@@ -375,7 +375,7 @@ test('아기 한 명: 오늘 목록은 거를 칩·이름 칸 없이 기록 수�
     await goTab(page, 'today', '[data-view="today"] .dayrow');
     await page.locator('[data-view="today"] .seg button', { hasText: '목록' }).click();
     await page.waitForSelector('.tl .it');
-    assert.equal(await page.locator('.filt button:not(.addp)').count(), 0);
+    assert.equal(await page.locator('.filt button:not(.addp):not(.ipick)').count(), 0);
     assert.match(await page.locator('.filt .fcnt').innerText(), /^기록 \d+개$/);
     assert.equal(await page.locator('.tl .it .nm').first().isVisible(), false);
     assert.equal(await page.locator('.lh5 span').first().isVisible(), false);

@@ -23,7 +23,7 @@ export function dayRecords(records, ids, day, now) {
 
 // 시간이 걸리는 기록: 기본 세 항목·새 시간 버튼(진행 중 포함), 또는 종료가 있는 것
 const isTimed = (r) => isTimedItem(r.item) || r.end != null;
-const ICON_OF = (item) => ICON[item] || buttonOf(item)?.icon || 'note';
+export const ICON_OF = (item) => ICON[item] || buttonOf(item)?.icon || 'note';
 
 /** 종료 칸 글자와 내용 칸. 내용 kind: live(진행 중) · hot(38.0도 이상) · txt(글) · none(–) · 기본 */
 export function rowCols(r, now) {
@@ -51,14 +51,14 @@ export function rowCols(r, now) {
 }
 
 /** 줄 하나. on: {open(rec), del(rec)}, 없으면(보기 권한) 누르거나 밀 수 없음 */
-export function timelineRow(r, baby, i, now, on, gap) {
+export function timelineRow(r, baby, i, now, on, gap, bare) {
   const c = rowCols(r, now);
   const fg = h('div', { class: 'fg c5', style: babyVars(baby) },
     h('span', { class: 'nm', title: baby.name }, baby.name),
     h('span', { class: 'itm' }, h('span', { class: 'ic', html: icon(ICON_OF(r.item)) }), h('span', { class: 'in' }, r.item)),
     h('span', { class: 'tt s' }, c.start),
     h('span', { class: 'tt e' + (c.end ? '' : ' no') }, c.end || '–'),
-    h('span', { class: 'ct' + (c.kind ? ' ' + c.kind : '') }, c.kind === 'live' ? h('i') : null, c.text, gap !== undefined ? h('small', { class: 'gp' }, `${durText(gap / MIN)} 만에`) : null));
+    h('span', { class: 'ct' + (c.kind ? ' ' + c.kind : '') }, c.kind === 'live' ? h('i') : null, gap !== undefined && c.kind === 'none' ? null : c.text, gap !== undefined ? h('small', { class: 'gp' + (c.kind === 'none' ? ' big' : '') }, (c.kind === 'none' && bare ? '' : '간격 ') + durText(gap / MIN)) : null));
   const el = h('div', { class: 'it', 'data-id': r.id, style: `animation-delay:${(Math.min(i, 12) * .04).toFixed(2)}s` }, fg);
   if (!on) return { el, swipe: null };
   fg.setAttribute('role', 'button'); fg.tabIndex = 0;
@@ -69,14 +69,18 @@ export function timelineRow(r, baby, i, now, on, gap) {
 }
 
 /** 열 이름 줄(줄과 같은 칸 나눔) */
-export const listHead = () => h('div', { class: 'lh5 c5', 'aria-hidden': 'true' }, ['이름', '항목', '시작', '종료', '내용'].map((t) => h('span', {}, t)));
+/** 항목 하나만 볼 때 적힌 내용이 하나도 없으면(소변 등) 내용 칸을 간격 칸으로 */
+export const gapOnly = (recs, now) => recs.length > 0 && recs.every((r) => rowCols(r, now).kind === 'none');
+
+export const listHead = (last = '내용') => h('div', { class: 'lh5 c5', 'aria-hidden': 'true' }, ['이름', '항목', '시작', '종료', last].map((t) => h('span', {}, t)));
 
 /** 목록 전체 */
 export function timeline(recs, babyOf, now, on, swiped, gaps) {
+  const bare = !!gaps && gapOnly(recs, now);
   const box = h('div', { class: 'tl num' });
   if (!recs.length) box.append(h('div', { class: 'ne' }, '기록 없음'));
   recs.forEach((r, i) => {
-    const { el, swipe } = timelineRow(r, babyOf(r.babyId), i, now, on, gaps?.get(r.id));
+    const { el, swipe } = timelineRow(r, babyOf(r.babyId), i, now, on, gaps?.get(r.id), bare);
     box.append(el);
     if (swipe && swiped === r.id) swipe.open();
   });

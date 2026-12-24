@@ -48,7 +48,14 @@ const sheets = (page) => page.locator('.sheet:not(.closing)');
 const top = (page) => sheets(page).last();
 const toast = (page) => page.locator('.toast:not(.hide)');
 const btn = (loc, name) => loc.getByRole('button', { name, exact: true });
-const filtBtns = (page) => page.locator('.filt button:not(.addp)');
+const filtBtns = (page) => page.locator('.filt button:not(.addp):not(.ipick)');
+const pick = (page) => page.locator('[data-pick]');
+async function pickItem(page, name) { // 이미 그 항목이면 그대로
+  if ((await pick(page).innerText()).trim() === name) return;
+  await pick(page).click();
+  await page.locator('.imenu:not(.bye) .mi').filter({ hasText: new RegExp(`^${name}$`) }).click();
+  await page.locator('.imenu').waitFor({ state: 'detached' });
+}
 const cell = (row, c) => row.locator(`.${c}`).innerText();
 const title = (page) => page.locator('.dayrow b').innerText();
 const rows = (page) => page.locator('.tl .it');
@@ -217,38 +224,100 @@ test('목록 내용 칸: 진행 중, 38.0도 이상 경고색, 체온·체중·�
   assert.deepEqual(errors, []);
 });
 
-test('목록: 항목을 고르면 그 항목만, 몇 시간 만인지와 간격 표, 아기 고르기와 함께, 다시 모든 항목', async () => {
+const gapTable = (page) => page.locator('.gapt .gr').evaluateAll((es) => es.map((e) => [...e.children].map((c) => c.textContent)));
+test('목록: 항목 고르기는 버튼과 같은 폭으로 이어져 펼쳐지고, 맨 위는 지금 고른 것·아래는 나머지("전체" 하나), 고르면 간격 표', async () => {
   await seed();
   const { page, errors } = await phone();
   await goToday(page);
   await btn(page, '목록').click();
-  const items = page.locator('.ifilt button');
-  assert.deepEqual(await items.allInnerTexts(), ['모든 항목', '분유', '모유', '수면', '소변', '대변']);
-  assert.equal(await page.locator('.gapsum').count(), 0);
-  assert.equal(await page.locator('.tl .gp').count(), 0);
-  await btn(page, '분유').click();
+  await settle(page);
+  assert.equal((await pick(page).innerText()).trim(), '전체');
+  const was = await pick(page).boundingBox();
+  await pick(page).click();
+  await settle(page);
+  const menu = page.locator('.imenu');
+  const box = await menu.boundingBox();
+  assert.deepEqual([box.x, box.y, box.width].map(Math.round), [was.x, was.y, was.width].map(Math.round), '버튼 자리에서 같은 폭으로');
+  const menuTexts = () => page.locator('.imenu button').allInnerTexts().then((a) => a.map((t) => t.trim()));
+  assert.deepEqual(await menuTexts(), ['전체', '분유', '모유', '수면', '소변', '대변']);
+  assert.equal(await page.locator('.imenu .ii svg').count(), 6, '줄마다 아이콘');
+  // 바깥 누르기·Esc·윗줄로 닫힘
+  await page.mouse.click(30, 500); await menu.waitFor({ state: 'detached' });
+  await pick(page).click(); await page.keyboard.press('Escape'); await menu.waitFor({ state: 'detached' });
+  await pick(page).click(); await page.locator('.imenu .mh').click(); await menu.waitFor({ state: 'detached' });
+  assert.equal(await sheets(page).count(), 0);
+  assert.equal(await page.locator('.gapt').count(), 0);
+  await pickItem(page, '분유');
   assert.deepEqual(await page.locator('.tl .it .tt.s').allInnerTexts(), ['20:36', '20:24', '16:48']);
-  assert.match(await cell(rowAt(page, '20:36'), 'ct'), /120ml\s*3시간 48분 만에/);
+  assert.match(await cell(rowAt(page, '20:36'), 'ct'), /120ml\s*간격 3시간 48분/);
   assert.equal(await cell(rowAt(page, '16:48'), 'ct'), '120ml');
-  const table = () => page.locator('.gapsum .r').evaluateAll((es) => es.map((e) => [...e.children].map((c) => c.textContent)));
-  assert.deepEqual(await table(), [['분유', '하준', '서아'], ['횟수', '2회', '1회'], ['평균 간격', '3시간 48분', '–'], ['최대 간격', '3시간 48분', '–'], ['마지막', '1시간 4분 전', '1시간 16분 전']]);
+  assert.deepEqual(await gapTable(page), [['', '횟수', '평균 간격', '마지막'], ['하준', '2회', '3시간 48분', '1시간 4분 전'], ['서아', '1회', '–', '1시간 16분 전']]);
   await noHScroll(page);
-  if (process.env.SHOT) { await settle(page); await page.screenshot({ path: process.env.SHOT }); }
-  // 아기까지 고르면 그 아기만
-  await btn(page.locator('.filt'), '하준').click();
-  assert.deepEqual((await table())[1], ['횟수', '2회']);
-  // 소변: 어제 12:00 다음이라 33시간 5분 만에
-  await btn(page, '소변').click();
-  assert.match(await cell(rowAt(page, '21:05'), 'ct'), /33시간 5분 만에/);
+  await pick(page).click();
+  assert.deepEqual(await menuTexts(), ['분유', '전체', '모유', '수면', '소변', '대변']);
+  await page.locator('.imenu .mi', { hasText: '소변' }).click();
+  await menu.waitFor({ state: 'detached' });
+  // 소변: 어제 12:00 다음이라 33시간 5분. 내용이 없는 항목은 칸 이름이 "간격"
+  assert.equal((await cell(rowAt(page, '21:05'), 'ct')).trim(), '33시간 5분');
+  assert.equal(await page.locator('.lh5 span').last().innerText(), '간격');
   // 지난 날은 "마지막" 없음, 고른 항목은 그대로
   await btn(page, '이전 날').click();
-  assert.equal(await page.locator('.ifilt .sel').innerText(), '소변');
-  assert.deepEqual((await table()).map((r) => r[0]), ['소변', '횟수', '평균 간격', '최대 간격']);
+  assert.equal((await pick(page).innerText()).trim(), '소변');
+  assert.deepEqual((await gapTable(page))[0], ['', '횟수', '평균 간격']);
   await btn(page, '다음 날').click();
-  await btn(page, '모든 항목').click();
-  await btn(page.locator('.filt'), '전체').click();
+  await pickItem(page, '전체');
   assert.equal(await rows(page).count(), 9);
-  assert.equal(await page.locator('.gapsum').count(), 0);
+  assert.equal(await page.locator('.gapt').count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('목록 시뮬레이션: 아기 × 항목 모든 조합(아기 먼저·항목 먼저, 오늘·어제)이 기록과 정확히 같음', { timeout: 120000 }, async () => {
+  // 규칙적인 난수로 이틀치 기록을 넣고, 화면이 아니라 기록에서 따로 센 답과 견줌
+  let x = 20261224; const rnd = (n) => (x = (x * 1103515245 + 12345) % 2147483648, Math.floor(x / 65536) % n);
+  const ITEMS = ['분유', '모유', '소변', '대변', '체온'], recs = [], used = new Set();
+  for (let i = 0; i < 44; i++) {
+    const item = ['분유', '소변', '대변', '체온'][rnd(4)], b = rnd(5) < 3 ? 0 : 1, start = K('2026-12-19T00:00') + rnd(1300 * 2) * 60e3;
+    if (start > T1 || used.has(start)) continue; // 같은 시각은 순서가 정해지지 않으니 뺌
+    used.add(start);
+    recs.push({ babyId: babies[b].id, item, start, ...(item === '분유' ? { end: start + 10 * 60e3, ml: 60 + rnd(60) } : item === '체온' ? { value: 36.5 } : {}) });
+  }
+  // 모유는 하준만: 서아+모유는 "기록 없음"·0회여야 함
+  for (const t of ['2026-12-19T09:07', '2026-12-20T09:11']) recs.push({ babyId: babies[0].id, item: '모유', start: K(t), end: K(t) + 12 * 60e3 });
+  await addRecs(srv, fam.k, recs);
+  const { page, errors } = await phone();
+  await goToday(page);
+  await btn(page, '목록').click();
+  const dur = (ms) => { const t = Math.max(1, Math.round(ms / 60e3)), h = Math.floor(t / 60), m = t % 60; return !h ? `${m}분` : m ? `${h}시간 ${m}분` : `${h}시간`; };
+  const hhmm9 = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(11, 16);
+  let n = 0;
+  for (const [d, d0] of [['오늘', K('2026-12-20T00:00')], ['어제', K('2026-12-19T00:00')]]) {
+    if (d === '어제') await btn(page, '이전 날').click();
+    for (const babyFirst of [true, false]) for (const who of ['전체', '하준', '서아']) for (const item of ['전체', ...ITEMS]) {
+      const tag = `${d} ${who}+${item} ${babyFirst ? '아기' : '항목'} 먼저`;
+      const setBaby = () => btn(page.locator('.filt'), who).click();
+      if (!babyFirst) await btn(page.locator('.filt'), '전체').click();
+      if (babyFirst) { await setBaby(); await pickItem(page, item); } else { await pickItem(page, item); await setBaby(); }
+      const ids = who === '전체' ? babies.map((b) => b.id) : [babies[who === '하준' ? 0 : 1].id];
+      const inDay = (r) => ids.includes(r.babyId) && (item === '전체' || r.item === item) && r.start >= d0 && r.start < d0 + 864e5;
+      const want = recs.filter(inDay).sort((p, q) => q.start - p.start);
+      const got = await page.locator('.tl .it').evaluateAll((es) => es.map((e) => ['.nm', '.itm', '.tt.s', '.ct'].map((c) => e.querySelector(c).textContent.trim())));
+      const gapOf = (r) => { const p = recs.filter((q) => q.babyId === r.babyId && q.item === r.item && q.start < r.start).sort((a, b) => b.start - a.start)[0]; return p ? r.start - p.start : null; };
+      const nameOf = (id) => (id === babies[0].id ? '하준' : '서아');
+      assert.deepEqual(got.map((g) => g.slice(0, 3)), want.map((r) => [nameOf(r.babyId), r.item, hhmm9(r.start)]), tag);
+      if (item === '전체') assert.equal(await page.locator('.gapt').count(), 0, tag);
+      else {
+        want.forEach((r, i) => { const g = gapOf(r); if (g === null) assert.doesNotMatch(got[i][3], /간격/, tag); else assert.ok(got[i][3].endsWith(dur(g)), `${tag} ${got[i]} / ${dur(g)}`); });
+        const table = (await gapTable(page)).slice(1);
+        assert.deepEqual(table, ids.map((id) => {
+          const mine = want.filter((r) => r.babyId === id), gs = mine.map(gapOf).filter((g) => g !== null);
+          return [nameOf(id), `${mine.length}회`, gs.length ? dur(gs.reduce((a, b) => a + b, 0) / gs.length) : '–', ...(d === '오늘' ? [mine.length ? `${dur(T1 - mine[0].start)} 전` : '–'] : [])];
+        }), tag);
+      }
+      assert.equal(await page.locator('.tl .ne').count(), want.length ? 0 : 1, tag);
+      n++;
+    }
+  }
+  assert.equal(n, 72);
   assert.deepEqual(errors, []);
 });
 
@@ -639,7 +708,7 @@ test('폭 320: 아기 셋이어도 옆으로 밀리지 않음(그래프·목록�
   assert.equal(await page.locator('.sum .r').first().locator('b').count(), 3);
   await btn(page, '목록').click();
   await noHScroll(page);
-  assert.equal(await page.locator('.filt button').count(), 5); // 전체 + 아기 셋 + [+]
+  assert.equal(await page.locator('.filt button').count(), 5); // 전체 + 아기 셋 + 항목 고르기
   const widths = await page.locator('.tl .it .fg').evaluateAll((es) => es.map((e) => e.scrollWidth - e.clientWidth));
   assert.ok(widths.every((w) => w <= 0), JSON.stringify(widths));
   await rowAt(page, '18:30').locator('.fg').click();
