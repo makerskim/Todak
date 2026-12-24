@@ -51,28 +51,37 @@ export function buildStats({ records, babies, period, custom, now, night, custom
   const smooth = (s) => (weekly ? bucketWeekly(s) : movingAvg(s, 7));
   const birthDay = (b) => (typeof b.birth === 'number' ? dayStart(b.birth) : -Infinity);
 
+  // 첫 기록 전 날도 평균에서 뺌(앱을 쓰기 전은 0이 아니라 모르는 날): 아기·종류마다 처음 적은 날. 고른 기간 밖의 옛 기록까지 봄.
+  const firstOf = new Map();
+  for (const r of records) {
+    if (r.deleted || !ids.has(r.babyId)) continue;
+    const k = r.babyId + '|' + (FEEDS.includes(r.item) ? 'feed' : r.item === '수면' ? 'sleep' : r.item === '소변' || r.item === '대변' ? 'diaper' : 'c:' + r.item);
+    if (!(firstOf.get(k) <= r.start)) firstOf.set(k, r.start);
+  }
   // 태어나기 전 날은 평균에서 뺌: 아기마다 기간 시작을 태어난 날로 자름(R27). 지난 기간이 통째로 태어나기 전이면 기록 없음(pct 없음).
   const rows = babies.map((baby) => {
     const rs = by.get(baby.id), id = baby.id, bStart = birthDay(baby);
     const cFrom = Math.max(from, bStart), pFrom = Math.min(Math.max(prevFrom, bStart), prevTo);
+    const first = (k) => (firstOf.has(id + '|' + k) ? dayStart(firstOf.get(id + '|' + k)) : -Infinity);
+    const cur = (k) => Math.min(Math.max(cFrom, first(k)), to - DAY), prev = (k) => Math.min(Math.max(pFrom, first(k)), prevTo);
     const inCur = rs.filter((r) => r.start >= cFrom && r.start < to);
     const some = (f) => inCur.some((r) => f(r.item));
     const has = {
       feed: some((i) => FEEDS.includes(i)), sleep: some((i) => i === '수면'), pee: some((i) => i === '소변'), poo: some((i) => i === '대변'), diaper: some((i) => i === '소변' || i === '대변'),
       temp: false, weight: false,
     };
-    const diaper = [diaperStats(rs, id, cFrom, to), diaperStats(rs, id, pFrom, prevTo)].map((d) => ({ ...d, total: r1(d.pee + d.poo) }));
+    const diaper = [diaperStats(rs, id, cur('diaper'), to), diaperStats(rs, id, prev('diaper'), prevTo)];
     const temp = tempStats(rs, id, cFrom, to), weight = weightStats(rs, id, cFrom, to);
     has.temp = !!temp; has.weight = !!weight;
-    const born = (a) => a.filter((p) => p.day >= bStart); // 추세선은 태어난 날부터
-    const ser = (m) => smooth(born(daily(rs, id, from, to, m, now)));
+    const ser = (m, k) => smooth(daily(rs, id, from, to, m, now).filter((p) => p.day >= bStart && p.day >= first(k))); // 추세선은 태어난 날·처음 적은 날부터
     return {
       baby, has, temp, weight,
-      custom: Object.fromEntries(customs.map((n) => [n, customStats(inCur, n, cFrom, to)])),
-      feed: [feedStats(rs, id, cFrom, to), feedStats(rs, id, pFrom, prevTo)],
-      sleep: [sleepStats(rs, id, cFrom, to, opts), sleepStats(rs, id, pFrom, prevTo, opts)],
+      custom: Object.fromEntries(customs.map((n) => [n, customStats(inCur, n, cur('c:' + n), to)])),
+      feed: [feedStats(rs, id, cur('feed'), to), feedStats(rs, id, prev('feed'), prevTo)],
+      sleep: [sleepStats(rs, id, cur('sleep'), to, opts), sleepStats(rs, id, prev('sleep'), prevTo, opts)],
       diaper,
-      trend: { feed: ser('ml'), sleep: ser('sleep'), pee: ser('pee'), poo: ser('poo'), diaper: ser('diapers'), temp: valueDays(rs, id, '체온', cFrom, to), weight: valueDays(rs, id, '체중', cFrom, to) },
+      days: Object.fromEntries(['feed', 'sleep', 'diaper'].map((k) => [k, Math.round((to - cur(k)) / DAY)])), // 평균을 나눈 날수
+      trend: { feed: ser('ml', 'feed'), sleep: ser('sleep', 'sleep'), diaper: ser('diapers', 'diaper'), temp: valueDays(rs, id, '체온', cFrom, to), weight: valueDays(rs, id, '체중', cFrom, to) },
     };
   });
   const firstBirth = Math.min(...babies.map(birthDay));
