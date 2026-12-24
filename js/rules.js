@@ -43,3 +43,28 @@ export function wheelToMs(baseMs, hh, mm, { after } = {}) {
 }
 
 export { TIMED };
+
+/**
+ * 지난 수유(start–end)를 넣을 때 그 아기 수면을 맞추는 방법(순수 함수).
+ * 수유 전부터 이어진 수면: 수유 시작에 끝내고, 남은 잠은 수유 끝부터 새 수면으로(진행 중이면 계속 진행 중).
+ * 수유 중에 시작해 뒤까지 이어진 수면: 시작을 수유 끝으로. 수유 안에 다 들어간 짧은 수면은 사람이 적은 그대로 둠.
+ * 이 수유가 마지막이면(뒤에 수유·수면이 없고 24시간 안) 수유 끝부터 진행 중인 수면을 시작.
+ * 반환 { patches: [{id, patch, before}], adds: [{start, end}] }
+ */
+export function splitSleep(records, babyId, start, end, now, feeds) {
+  const patches = [], adds = [];
+  const mine = records.filter((r) => !r.deleted && r.babyId === babyId && (r.item === '수면' || feeds.includes(r.item)));
+  if (end > start) for (const r of mine) {
+    if (r.item !== '수면') continue;
+    const after = r.end === null || r.end > end;
+    if (r.start < start && (r.end === null || r.end > start)) {
+      patches.push({ id: r.id, patch: { end: start }, before: { end: r.end } });
+      if (after) adds.push({ start: end, end: r.end });
+    } else if (r.start >= start && r.start < end && after) {
+      patches.push({ id: r.id, patch: { start: end }, before: { start: r.start } });
+    }
+  }
+  const last = !mine.some((r) => r.end === null || r.end > end || r.start >= end && r.start > start);
+  if (last && end <= now && now - end < DAY) adds.push({ start: end, end: null });
+  return { patches, adds };
+}
