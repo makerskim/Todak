@@ -827,7 +827,7 @@ test('통계 그 외: 새 버튼마다 카드(횟수·하루 횟수·총 시간)
   await c.waitFor();
   assert.equal(await c.locator('.ch').innerText(), '그 외 · 터미타임');
   const cells = (row) => c.locator('.tbl .r', { hasText: row }).first().locator('b').allInnerTexts();
-  assert.deepEqual(await cells('하루 횟수'), ['0.1회', '<0.1회'], '1개월(30일)에 2번·1번');
+  assert.deepEqual(await cells('하루 횟수'), ['0.7회', '0.3회'], '처음 적은 날부터 3일에 2번·1번');
   assert.deepEqual(await c.locator('.tbl .r', { hasText: /^횟수/ }).first().locator('b').allInnerTexts(), ['2회', '1회']);
   assert.deepEqual(await cells('총 시간'), ['35분', '10분']);
   assert.equal(await page.locator('[data-card="c:목욕"]').count(), 0);

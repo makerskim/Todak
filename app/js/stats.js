@@ -10,6 +10,18 @@ const r1 = (x) => Math.round(x * 10) / 10;
 const live = (records, babyId) => records.filter((r) => !r.deleted && r.babyId === babyId);
 const inRange = (r, from, to) => r.start >= from && r.start < to;
 const daysIn = (from, to) => Math.max(1, Math.round((dayStart(to - 1) - dayStart(from)) / DAY) + 1);
+const TOGETHER = 5 * MIN; // 이 안에 함께 적은 소변과 대변은 기저귀 한 번
+
+/** 기저귀 간 시각들. 소변 하나와 대변 하나가 5분 안이면 한 번(먼저 적은 시각). 소변끼리·대변끼리는 따로 셈. */
+export function diaperTimes(records, babyId) {
+  const out = [];
+  for (const r of live(records, babyId).filter((x) => x.item === '소변' || x.item === '대변').sort((a, b) => a.start - b.start)) {
+    const mate = out.find((c) => !c.pair && c.item !== r.item && r.start - c.at <= TOGETHER);
+    if (mate) mate.pair = true; else out.push({ at: r.start, item: r.item, pair: false });
+  }
+  return out.map((c) => c.at);
+}
+const diaperCount = (records, babyId, from, to) => diaperTimes(records.filter((r) => r.start >= from - TOGETHER && r.start < to), babyId).filter((t) => t >= from && t < to).length;
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
 
 export const MAX_CUSTOM_DAYS = 366;
@@ -113,14 +125,15 @@ export function sleepStats(records, babyId, from, to, opts = {}) {
 export function diaperStats(records, babyId, from, to) {
   const days = daysIn(from, to);
   const rs = live(records, babyId).filter((r) => inRange(r, from, to));
+  const diapersSum = diaperCount(records, babyId, from, to); // 함께 간 소변·대변은 한 번
   return {
     pee: r1(rs.filter((r) => r.item === '소변').length / days),
     poo: r1(rs.filter((r) => r.item === '대변').length / days),
     peeMax: Math.max(0, ...daily(records, babyId, from, to, 'pee').map((p) => p.value)),
     pooMax: Math.max(0, ...daily(records, babyId, from, to, 'poo').map((p) => p.value)),
-    diapers: r1(rs.filter((r) => r.item === '소변' || r.item === '대변').length / days), // 기저귀 교체 = 소변 + 대변
+    diapers: r1(diapersSum / days),
     diapersMax: Math.max(0, ...daily(records, babyId, from, to, 'diapers').map((p) => p.value)),
-    diapersSum: rs.filter((r) => r.item === '소변' || r.item === '대변').length,
+    diapersSum,
     peeSum: rs.filter((r) => r.item === '소변').length,
     pooSum: rs.filter((r) => r.item === '대변').length,
     days, // 평균을 정수로 보일 때 합계 ÷ 날수로 한 번만 반올림
@@ -174,7 +187,7 @@ function dayValue(records, babyId, day, metric, now) {
     case 'sleep': return Math.round(sleepMinIn(records, babyId, day, end, now));
     case 'pee': return rs.filter((r) => r.item === '소변').length;
     case 'poo': return rs.filter((r) => r.item === '대변').length;
-    case 'diapers': return rs.filter((r) => r.item === '소변' || r.item === '대변').length;
+    case 'diapers': return diaperCount(records, babyId, day, end);
     default: throw new Error('unknown metric: ' + metric);
   }
 }
@@ -185,8 +198,8 @@ export function daily(records, babyId, from, to, metric, now) {
   const none = [], out = [];
   for (let d = dayStart(from); d < to; d += DAY) {
     const rs = by.get(d) || none;
-    // 수면은 전날에 시작해 넘어오는 것까지(24시간을 넘는 수면은 없다고 봄)
-    const src = metric === 'sleep' ? rs.concat(by.get(d - DAY) || none) : rs;
+    // 수면은 전날에 시작해 넘어오는 것까지(24시간을 넘는 수면은 없다고 봄), 기저귀는 자정에 걸친 짝까지
+    const src = metric === 'sleep' || metric === 'diapers' ? rs.concat(by.get(d - DAY) || none) : rs;
     out.push({ day: d, value: dayValue(src, babyId, d, metric, now) });
   }
   return out;
@@ -219,7 +232,7 @@ export function daySummary(records, babyId, day, now) {
     sleepMin: dayValue(records, babyId, day, 'sleep', now),
     pee: rs.filter((r) => r.item === '소변').length,
     poo: rs.filter((r) => r.item === '대변').length,
-    diapers: rs.filter((r) => r.item === '소변' || r.item === '대변').length,
+    diapers: dayValue(records, babyId, day, 'diapers'),
   };
 }
 

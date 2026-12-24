@@ -5,7 +5,7 @@
 // 코드를 바꾼 뒤에는 배포 관리 → 수정 → 새 버전을 눌러야 주소가 그대로 유지됩니다.
 const KAKAO_REST_KEY = '';
 const KAKAO_CLIENT_SECRET = '';
-const SERVER_VERSION = '7a8582632a';
+const SERVER_VERSION = '77ec02cd1f';
 
 // ---- table.gs ----
 // 구글 시트를 표처럼 다루는 도구. 앱스 스크립트(V8)에서 그대로 돌아간다: 모듈 문법 없음.
@@ -1054,6 +1054,21 @@ function lastFormulaMl_(babyId) {
 }
 
 // 잠금 안에서 부른다. member는 시리 열쇠로 찾은 가족.
+// "수유 뒤 수면"이 켜져 있으면 자던 수면을 끝내고 지금부터 새 수면을 시작. 대답에 붙일 글을 돌려준다.
+function siriSleepAfterFeed_(babyId, by, now) {
+  if (!autoSleepSetting_()) return '';
+  allRecs_().filter(function (r) { return isOpen_(r, babyId, '수면'); }).forEach(function (r) {
+    r.end = Math.max(now, r.start);
+    r.updated = now;
+    saveRec_(r);
+  });
+  saveRec_({
+    id: 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), babyId: babyId, item: '수면', start: now, end: null,
+    ml: null, poo: null, value: null, memo: '', by: by, created: now, updated: now, deleted: false,
+  });
+  return ', 수면 시작';
+}
+
 function siriReply(member, say, now) {
   const hit = parseSay(say, readAll('아기').map(babyFromRow), savedButtons_());
   if (!hit) return '이름이나 항목 확인 필요';
@@ -1078,14 +1093,15 @@ function siriReply(member, say, now) {
       id: 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), babyId: babyId, item: item, start: now, end: now,
       ml: ml, poo: null, value: null, memo: '', by: by, created: now, updated: now, deleted: false,
     });
-    return name + ' 분유 ' + ml + 'ml 저장';
+    return name + ' 분유 ' + ml + 'ml 저장' + siriSleepAfterFeed_(babyId, by, now);
   }
   const res = opToggle_({ id: member.id, name: by, role: member.role }, {
     t: 'toggle', babyId: babyId, item: item, at: now, newId: 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 10),
   }, now);
   if (!res.ok) return '저장 실패';
   if (res.rec.end === null) return name + ' ' + item + ' 시작';
-  return name + ' ' + item + ' 종료, ' + durText_((res.rec.end - res.rec.start) / 60000);
+  const done = name + ' ' + item + ' 종료, ' + durText_((res.rec.end - res.rec.start) / 60000);
+  return done + (item === '모유' && res.rec.end === now ? siriSleepAfterFeed_(babyId, by, now) : '');
 }
 
 // doPost가 부르는 입구: 열쇠·권한을 보고, 잠금 안에서 처리하고, 글자만 돌려준다.

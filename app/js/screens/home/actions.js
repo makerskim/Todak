@@ -58,12 +58,24 @@ export function tapItem(baby, btn) {
   });
 }
 
-/** 수유가 끝나면(설정에서 켰을 때) 그 아기 수면을 끝난 시각부터 바로 시작. 돌려줌: 알림에 붙일 글 */
-function autoSleep(baby, item, at) {
-  if (!FEEDS.includes(item) || !autoSleepOn()) return '';
-  if (liveOf(baby.id).some((r) => r.item === '수면')) return '';
-  sync.addRecord({ babyId: baby.id, item: '수면', start: Math.min(at, Date.now()) });
-  return ' · 수면 시작';
+/**
+ * 수유(start–end)가 끝나면(설정에서 켰을 때) 그 아기 수면을 끝난 시각부터 이어 감.
+ * 이미 자는 중이면 수유 시간은 수면에서 뺌: 수유 전부터 잤으면 수유 시작에 끝내고 새로 시작, 수유 중에 켠 수면은 시작을 수유 끝으로.
+ * 돌려줌: text = 알림에 붙일 글, undo = [취소] 때 수면도 누르기 전으로.
+ */
+function autoSleep(baby, item, start, end) {
+  const none = { text: '', undo: () => {} };
+  if (!FEEDS.includes(item) || !autoSleepOn()) return none;
+  const at = Math.min(end, Date.now());
+  const cur = liveOf(baby.id).find((r) => r.item === '수면');
+  if (cur && cur.start >= at) return none;
+  if (cur && cur.start >= start) {
+    sync.updateRecord(cur.id, { start: at });
+    return { text: ' · 수면 시작', undo: () => sync.updateRecord(cur.id, { start: cur.start }) };
+  }
+  if (cur) sync.updateRecord(cur.id, { end: start });
+  const next = sync.addRecord({ babyId: baby.id, item: '수면', start: at });
+  return { text: ' · 수면 시작', undo: () => { sync.deleteRecord(next.id); if (cur) sync.updateRecord(cur.id, { end: null }); } };
 }
 
 /** [종료] / 다시 누름 */
@@ -74,10 +86,10 @@ export function finish(baby, rec, end) {
   if (rec.item === '분유') return feed(baby, rec, end);
   const prev = { end: rec.end };
   sync.updateRecord(rec.id, { end });
-  const zz = autoSleep(baby, rec.item, end);
+  const zz = autoSleep(baby, rec.item, rec.start, end);
   toast(`${baby.name} ${rec.item} 저장`, {
-    sub: rangeText(rec.start, end) + zz,
-    actions: [{ label: '수정', fn: () => editEnd(baby, rec.id) }, undo(() => { sync.updateRecord(rec.id, prev); toast(`${baby.name} ${rec.item} 취소`); })],
+    sub: rangeText(rec.start, end) + zz.text,
+    actions: [{ label: '수정', fn: () => editEnd(baby, rec.id) }, undo(() => { zz.undo(); sync.updateRecord(rec.id, prev); toast(`${baby.name} ${rec.item} 취소`); })],
   });
 }
 
@@ -102,17 +114,17 @@ function feed(baby, rec, end) {
     onClose: () => rerender(),
     onSave: (ml) => {
       sync.updateRecord(rec.id, { start, end, ml });
-      const zz = autoSleep(baby, '분유', end);
+      const zz = autoSleep(baby, '분유', start, end);
       const o = otherBaby(baby);
-      const sub = rangeText(start, end) + zz;
+      const sub = rangeText(start, end) + zz.text;
       const actions = [];
       if (o) actions.push({ label: `${o.name}도 ${ml}ml`, fn: () => {
         const a = sync.addRecord({ babyId: o.id, item: '분유', start, end, ml });
-        const oz = autoSleep(o, '분유', end);
-        toast(`${o.name} 분유 ${ml}ml 저장`, { sub: rangeText(start, end) + oz, actions: [undo(() => { sync.deleteRecord(a.id); toast(`${o.name} 분유 취소`); })] });
+        const oz = autoSleep(o, '분유', start, end);
+        toast(`${o.name} 분유 ${ml}ml 저장`, { sub: rangeText(start, end) + oz.text, actions: [undo(() => { oz.undo(); sync.deleteRecord(a.id); toast(`${o.name} 분유 취소`); })] });
       } });
       else actions.push({ label: '수정', fn: () => editEnd(baby, rec.id) });
-      actions.push(undo(() => { sync.updateRecord(rec.id, prev); toast(`${baby.name} 분유 취소`); }));
+      actions.push(undo(() => { zz.undo(); sync.updateRecord(rec.id, prev); toast(`${baby.name} 분유 취소`); }));
       toast(`${baby.name} 분유 ${ml}ml 저장`, { sub, actions });
     },
   });

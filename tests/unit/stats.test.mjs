@@ -202,3 +202,20 @@ test('weightStats: 키몸무게(예전 기록)의 값도 체중으로, 숫자 �
   assert.deepEqual(S.weightStats(r, 'b1', from, to), { count: 2, first: 4.5, last: 4.8, gain: 300, perDay: 30 });
   assert.deepEqual(S.valueDays(r, 'b1', '체중', from, to).map((p) => p.value), [4.5, 4.8]);
 });
+
+test('기저귀: 5분 안의 소변+대변은 1회, 5분 넘거나 같은 종류끼리는 따로, 자정에 걸친 짝은 먼저 적은 날에', () => {
+  const d = K('2026-12-20T00:00'), M = 60e3;
+  const r = [
+    rec('소변', d + 60 * M), rec('대변', d + 60 * M + 3e3), // 함께 = 1
+    rec('대변', d + 120 * M), rec('소변', d + 125 * M), // 딱 5분 = 1
+    rec('소변', d + 200 * M), rec('대변', d + 206 * M), // 6분 = 2
+    rec('소변', d + 300 * M), rec('소변', d + 301 * M), rec('대변', d + 302 * M), // 소변 둘 + 대변 하나 = 2
+    rec('소변', d + DAY - 2 * M), rec('대변', d + DAY + M), // 자정에 걸침 = 첫날 1
+  ];
+  assert.equal(S.daySummary(r, 'b1', d).diapers, 7);
+  assert.equal(S.daySummary(r, 'b1', d + DAY).diapers, 0);
+  assert.equal(S.daySummary(r, 'b1', d + DAY).poo, 1);
+  const s = S.diaperStats(r, 'b1', d, d + 2 * DAY);
+  assert.deepEqual([s.diapersSum, s.diapersMax, s.peeSum, s.pooSum], [7, 7, 6, 5]);
+  assert.deepEqual(S.daily(r, 'b1', d, d + 2 * DAY, 'diapers').map((p) => p.value), [7, 0]);
+});

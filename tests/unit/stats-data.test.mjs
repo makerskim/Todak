@@ -145,3 +145,18 @@ test('진행 중인 수면: 오늘 시계(daySummary)와 통계(오늘·1주 하
   assert.equal(week.rows[0].sleep[0].maxMin, sum);
   assert.equal(week.rows[0].sleep[0].nightMaxMin, 420, '밤잠 최장은 끝난 수면만(진행 중 1시간은 빼고)');
 });
+
+test('평균은 처음 적은 날부터: 1개월을 골라도 3일만 적었으면 3일로 나눔, 종류마다 따로, 옛 기록이 있으면 빈 날도 셈', () => {
+  const t0 = Math.floor((NOW + 9 * 3600e3) / DAY) * DAY - 9 * 3600e3;
+  const b = [{ id: 'a', name: '하준', birth: t0 - 25 * DAY }];
+  const three = many(3).filter((r) => r.babyId === 'a');
+  const recs = three.filter((r) => r.item !== '소변' || r.start >= t0 - DAY); // 소변은 2일만
+  const row = buildStats({ records: recs, babies: b, period: '1m', now: NOW }).rows[0];
+  assert.deepEqual(row.days, { feed: 3, sleep: 3, diaper: 2 });
+  assert.equal(row.feed[0].dailyMl, 600); assert.equal(row.sleep[0].dailyMin, 300);
+  assert.equal(row.diaper[0].diapersSum / row.diaper[0].days, 4);
+  assert.deepEqual(row.trend.feed.map((p) => p.value), [600, 600, 600]);
+  assert.equal(vs(row.feed[0].dailyMl, row.feed[1].dailyMl).pct, null);
+  const old = [...recs, { id: 'old', babyId: 'a', item: '분유', start: t0 - 20 * DAY, end: t0 - 20 * DAY + 1, ml: 0, deleted: false }];
+  assert.equal(buildStats({ records: old, babies: b, period: '1w', now: NOW }).rows[0].days.feed, 7);
+});

@@ -210,3 +210,23 @@ test('parseSay: 말로 받아 적은 마침표는 무시, 세 글자 이름은 �
   assert.equal(parseSay('지안, 수면!', babies, []).item, '수면');
   assert.equal(parseSay('도 분유', babies, []), null);
 });
+
+test('시리 + 수유 뒤 수면: 켜져 있으면 분유·모유 끝에 자던 수면을 끝내고 새 수면, 꺼져 있으면 그대로', () => {
+  const run = (on) => {
+    const x = setup();
+    const { gas, admin, hajun, sia, say, recs } = x;
+    gas.upsert('기록', { id: 'm1', 아기id: hajun.id, 항목: '분유', 시작: T0 - 5 * 3600e3, 종료: T0 - 5 * 3600e3, 양ml: 100, 만든시각: T0, 바뀐시각: T0, 삭제됨: false });
+    gas.upsert('기록', { id: 'z1', 아기id: hajun.id, 항목: '수면', 시작: T0 - 3600e3, 종료: null, 만든시각: T0, 바뀐시각: T0, 삭제됨: false });
+    gas.upsert('기록', { id: 'b1', 아기id: sia.id, 항목: '모유', 시작: T0 - 20 * MIN, 종료: null, 만든시각: T0, 바뀐시각: T0, 삭제됨: false });
+    if (on) assert.equal(post(gas, { a: 'settings.save', k: admin.key, settings: { autoSleep: true } }).json.ok, true);
+    const text = [say('하준 분유').text, say('서아 모유').text];
+    const sleep = (id) => recs().filter((r) => r['항목'] === '수면' && r['아기id'] === id).map((r) => [r['시작'] - T0, r['종료'] ? r['종료'] - T0 : null]);
+    return { text, a: sleep(hajun.id), b: sleep(sia.id) };
+  };
+  const off = run(false);
+  assert.deepEqual(off.text, ['하준 분유 100ml 저장', '서아 모유 종료, 20분']);
+  assert.deepEqual([off.a, off.b], [[[-3600e3, null]], []]);
+  const on = run(true);
+  assert.deepEqual(on.text, ['하준 분유 100ml 저장, 수면 시작', '서아 모유 종료, 20분, 수면 시작']);
+  assert.deepEqual([on.a, on.b], [[[-3600e3, 0], [0, null]], [[0, null]]]);
+});

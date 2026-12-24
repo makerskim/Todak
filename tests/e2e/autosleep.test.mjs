@@ -86,3 +86,39 @@ test('수유 뒤 수면 꺼져 있으면: 분유 끝나도 수면 없음, 분유
     await ctx.close();
   } finally { await srv.close(); }
 });
+
+test('수유 뒤 수면: 분유 저장 [취소]는 수면도 되돌림, "서아도"는 자던 수면에서 수유 시간을 빼고 이어 감', async () => {
+  const srv = await startServer();
+  try {
+    const fam = await setupFamily(srv);
+    const [a, b] = await seedBabies(srv, fam.k, [{ name: '하준', birth: BIRTH }, { name: '서아', sex: '여아', birth: BIRTH }]);
+    await api(srv, 'settings.save', { k: fam.k, settings: { autoSleep: true } });
+    const { page, ctx, errors } = await openPhone(browser, srv, { k: fam.k, clock: T0 });
+    const card = (i) => page.locator('.baby').nth(i);
+    const act = (i, n) => card(i).locator('.acts8').getByRole('button', { name: n, exact: true }).click();
+    const toastBtn = (n) => page.locator('.toast:not(.hide)').getByRole('button', { name: n });
+    const recs = async (id, item) => (await serverRecs(srv, fam.k)).filter((r) => r.babyId === id && r.item === item && !r.deleted).sort((x, y) => x.start - y.start);
+    const end = async () => {
+      await card(0).locator('.now[data-item="분유"]').getByRole('button', { name: '종료', exact: true }).click();
+      await page.locator('.sheet:not(.closing)').getByRole('button', { name: '저장', exact: true }).click();
+    };
+    await act(1, '수면'); // 서아는 자는 중
+    await page.clock.fastForward(60 * MIN);
+    await act(0, '분유');
+    await page.clock.fastForward(15 * MIN);
+    await end();
+    await until(async () => (await recs(a.id, '수면')).length === 1);
+    await toastBtn('취소').click();
+    await until(async () => (await recs(a.id, '수면')).length === 0 && (await recs(a.id, '분유'))[0].end === null);
+    await end();
+    await toastBtn(/^서아도/).click();
+    const [f] = await until(async () => { const r = await recs(b.id, '분유'); return r.length === 1 && r; });
+    const two = await until(async () => { const r = await recs(b.id, '수면'); return r.length === 2 && r[0].end !== null && r; });
+    assert.equal(two[0].end, f.start); assert.equal(two[1].start, f.end); assert.equal(two[1].end, null);
+    await toastBtn('취소').click(); // 서아 것만 되돌림: 처음 수면이 그대로 이어짐
+    await until(async () => { const r = await recs(b.id, '수면'); return r.length === 1 && r[0].end === null && (await recs(b.id, '분유')).length === 0; });
+    assert.equal((await recs(a.id, '수면')).length, 1);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { await srv.close(); }
+});
