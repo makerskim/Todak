@@ -107,15 +107,14 @@ test('시리로 2분 안에 시작한 내 수면은 앱에서 바로 끝낼 수 
 
 test('시리: 분유는 지난번 양으로 저장, 지난 양이 없으면 기록 안 함', () => {
   const { g, gas, say, recs, hajun } = setup();
-  assert.equal(say('하준 분유').text, '앱에서 양 입력 필요');
+  assert.equal(say('하준 분유').text, '양도 함께 말하기');
   assert.equal(recs().length, 0);
   gas.upsert('기록', { id: 'm1', 아기id: hajun.id, 항목: '분유', 시작: T0 - 5 * 3600e3, 종료: T0 - 5 * 3600e3 + 10 * MIN, 양ml: 100, 만든시각: T0, 바뀐시각: T0, 삭제됨: false });
   gas.upsert('기록', { id: 'm2', 아기id: hajun.id, 항목: '분유', 시작: T0 - 2 * 3600e3, 종료: T0 - 2 * 3600e3 + 10 * MIN, 양ml: 120, 만든시각: T0, 바뀐시각: T0, 삭제됨: false });
-  gas.upsert('기록', { id: 'm3', 아기id: hajun.id, 항목: '분유', 시작: T0 - 3600e3, 종료: null, 만든시각: T0, 바뀐시각: T0, 삭제됨: false });
   gas.upsert('기록', { id: 'm4', 아기id: hajun.id, 항목: '분유', 시작: T0 - 1800e3, 종료: T0 - 1700e3, 양ml: 200, 만든시각: T0, 바뀐시각: T0, 삭제됨: true });
   g.setNow(T0);
   assert.equal(say('하준 분유').text, '하준 분유 120ml 저장');
-  const added = recs().filter((r) => !['m1', 'm2', 'm3', 'm4'].includes(r.id));
+  const added = recs().filter((r) => !['m1', 'm2', 'm4'].includes(r.id));
   assert.equal(added.length, 1);
   assert.deepEqual([added[0]['시작'], added[0]['종료'], added[0]['양ml'], added[0]['기록한사람']], [T0, T0, 120, '엄마(시리)']);
 });
@@ -244,4 +243,30 @@ test('시리 주소(doGet): 열쇠·말이 주소에 있으면 기록하고 글�
   assert.equal(recs().length, 2);
   assert.match(gas.doGet({ parameter: {} }).getContent(), /토닥 연결 완료/);
   assert.match(gas.doGet().getContent(), /토닥 연결 완료/);
+});
+
+test('시리: 분유 양을 말하면 그 양으로(숫자·한글·단위), 이상한 양은 기록 안 함', () => {
+  const { gas, say, recs, hajun, sia } = setup();
+  const ml = (t) => { const h = gas.parseSay(t, [hajun, sia]); return h && h.item === '분유' ? h.ml : 'X'; };
+  for (const [t, n] of [['하준 분유 70', 70], ['하준 분유 70ml', 70], ['하준 분유 70 ML.', 70], ['하준 분유 70cc', 70], ['하준 분유 70미리', 70], ['하준 분유 120 밀리리터', 120],
+    ['하준 분유 칠십', 70], ['하준 분유 십', 10], ['하준 분유 칠십오 밀리', 75], ['하준 분유 백', 100], ['하준 분유 백이십', 120], ['하준 분유 백오', 105], ['하준 분유 이백삼십 미리', 230],
+    ['하준 70 분유', 70], ['하준 백이십 미리 분유', 120], ['하준 분유', null], ['하준 분유 0', 0], ['하준 분유 301', 0], ['하준 분유 구백', 0],
+    ['하준 분유 두번', 'X'], ['하준 분유 미리', 'X'], ['하준 소변 70', 'X']]) assert.equal(ml(t), n, t);
+  assert.equal(say('하준 분유 70').text, '하준 분유 70ml 저장');
+  assert.equal(say('하준 분유').text, '하준 분유 70ml 저장'); // 다음번은 지난 양
+  assert.equal(say('서아 분유 백이십').text, '서아 분유 120ml 저장');
+  assert.deepEqual(recs().map((r) => r['양ml']), [70, 70, 120]);
+  for (const t of ['하준 분유 700', '하준 분유 7.5', '하준 분유 1,2']) assert.equal(say(t).text, '양 확인 필요', t);
+  assert.equal(recs().length, 3);
+});
+
+test('시리: 앱에서 시작해 둔 분유가 있으면 새로 적지 않고 그 기록을 말한 양으로 끝냄', () => {
+  const { gas, say, recs, hajun, sia } = setup();
+  const open = (id, b) => gas.upsert('기록', { id, 아기id: b.id, 항목: '분유', 시작: T0 - 15 * MIN, 종료: null, 만든시각: T0, 바뀐시각: 1, 삭제됨: false });
+  open('o1', hajun); open('o2', sia);
+  assert.equal(say('하준 분유 80').text, '하준 분유 80ml 저장');
+  assert.equal(recs().length, 2);
+  const [a, b] = ['o1', 'o2'].map((id) => recs().find((r) => r.id === id));
+  assert.deepEqual([a['시작'], a['종료'], a['양ml'], a['바뀐시각']], [T0 - 15 * MIN, T0, 80, T0]);
+  assert.equal(b['종료'] || null, null); // 다른 아기 것은 그대로
 });

@@ -7,6 +7,31 @@ function stripSpace_(s) {
   return String(s === undefined || s === null ? '' : s).replace(/[\s.,!?~。·]/g, ''); // 말로 받아 적은 글의 마침표·쉼표도 뺌
 }
 
+const SIRI_ML_MAX = 300; // 앱의 양 고르기와 같음
+
+// 말로 한 양: "70", "70ml", "70미리", "칠십", "백이십 밀리" → 숫자. 양이 아니면 null, 1~300 밖이면 0.
+function siriMl_(s) {
+  const t = s.replace(/(ml|cc|미리|밀리|미리리터|밀리리터|엠엘|씨씨|시시)$/i, '');
+  let n = null;
+  if (/^\d+$/.test(t)) n = Number(t);
+  else if (t) {
+    const m = t.match(/^(?:([일이삼사오육칠팔구]?)(백))?(?:([일이삼사오육칠팔구]?)(십))?([일이삼사오육칠팔구]?)$/);
+    if (m) {
+      const d = function (c) { return c ? '일이삼사오육칠팔구'.indexOf(c) + 1 : 0; };
+      n = (m[2] ? (d(m[1]) || 1) * 100 : 0) + (m[4] ? (d(m[3]) || 1) * 10 : 0) + d(m[5]);
+    }
+  }
+  if (n === null) return null;
+  return n >= 1 && n <= SIRI_ML_MAX ? n : 0;
+}
+
+// "분유70" · "70분유" → 양. 분유 말이 아니거나 뒤가 양이 아니면 null
+function siriFeedMl_(rest) {
+  if (rest.indexOf('분유') === 0) return siriMl_(rest.slice(2));
+  if (rest.slice(-2) === '분유') return siriMl_(rest.slice(0, -2));
+  return null;
+}
+
 // 설정에서 더한 버튼 중 시리로 되는 것: 켜진 시간·한 번 버튼. {이름: 종류}
 function siriCustom_(buttons) {
   const m = {};
@@ -30,14 +55,15 @@ function parseSay(say, babies, buttons) {
     const name = names.filter(function (n) { return n && text.indexOf(n) === 0; })[0];
     if (!name) return;
     const rest = text.slice(name.length);
-    let item = null, verb = null;
+    let item = null, verb = null, ml = null;
     if (SIRI_ITEMS.indexOf(rest) >= 0 || custom[rest]) item = rest;
     else {
       const v = rest.slice(-2), it = rest.slice(0, -2);
       if ((v === '시작' || v === '종료') && custom[it] === 'time') { item = it; verb = v; }
+      else if ((ml = siriFeedMl_(rest)) !== null) item = '분유';
     }
     if (!item) return;
-    if (!best || name.length > best.len) best = { baby: b, item: item, verb: verb, kind: custom[item] || null, len: name.length };
+    if (!best || name.length > best.len) best = { baby: b, item: item, ml: ml, verb: verb, kind: custom[item] || null, len: name.length };
   });
   return best;
 }
@@ -91,9 +117,18 @@ function siriReply(member, say, now) {
     return name + ' ' + item + ' 저장';
   }
   if (item === '분유') {
-    const ml = lastFormulaMl_(babyId);
-    if (ml === null) return '앱에서 양 입력 필요';
-    saveRec_({
+    // 숫자의 점·쉼표는 위에서 빠지므로("70.5" → 705) 잘못 적지 않게 다시 묻게 함
+    if (hit.ml === 0 || (hit.ml !== null && /\d[.,·]\d/.test(String(say)))) return '양 확인 필요';
+    const ml = hit.ml === null ? lastFormulaMl_(babyId) : hit.ml;
+    if (ml === null) return '양도 함께 말하기';
+    // 앱에서 시작해 둔 분유가 있으면 새로 적지 않고 그것을 끝냄
+    const open = allRecs_().filter(function (r) { return isOpen_(r, babyId, item); })[0];
+    if (open) {
+      open.end = Math.max(now, open.start);
+      open.ml = ml;
+      open.updated = now;
+      saveRec_(open);
+    } else saveRec_({
       id: 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), babyId: babyId, item: item, start: now, end: now,
       ml: ml, poo: null, value: null, memo: '', by: by, created: now, updated: now, deleted: false,
     });
