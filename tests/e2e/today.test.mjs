@@ -355,6 +355,35 @@ test('수유 뒤 수면: 저장된 분유의 시간을 고치면 앞뒤 수면�
   assert.deepEqual(errors, []);
 });
 
+test('수유 뒤 수면: 수면의 종료를 수유와 겹치게 고치면 수유 시작이 물러남, [취소]면 둘 다 원래대로', async () => {
+  const id = babies[0].id;
+  await api(srv, 'settings.save', { k: fam.k, settings: { autoSleep: true } });
+  await addRecs(srv, fam.k, [
+    { babyId: id, item: '수면', start: K('2026-12-20T18:00'), end: K('2026-12-20T20:30') },
+    { babyId: id, item: '분유', start: K('2026-12-20T20:30'), end: K('2026-12-20T20:50'), ml: 120 },
+    { babyId: id, item: '수면', start: K('2026-12-20T20:50') },
+  ]);
+  const { page, errors } = await phone();
+  const hhmm = (ms) => (ms === null ? null : new Date(ms + 9 * H).toISOString().slice(11, 16));
+  const all = async () => (await serverRecs(srv, fam.k)).sort((a, b) => a.start - b.start).map((r) => `${r.item} ${hhmm(r.start)}-${hhmm(r.end)}`).join(' ');
+  await goToday(page);
+  await btn(page, '목록').click();
+  await rowAt(page, '18:00').click();
+  await field(top(page), '종료').click();
+  await wheelMove(page, 'm', 10);
+  assert.equal(await top(page).locator('.tv').innerText(), '20:40');
+  await btn(top(page), '저장').click();
+  await until(async () => (await sheets(page).count()) === 1);
+  await btn(top(page), '저장').click();
+  await toast(page).locator('.t', { hasText: '하준 수면 수정' }).waitFor();
+  assert.match(await toast(page).innerText(), /수유도 맞춤/);
+  assert.equal(await toast(page).evaluate((e) => e.scrollWidth <= e.clientWidth), true);
+  await until(async () => (await all()) === '수면 18:00-20:40 분유 20:40-20:50 수면 20:50-null');
+  await btn(toast(page), '취소').click();
+  await until(async () => (await all()) === '수면 18:00-20:30 분유 20:30-20:50 수면 20:50-null');
+  assert.deepEqual(errors, []);
+});
+
 test('고칠 것이 없으면 저장해도 보내지 않음, 시작 바퀴는 종료보다 늦게 못 돌림', async () => {
   await seed();
   const { page, errors } = await phone();
