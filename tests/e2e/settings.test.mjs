@@ -476,7 +476,7 @@ test('연결 코드(구글 로그인을 안 쓰는 기록만): 5분 세기와 �
   assert.equal(r.ok, true);
 });
 
-test('시리: 열쇠 만들기 → 열쇠·시트 주소 복사, 안내 보기 링크, 새 열쇠는 한 번 묻고', async () => {
+test('시리: 주소 만들기 → 이름 다섯 개와 주소 복사, 그 주소로 말하면 기록됨, 새 주소는 한 번 묻고', async () => {
   const { fam } = await boot();
   const { page, ctx, errors } = await phone(fam.k);
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: srv.url });
@@ -484,31 +484,36 @@ test('시리: 열쇠 만들기 → 열쇠·시트 주소 복사, 안내 보기 �
   await page.locator('[data-row=siri]').click();
   await page.waitForSelector('[data-view="siri"]');
   assert.equal(await page.locator('[data-view="siri"] h3').innerText(), '시리');
-  const guide = page.getByRole('link', { name: '안내 보기' });
+  const guide = page.getByRole('link', { name: '그림 보기' });
   assert.equal(await guide.getAttribute('href'), 'guide/siri.html');
   assert.equal(await guide.getAttribute('target'), '_blank');
   assert.equal(await page.locator('[data-key-row]').count(), 0);
   await noNull(page);
-  await btn(page, '열쇠 만들기').click();
-  const keyRow = page.locator('[data-key-row="열쇠"]');
-  await keyRow.waitFor();
-  const key = await keyRow.locator('b').innerText();
-  assert.match(key, /^[0-9a-f]{32}$/);
-  assert.equal(await page.locator('[data-key-row="시트 주소"] b').innerText(), srv.execUrl);
-  await btn(keyRow, '복사').click();
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), key);
-  await btn(page.locator('[data-key-row="시트 주소"]'), '복사').click();
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), srv.execUrl);
+  await btn(page, '주소 만들기').click();
+  const row = page.locator('[data-key-row="주소"]');
+  await row.waitFor();
+  const clip = () => page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(await page.getByRole('link', { name: '새 단축어 열기' }).getAttribute('href'), 'shortcuts://create-shortcut');
+  const steps = page.locator('[data-step]');
+  assert.deepEqual(await steps.evaluateAll((es) => es.map((e) => e.dataset.step)), ['입력 요청', 'URL 인코딩', '텍스트', 'URL 내용 가져오기', '텍스트 말하기', '토닥']);
+  for (const n of ['입력 요청', 'URL 내용 가져오기', '토닥']) { await btn(page.locator(`[data-step="${n}"]`), '복사').click(); assert.equal(await clip(), n); }
+  await btn(row, '주소 복사').click();
+  const url = await clip();
+  assert.match(url, /\?siri=[0-9a-f]{32}&say=$/);
+  assert.ok(url.startsWith(srv.execUrl));
+  assert.equal(await (await fetch(url + encodeURIComponent('하준 소변'))).text(), '하준 소변 저장'); // 단축어가 하는 일과 같음
+  await noNull(page);
   // 두 번째: 묻기 → 취소하면 그대로
-  await btn(page, '새 열쇠 만들기').click();
-  await sheet(page).locator('h4', { hasText: '새 열쇠?' }).waitFor();
+  await btn(page, '새 주소 만들기').click();
+  await sheet(page).locator('h4', { hasText: '새 주소?' }).waitFor();
   assert.equal(await sheet(page).locator('small').innerText(), '예전 단축어는 멈춤');
   await btn(sheet(page), '취소').click();
   await sheet(page).waitFor({ state: 'detached' });
-  assert.equal(await keyRow.locator('b').innerText(), key);
-  await btn(page, '새 열쇠 만들기').click();
+  assert.equal(await row.locator('b').innerText(), url);
+  await btn(page, '새 주소 만들기').click();
   await btn(sheet(page), '만들기').dblclick();
-  await page.waitForFunction((k) => document.querySelector('[data-key-row="열쇠"] b').textContent !== k, key);
+  await page.waitForFunction((k) => document.querySelector('[data-key-row="주소"] b').textContent !== k, url);
+  assert.equal(await (await fetch(url + encodeURIComponent('하준 대변'))).text(), '열쇠 확인 필요');
   // 뒤로
   await page.getByRole('button', { name: '뒤로' }).click();
   await page.waitForSelector('[data-view="settings"]');
@@ -549,7 +554,7 @@ test('폭 320: 설정·아기 추가·시리에 좌우 스크롤 없음, 누르�
   assert.ok(sw[1] <= 41, `색 줄이 한 줄: ${sw}`);
   await page.getByRole('button', { name: '뒤로' }).click();
   await page.locator('[data-row=siri]').click();
-  await btn(page, '열쇠 만들기').click();
+  await btn(page, '주소 만들기').click();
   await page.locator('[data-key-row]').first().waitFor();
   await check('시리');
 });
@@ -570,8 +575,8 @@ test('화면 그림: 설정·아기 추가·시리 (375, 밝게·어둡게)', as
     await shot(page, `task14-baby-edit-375-${scheme}.png`);
     await page.getByRole('button', { name: '뒤로' }).click();
     await page.locator('[data-row=siri]').click();
-    if (scheme === 'light') await btn(page, '열쇠 만들기').click();
-    else { await btn(page, '새 열쇠 만들기').click(); await btn(sheet(page), '만들기').click(); }
+    if (scheme === 'light') await btn(page, '주소 만들기').click();
+    else { await btn(page, '새 주소 만들기').click(); await btn(sheet(page), '만들기').click(); }
     await page.locator('[data-key-row]').first().waitFor();
     await page.waitForTimeout(1900);
     if (scheme === 'light') await shot(page, `task14-siri-375-${scheme}.png`);
@@ -579,28 +584,30 @@ test('화면 그림: 설정·아기 추가·시리 (375, 밝게·어둡게)', as
   }
 });
 
-test('시리: 앱을 다시 열어도 열쇠가 있으면 처음 누를 때부터 묻고, 취소하면 열쇠는 그대로', async () => {
+test('시리: 단축어 앱에 다녀오느라 토닥이 꺼져도 주소가 남아 있음, 다른 기기에서는 새로 만들기를 묻고, 로그아웃하면 지워짐', async () => {
   const { fam } = await boot();
   const { page } = await phone(fam.k);
   await gotoSettings(page);
   await page.locator('[data-row=siri]').click();
-  await btn(page, '열쇠 만들기').click();
-  await page.locator('[data-key-row="열쇠"]').waitFor();
-  const key = await page.locator('[data-key-row="열쇠"] b').innerText();
+  await btn(page, '주소 만들기').click();
+  const row = (p) => p.locator('[data-key-row="주소"]');
+  await row(page).waitFor();
+  const url = await row(page).locator('b').innerText();
   await page.reload();
   await page.waitForSelector('[data-view="home"] .baby');
   await gotoSettings(page);
   await page.locator('[data-row=siri]').click();
-  assert.equal(await page.locator('[data-key-row]').count(), 0, '열쇠 글자는 다시 열면 보이지 않음');
-  await btn(page, '새 열쇠 만들기').click();
-  await sheet(page).locator('h4', { hasText: '새 열쇠?' }).waitFor();
-  assert.equal(await sheet(page).locator('small').innerText(), '예전 단축어는 멈춤');
-  await btn(sheet(page), '취소').click();
-  await sheet(page).waitFor({ state: 'detached' });
-  assert.equal(await page.locator('[data-key-row]').count(), 0, '취소하면 만들지 않음');
-  // 취소 뒤에도 옛 열쇠가 그대로 통함(잘못된 열쇠와 답이 다름)
-  const say = async (siri) => (await fetch(srv.execUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ siri, say: '하준 소변' }) })).text();
-  assert.notEqual(await say(key), await say('x'.repeat(32)));
+  assert.equal(await row(page).locator('b').innerText(), url);
+  const two = await phone(fam.k);
+  await gotoSettings(two.page);
+  await two.page.locator('[data-row=siri]').click();
+  assert.equal(await row(two.page).count(), 0);
+  await btn(two.page, '새 주소 만들기').click();
+  await btn(sheet(two.page), '취소').click();
+  await sheet(two.page).waitFor({ state: 'detached' });
+  assert.equal(await (await fetch(url + encodeURIComponent('하준 소변'))).text(), '하준 소변 저장', '취소 뒤에도 옛 주소가 통함');
+  await page.evaluate(() => import('./js/auth.js').then((m) => m.logout()));
+  assert.equal(await page.evaluate(() => localStorage.getItem('bl.siri')), null);
 });
 
 // ───────── 버튼 설정(설계 14.6) ─────────

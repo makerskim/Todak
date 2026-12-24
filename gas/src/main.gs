@@ -86,7 +86,10 @@ function doPost(e) {
 }
 
 // 주소를 인터넷 창에서 열었을 때(처음 한 번 주인이 "허용"한 뒤): 돌아가라는 작은 페이지
-function doGet() {
+// 시리 단축어도 이 길로 옴: 주소 뒤 siri(열쇠)·say(말한 것). 대답은 글자만.
+function doGet(e) {
+  const q = (e && e.parameter) || {};
+  if (q.siri) return ContentService.createTextOutput(siriByUrl_(q));
   const html = '<!DOCTYPE html><html lang="ko"><body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;'
     + 'background:#F4F5F7;color:#191B20;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center">'
     + '<div style="padding:24px"><div style="font-size:48px;line-height:1">✓</div>'

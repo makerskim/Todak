@@ -222,8 +222,8 @@ function auditInPage() {
   }
 
   // ── 7) 금지 문구: ~요 · ~했어요 · ~하기, 그리고 null/undefined/NaN
-  const OKYO = new Set(['필요', '중요', '주요', '수요', '개요', '요구', '요']);
-  const OKHAGI = new Set(); // 예외 없음(허용하기 → 허용으로 바꿈)
+  const OKYO = new Set(['필요', '중요', '주요', '수요', '개요', '요구', '요', '기록할까요']); // 기록할까요 = 시리가 소리로 묻는 말
+  const OKHAGI = new Set(['말하기']); // 아이폰 단축어 동작의 실제 이름 "텍스트 말하기"만
   const texts = [];
   for (const r of roots) {
     const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);

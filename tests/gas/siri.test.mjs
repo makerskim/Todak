@@ -230,3 +230,18 @@ test('시리 + 수유 뒤 수면: 켜져 있으면 분유·모유 끝에 자던 
   assert.deepEqual(on.text, ['하준 분유 100ml 저장, 수면 시작', '서아 모유 종료, 20분, 수면 시작']);
   assert.deepEqual([on.a, on.b], [[[-3600e3, 0], [0, null]], [[0, null]]]);
 });
+
+test('시리 주소(doGet): 열쇠·말이 주소에 있으면 기록하고 글자로 대답, 말이 비면 기록 안 함, 바로 다시 온 같은 요청은 한 번만', () => {
+  const { gas, siriKey, recs } = setup();
+  const get = (parameter) => gas.doGet({ parameter }).getContent();
+  assert.equal(get({ siri: siriKey, say: '하준 소변' }), '하준 소변 저장');
+  assert.equal(get({ siri: siriKey, say: '하준 소변' }), '하준 소변 저장');
+  assert.equal(recs().length, 1);
+  assert.equal(get({ siri: siriKey, say: encodeURIComponent('서아 수면') }), '서아 수면 시작'); // 두 번 바뀌어 온 글자
+  assert.equal(get({ siri: siriKey, say: ' ' }), '못 들음');
+  assert.equal(get({ siri: siriKey }), '못 들음');
+  assert.equal(get({ siri: 'x'.repeat(32), say: '하준 소변' }), '열쇠 확인 필요');
+  assert.equal(recs().length, 2);
+  assert.match(gas.doGet({ parameter: {} }).getContent(), /토닥 연결 완료/);
+  assert.match(gas.doGet().getContent(), /토닥 연결 완료/);
+});

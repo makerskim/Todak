@@ -217,6 +217,41 @@ test('목록 내용 칸: 진행 중, 38.0도 이상 경고색, 체온·체중·�
   assert.deepEqual(errors, []);
 });
 
+test('목록: 항목을 고르면 그 항목만, 몇 시간 만인지와 간격 표, 아기 고르기와 함께, 다시 모든 항목', async () => {
+  await seed();
+  const { page, errors } = await phone();
+  await goToday(page);
+  await btn(page, '목록').click();
+  const items = page.locator('.ifilt button');
+  assert.deepEqual(await items.allInnerTexts(), ['모든 항목', '분유', '모유', '수면', '소변', '대변']);
+  assert.equal(await page.locator('.gapsum').count(), 0);
+  assert.equal(await page.locator('.tl .gp').count(), 0);
+  await btn(page, '분유').click();
+  assert.deepEqual(await page.locator('.tl .it .tt.s').allInnerTexts(), ['20:36', '20:24', '16:48']);
+  assert.match(await cell(rowAt(page, '20:36'), 'ct'), /120ml\s*3시간 48분 만에/);
+  assert.equal(await cell(rowAt(page, '16:48'), 'ct'), '120ml');
+  const table = () => page.locator('.gapsum .r').evaluateAll((es) => es.map((e) => [...e.children].map((c) => c.textContent)));
+  assert.deepEqual(await table(), [['분유', '하준', '서아'], ['횟수', '2회', '1회'], ['평균 간격', '3시간 48분', '–'], ['최대 간격', '3시간 48분', '–'], ['마지막', '1시간 4분 전', '1시간 16분 전']]);
+  await noHScroll(page);
+  if (process.env.SHOT) { await settle(page); await page.screenshot({ path: process.env.SHOT }); }
+  // 아기까지 고르면 그 아기만
+  await btn(page.locator('.filt'), '하준').click();
+  assert.deepEqual((await table())[1], ['횟수', '2회']);
+  // 소변: 어제 12:00 다음이라 33시간 5분 만에
+  await btn(page, '소변').click();
+  assert.match(await cell(rowAt(page, '21:05'), 'ct'), /33시간 5분 만에/);
+  // 지난 날은 "마지막" 없음, 고른 항목은 그대로
+  await btn(page, '이전 날').click();
+  assert.equal(await page.locator('.ifilt .sel').innerText(), '소변');
+  assert.deepEqual((await table()).map((r) => r[0]), ['소변', '횟수', '평균 간격', '최대 간격']);
+  await btn(page, '다음 날').click();
+  await btn(page, '모든 항목').click();
+  await btn(page.locator('.filt'), '전체').click();
+  assert.equal(await rows(page).count(), 9);
+  assert.equal(await page.locator('.gapsum').count(), 0);
+  assert.deepEqual(errors, []);
+});
+
 test('그래프|목록 고른 것을 기기에 기억(처음은 그래프)', async () => {
   await seed();
   const { page, errors } = await phone();

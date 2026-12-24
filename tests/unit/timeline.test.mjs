@@ -26,3 +26,15 @@ test('rowCols: 체온 38.0 이상(반올림 후)은 경고, 체중·키·키몸�
   assert.equal(rowCols(rec('산책', { value: 30 }), NOW).text, '30');
   assert.equal(rowCols(rec('목욕'), NOW).text, '–');
 });
+
+test('itemGaps·itemDay: 같은 아기·항목의 앞 기록부터의 간격(전날 것도), 횟수·평균·최대·마지막', async () => {
+  const { itemGaps, itemDay } = await import('../../app/js/screens/timeline.js');
+  const H = 3600e3, D = Date.parse('2026-12-24T00:00+09:00');
+  const r = (id, babyId, item, h, x = {}) => ({ id, babyId, item, start: D + h * H, end: null, deleted: false, ...x });
+  const recs = [r('y', 'a', '소변', -2), r('1', 'a', '소변', 1), r('2', 'a', '소변', 5), r('x', 'a', '소변', 3, { deleted: true }), r('d', 'a', '대변', 4), r('b1', 'b', '소변', 2), r('3', 'a', '소변', 100)];
+  const g = itemGaps(recs, '소변');
+  assert.deepEqual([...g].map(([k, v]) => [k, v / H]), [['1', 3], ['2', 4]]); // 3일 넘게 비면 간격 없음
+  assert.deepEqual(itemDay(recs, 'a', '소변', D, g), { n: 2, avg: 3.5 * H, max: 4 * H, last: D + 5 * H });
+  assert.deepEqual(itemDay(recs, 'b', '소변', D, g), { n: 1, avg: null, max: null, last: D + 2 * H });
+  assert.deepEqual(itemDay(recs, 'b', '분유', D, g), { n: 0, avg: null, max: null, last: null });
+});

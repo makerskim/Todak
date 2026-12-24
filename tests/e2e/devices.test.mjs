@@ -292,7 +292,7 @@ for (const size of SIZES) {
         await goTab(page, 'today', '[data-view="today"] .dayrow');
         const lb = page.locator('[data-view="today"] .seg button', { hasText: '목록' });
         if (await lb.isVisible()) await lb.click();
-        await page.locator('.tl .it').filter({ has: page.locator('.in', { hasText: /^소변$/ }) }).filter({ hasText: '21:40' }).first().locator('.fg').click({ force: true });
+        await page.locator('.tl .it').filter({ has: page.locator('.in', { hasText: /^소변$/ }) }).filter({ hasText: /21:4\d/ }).first().locator('.fg').click({ force: true });
         await top(page).locator('.fields .f', { hasText: '아빠' }).waitFor();
         await closeAll(page);
         if (size.manual) {

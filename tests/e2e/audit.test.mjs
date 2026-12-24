@@ -224,16 +224,16 @@ async function settingsViews(page, A) {
   await waitSheet(page, '내 이름');
   await A.check(page, '내 이름');
   await closeAll(page);
-  // 시리: 열쇠 만들기 전 · 후 · 새 열쇠 확인
+  // 시리: 주소 만들기 전 · 후 · 새 주소 확인
   await page.locator('[data-row=siri]').click();
   await page.waitForSelector('[data-view="siri"]');
   await A.check(page, '시리');
-  await btn(page, '열쇠 만들기').click();
+  await btn(page, '주소 만들기').click();
   await page.locator('[data-key-row]').first().waitFor();
-  await A.check(page, '시리 열쇠');
-  await btn(page, '새 열쇠 만들기').click();
-  await waitSheet(page, '새 열쇠?');
-  await A.check(page, '시리 새 열쇠 확인');
+  await A.check(page, '시리 주소');
+  await btn(page, '새 주소 만들기').click();
+  await waitSheet(page, '새 주소?');
+  await A.check(page, '시리 새 주소 확인');
   await closeAll(page);
   await page.getByRole('button', { name: '뒤로' }).click();
   await page.waitForSelector('[data-view="settings"] .gl');

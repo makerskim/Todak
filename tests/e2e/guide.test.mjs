@@ -52,7 +52,7 @@ for (const [file, title] of PAGES) for (const width of [320, 375]) {
   }
 }
 
-test('설정 → 시리 → 안내 보기가 안내 페이지를 연다(앱 껍데기가 아님)', async () => {
+test('설정 → 시리 → 그림 보기가 안내 페이지를 연다(앱 껍데기가 아님)', async () => {
   const fam = await setupFamily(srv);
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } });
   await ctx.addInitScript(([k, e]) => { try { localStorage.setItem('bl.key', k); localStorage.setItem('bl.endpoint', e); } catch {} }, [fam.k, srv.execUrl]);
@@ -62,7 +62,7 @@ test('설정 → 시리 → 안내 보기가 안내 페이지를 연다(앱 껍�
     await page.waitForSelector('.tabbar button:visible');
     await page.getByRole('button', { name: '설정' }).first().click();
     await page.locator('[data-row=siri]').click();
-    const [popup] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('link', { name: '안내 보기' }).click()]);
+    const [popup] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('link', { name: '그림 보기' }).click()]);
     await popup.waitForLoadState();
     assert.match(popup.url(), /\/guide\/siri\.html$/);
     assert.equal(await popup.locator('h1').innerText(), '시리로 기록');

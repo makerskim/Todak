@@ -122,3 +122,20 @@ function siriHandle(body) {
     return '저장 실패';
   }
 }
+
+// 주소로 온 시리: 말이 비면 기록하지 않음. 인터넷이 같은 요청을 다시 보내도 두 번 적지 않게 8초 동안 같은 말은 앞의 대답을 그대로.
+function siriByUrl_(q) {
+  let say = String(q.say || '');
+  try { if (/%[0-9A-Fa-f]{2}/.test(say)) say = decodeURIComponent(say); } catch (e) { /* 그대로 */ }
+  if (!stripSpace_(say)) return '못 들음';
+  let cache = null, k = '';
+  try {
+    cache = CacheService.getScriptCache();
+    k = 'siri:' + q.siri + ':' + stripSpace_(say).slice(0, 60);
+    const seen = cache.get(k);
+    if (seen) return seen;
+  } catch (e) { cache = null; }
+  const text = siriHandle({ siri: q.siri, say: say });
+  try { if (cache && text !== '저장 실패') cache.put(k, text, 8); } catch (e) { /* 대답은 그대로 */ }
+  return text;
+}

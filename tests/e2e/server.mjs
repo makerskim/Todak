@@ -60,8 +60,8 @@ export async function startServer({ port = 0 } = {}) {
     if (u.pathname === '/exec' || /^\/macros\/s\/[\w-]+\/exec$/.test(u.pathname)) {
       if (req.method === 'GET') {
         needAllow = false;
-        const page = gas.doGet({ parameter: {} });
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page.getContent());
+        const page = gas.doGet({ parameter: Object.fromEntries(u.searchParams) });
+        res.writeHead(200, { 'Content-Type': `${u.searchParams.has('siri') ? 'text/plain' : 'text/html'}; charset=utf-8` }).end(page.getContent());
         return;
       }
       if (req.method !== 'POST') { res.writeHead(405).end('method not allowed'); return; }

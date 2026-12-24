@@ -51,14 +51,14 @@ export function rowCols(r, now) {
 }
 
 /** 줄 하나. on: {open(rec), del(rec)}, 없으면(보기 권한) 누르거나 밀 수 없음 */
-export function timelineRow(r, baby, i, now, on) {
+export function timelineRow(r, baby, i, now, on, gap) {
   const c = rowCols(r, now);
   const fg = h('div', { class: 'fg c5', style: babyVars(baby) },
     h('span', { class: 'nm', title: baby.name }, baby.name),
     h('span', { class: 'itm' }, h('span', { class: 'ic', html: icon(ICON_OF(r.item)) }), h('span', { class: 'in' }, r.item)),
     h('span', { class: 'tt s' }, c.start),
     h('span', { class: 'tt e' + (c.end ? '' : ' no') }, c.end || '–'),
-    h('span', { class: 'ct' + (c.kind ? ' ' + c.kind : '') }, c.kind === 'live' ? h('i') : null, c.text));
+    h('span', { class: 'ct' + (c.kind ? ' ' + c.kind : '') }, c.kind === 'live' ? h('i') : null, c.text, gap !== undefined ? h('small', { class: 'gp' }, `${durText(gap / MIN)} 만에`) : null));
   const el = h('div', { class: 'it', 'data-id': r.id, style: `animation-delay:${(Math.min(i, 12) * .04).toFixed(2)}s` }, fg);
   if (!on) return { el, swipe: null };
   fg.setAttribute('role', 'button'); fg.tabIndex = 0;
@@ -72,13 +72,31 @@ export function timelineRow(r, baby, i, now, on) {
 export const listHead = () => h('div', { class: 'lh5 c5', 'aria-hidden': 'true' }, ['이름', '항목', '시작', '종료', '내용'].map((t) => h('span', {}, t)));
 
 /** 목록 전체 */
-export function timeline(recs, babyOf, now, on, swiped) {
+export function timeline(recs, babyOf, now, on, swiped, gaps) {
   const box = h('div', { class: 'tl num' });
   if (!recs.length) box.append(h('div', { class: 'ne' }, '기록 없음'));
   recs.forEach((r, i) => {
-    const { el, swipe } = timelineRow(r, babyOf(r.babyId), i, now, on);
+    const { el, swipe } = timelineRow(r, babyOf(r.babyId), i, now, on, gaps?.get(r.id));
     box.append(el);
     if (swipe && swiped === r.id) swipe.open();
   });
   return box;
+}
+
+/** 항목 하나만 볼 때: 기록마다 같은 아기의 바로 앞 기록 시작부터 이 기록 시작까지(ms). 앞 기록이 없거나 3일 넘게 비면 없음 */
+export function itemGaps(records, item) {
+  const out = new Map(), last = new Map();
+  for (const r of records.filter((x) => !x.deleted && x.item === item).sort((a, b) => a.start - b.start)) {
+    const p = last.get(r.babyId);
+    if (p !== undefined && r.start - p <= 3 * DAY) out.set(r.id, r.start - p);
+    last.set(r.babyId, r.start);
+  }
+  return out;
+}
+
+/** 그 날 그 항목: 횟수, 평균·최대 간격(ms, 없으면 null), 마지막 시작 */
+export function itemDay(records, babyId, item, day, gaps) {
+  const rs = records.filter((r) => !r.deleted && r.babyId === babyId && r.item === item && r.start >= day && r.start < day + DAY);
+  const g = rs.map((r) => gaps.get(r.id)).filter((x) => x !== undefined);
+  return { n: rs.length, avg: g.length ? g.reduce((a, b) => a + b, 0) / g.length : null, max: g.length ? Math.max(...g) : null, last: rs.length ? Math.max(...rs.map((r) => r.start)) : null };
 }
