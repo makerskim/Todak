@@ -135,7 +135,7 @@ export function joinSleep(records, feed, feeds) {
 /**
  * 수면의 시간을 직접 고쳤을 때(old → next) 겹치는 수유·다른 수면을 맞추는 방법(순수 함수).
  * 끝이 걸친 수유는 수면에 맞춰 물러남, 수면 안에 다 들어간 수유는 그대로 두고 수면을 나눔.
- * 줄여서 생긴 빈 시간은 깨어 있던 시간으로 보고 아무것도 안 함. 1분 안의 겹침은 맞닿은 것으로 봄.
+ * 줄인 쪽은 깨어 있던 시간으로 보고 다른 기록을 안 건드림(원래 겹쳐 있던 수유도 그대로). 1분 안의 겹침은 맞닿은 것으로 봄.
  * 반환 { patches, removes, adds, split(수유를 빼고 나눴는지), fed(수유를 고쳤는지) }
  */
 export function fitSleep(records, old, next, now, feeds) {
@@ -143,6 +143,8 @@ export function fitSleep(records, old, next, now, feeds) {
   const hi = (v) => (v === null ? Infinity : v), lo = (v) => (v === Infinity ? null : v);
   const s = next.start, e = hi(next.end);
   if (old.start === s && old.end === next.end || e <= s || next.end !== null && e > now) return out;
+  const held = (t) => t >= old.start && t <= hi(old.end); // 원래 수면 안의 시각 = 줄인 쪽
+  if (held(s) && held(e)) return out; // 줄이기만 함
   const near = records.filter((r) => !r.deleted && r.id !== next.id && r.babyId === next.babyId && Math.min(e, hi(r.end)) - Math.max(s, r.start) >= MIN);
   const patch = (r, p) => out.patches.push({ id: r.id, patch: p, before: Object.fromEntries(Object.keys(p).map((k) => [k, r[k]])) });
   // 1) 수유: 걸친 것은 물러나고, 안에 든 것은 수면에서 뺌
@@ -150,8 +152,8 @@ export function fitSleep(records, old, next, now, feeds) {
   for (const f of near.filter((r) => feeds.includes(r.item)).sort((a, b) => a.start - b.start)) {
     const fe = hi(f.end);
     if (f.start < s && fe > e) continue; // 수유 안에 든 수면: 사람이 적은 그대로
-    if (f.start < s) { patch(f, { end: s }); out.fed = true; }
-    else if (fe > e) { patch(f, { start: e }); out.fed = true; }
+    if (f.start < s) { if (!held(s)) { patch(f, { end: s }); out.fed = true; } }
+    else if (fe > e) { if (!held(e)) { patch(f, { start: e }); out.fed = true; } }
     else { pieces = pieces.flatMap(([a, b]) => (f.start < b && fe > a ? [[a, f.start], [fe, b]].filter(([x, y]) => y - x >= MIN) : [[a, b]])); out.split = true; }
   }
   // 2) 다른 수면: 이미 덮고 있으면 그 조각은 버리고, 조각 안에 든 것은 조각으로 합치고, 걸친 것은 물러남
