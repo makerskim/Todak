@@ -114,6 +114,7 @@ function feed(baby, rec, end) {
     onClose: () => rerender(),
     onSave: (ml) => {
       sync.updateRecord(rec.id, { start, end, ml });
+      const mv = sync.sleepAfterEdit({ ...rec, ...prev }, { ...rec, start, end: null }); // 저장 전에 시작을 고쳤으면 앞 수면의 끝도
       const zz = autoSleep(baby, '분유', start, end);
       const o = otherBaby(baby);
       const sub = rangeText(start, end) + zz.text;
@@ -124,7 +125,7 @@ function feed(baby, rec, end) {
         toast(`${o.name} 분유 ${ml}ml 저장`, { sub: rangeText(start, end) + oz.text, actions: [undo(() => { oz.undo(); sync.deleteRecord(a.id); toast(`${o.name} 분유 취소`); })] });
       } });
       else actions.push({ label: '수정', fn: () => editEnd(baby, rec.id) });
-      actions.push(undo(() => { zz.undo(); sync.updateRecord(rec.id, prev); toast(`${baby.name} 분유 취소`); }));
+      actions.push(undo(() => { zz.undo(); mv?.undo(); sync.updateRecord(rec.id, prev); toast(`${baby.name} 분유 취소`); }));
       toast(`${baby.name} 분유 ${ml}ml 저장`, { sub, actions });
     },
   });
@@ -149,7 +150,9 @@ export function editEnd(baby, id) {
   const rec = recById(id);
   if (!rec || rec.end === null) return;
   wheelSheet(baby, { item: rec.item, which: '종료', t: rec.end, other: rec.start, otherLabel: '시작', onSave: (ms) => {
+    const old = { ...rec };
     sync.updateRecord(id, { end: ms });
-    toast(`${baby.name} ${rec.item} 수정`, { sub: rangeText(rec.start, ms) });
+    const zz = sync.sleepAfterEdit(old, { ...old, end: ms }); // 이어진 수면의 시작도
+    toast(`${baby.name} ${rec.item} 수정`, { sub: rangeText(old.start, ms) + (zz ? zz.text : '') });
   } });
 }

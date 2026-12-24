@@ -77,3 +77,44 @@ test('splitSleep: 지난 수유를 넣으면 겹친 수면을 나눔(진행 중�
   for (const r of [f('n', 200, 230), z('n', 200, 210), f('n', 90, null), f('n', 200, null)]) assert.deepEqual(go(f('me', 100, 130), r), none);
   assert.deepEqual(splitSleep([], 'b1', 100, 130, 130 + 24 * 3600e3, []), none);
 });
+
+test('moveSleep: 수유 시간을 고치면 앞뒤 수면이 따라감, 다른 때로 옮기면 원래 자리는 잇고 새 자리에서 나눔', async () => {
+  const { moveSleep } = await import('../../app/js/rules.js');
+  const M = 60e3, F = ['분유', '모유', '유축수유'];
+  const r = (id, a, b, x = {}) => ({ id, babyId: 'b1', item: '수면', start: a * M, end: b === null ? null : b * M, deleted: false, ...x });
+  const f = (id, a, b) => r(id, a, b, { item: '분유' });
+  // 결과를 수면 목록(분)으로 풀어 봄
+  const go = (rs, old, a, b, now = 1000) => {
+    const next = { ...old, start: a * M, end: b === null ? null : b * M };
+    const p = moveSleep([...rs, next], old, next, now * M, F);
+    const m = new Map(rs.filter((x) => x.item === '수면' && x.babyId === 'b1').map((x) => [x.id, { ...x }]));
+    for (const c of p.patches) Object.assign(m.get(c.id), c.patch);
+    for (const id of p.removes) m.delete(id);
+    p.adds.forEach((x, i) => m.set('new' + i, x));
+    return [...m].map(([id, x]) => [id, x.start / M, x.end === null ? null : x.end / M]).sort((x, y) => x[1] - y[1]);
+  };
+  const old = f('me', 200, 230), A = r('A', 100, 200), B = r('B', 230, null);
+  assert.deepEqual(go([A, B], old, 200, 245), [['A', 100, 200], ['B', 245, null]]); // 종료를 늦춤
+  assert.deepEqual(go([A, B], old, 190, 220), [['A', 100, 190], ['B', 220, null]]); // 당김
+  assert.deepEqual(go([A, B], old, 210, 230), [['A', 100, 210], ['B', 230, null]]); // 시작만 늦춤
+  assert.deepEqual(go([A, B], old, 400, 420), [['A', 100, 400], ['B', 420, null]]); // 멀리
+  assert.deepEqual(go([A, B], old, 50, 80), [['A', 100, null]]); // 앞으로 아예 빼면 잠은 이어짐
+  assert.deepEqual(go([A, r('B', 230, 300)], old, 200, 310), [['A', 100, 200]]); // 뒤 수면을 다 덮음
+  assert.deepEqual(go([B], old, 200, 250), [['B', 250, null]]);
+  assert.deepEqual(go([B], old, 190, 215), [['B', 215, null]]);
+  assert.deepEqual(go([A], old, 210, 230), [['A', 100, 210]]);
+  assert.deepEqual(go([A], old, 180, 230), [['A', 100, 180]]);
+  // 사이에 다른 수유가 있으면 그 위로 늘리지 않음
+  assert.deepEqual(go([A, f('o', 205, 215)], old, 220, 240), [['A', 100, 200]]);
+  // 다른 수면과 겹치는 곳으로 옮기면 거기도 나눔, 다른 아기는 그대로
+  assert.deepEqual(go([r('C', 300, 400), r('X', 300, 400, { babyId: 'b2' })], old, 340, 360), [['C', 300, 340], ['new0', 360, 400]]);
+  // 안 바뀜·미래·끝이 앞섬은 아무것도 안 함
+  assert.deepEqual(go([A, B], old, 200, 230), [['A', 100, 200], ['B', 230, null]]);
+  assert.deepEqual(go([A, B], old, 200, 250, 240), [['A', 100, 200], ['B', 230, null]]);
+  // 진행 중이던 수유: 시작만 고치면 앞 수면만, 끝을 넣으면 마지막이라 수면 시작
+  const on = f('me', 200, null);
+  assert.deepEqual(go([A], on, 190, null), [['A', 100, 190]]);
+  assert.deepEqual(go([A], on, 200, 230), [['A', 100, 200], ['new0', 230, null]]);
+  // 스스로 깨어 있던 것으로 둔 수유(뒤 수면 없음)는 고쳐도 새 수면을 만들지 않음
+  assert.deepEqual(go([], old, 200, 240), []);
+});

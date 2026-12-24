@@ -3,7 +3,7 @@ import test, { before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from './pw.mjs';
 import { startServer } from './server.mjs';
-import { setupFamily, joinAs, seedBabies, addRecs, serverRecs, openPhone, noHScroll, shot } from './helpers.mjs';
+import { api, setupFamily, joinAs, seedBabies, addRecs, serverRecs, openPhone, noHScroll, shot } from './helpers.mjs';
 import { settle } from './audit-lib.mjs';
 
 const MIN = 60e3, H = 60 * MIN;
@@ -283,6 +283,52 @@ test('수정: 줄 누르면 창, 종료를 시작보다 앞으로 돌리면 저�
   assert.deepEqual(upd[0].patch, { end: K('2026-12-20T20:30'), memo: '기침' });
   assert.equal(await cell(rowAt(page, '18:30'), 'tt.e'), '20:30');
   assert.equal(await cell(rowAt(page, '18:30'), 'ct'), '2시간');
+  assert.deepEqual(errors, []);
+});
+
+test('수유 뒤 수면: 저장된 분유의 시간을 고치면 앞뒤 수면도 맞춤, 홈 시간도, [취소]면 모두 원래대로, 꺼져 있으면 그대로', async () => {
+  const id = babies[0].id;
+  await addRecs(srv, fam.k, [
+    { babyId: id, item: '수면', start: K('2026-12-20T18:00'), end: K('2026-12-20T20:30') },
+    { babyId: id, item: '분유', start: K('2026-12-20T20:30'), end: K('2026-12-20T20:50'), ml: 120 },
+    { babyId: id, item: '수면', start: K('2026-12-20T20:50') },
+  ]);
+  const { page, errors } = await phone();
+  const hhmm = (ms) => (ms === null ? null : new Date(ms + 9 * H).toISOString().slice(11, 16));
+  const sleeps = async () => JSON.stringify((await serverRecs(srv, fam.k)).filter((r) => r.item === '수면').sort((a, b) => a.start - b.start).map((r) => [hhmm(r.start), hhmm(r.end)]));
+  const orig = '[["18:00","20:30"],["20:50",null]]';
+  await goToday(page);
+  await btn(page, '목록').click();
+  const later = async () => { // 종료 20:50 → 21:00
+    await rowAt(page, '20:30').click();
+    await field(top(page), '종료').click();
+    await wheelMove(page, 'h', 1);
+    await wheelMove(page, 'm', -50);
+    assert.equal(await top(page).locator('.tv').innerText(), '21:00');
+    await btn(top(page), '저장').click();
+    await until(async () => (await sheets(page).count()) === 1);
+    await btn(top(page), '저장').click();
+    await toast(page).locator('.t', { hasText: '분유 수정' }).waitFor();
+    await until(async () => (await serverRecs(srv, fam.k)).some((r) => r.item === '분유' && hhmm(r.end) === '21:00'));
+  };
+  const cancel = async () => {
+    await btn(toast(page), '취소').click();
+    await until(async () => (await serverRecs(srv, fam.k)).some((r) => r.item === '분유' && hhmm(r.end) === '20:50') && (await sleeps()) === orig);
+  };
+  await later();
+  assert.equal(await sleeps(), orig); // 꺼짐
+  await cancel();
+  await api(srv, 'settings.save', { k: fam.k, settings: { autoSleep: true } });
+  await page.reload();
+  await goToday(page);
+  await until(() => page.evaluate(async () => (await import(new URL('js/store.js', location.href).href)).state.settings?.autoSleep === true));
+  await btn(page, '목록').click().catch(() => {});
+  await later();
+  assert.match(await toast(page).innerText(), /수면도 맞춤/);
+  await until(async () => (await sleeps()) === '[["18:00","20:30"],["21:00",null]]');
+  await page.locator('#tabbar [data-tab="home"]').click();
+  assert.match(await page.locator('.baby').first().locator('.now[data-item="수면"]').innerText(), /21:00 시작/);
+  await cancel();
   assert.deepEqual(errors, []);
 });
 

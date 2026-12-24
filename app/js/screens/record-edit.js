@@ -232,11 +232,13 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     if (!s.close(true)) return;
     const before = Object.fromEntries(Object.keys(patch).map((k) => [k, rec[k] ?? null]));
     const b = baby();
+    const old = { ...rec };
     sync.updateRecord(rec.id, patch);
+    const zz = sync.sleepAfterEdit(old, { ...old, ...patch }); // 수유 시간을 고치면 앞뒤 수면도
     const at = patch.start ?? rec.start, en = 'end' in patch ? patch.end : rec.end;
     toast(`${b.name} ${rec.item} 수정`, {
-      sub: isTimedItem(rec.item) && en !== null ? rangeText(at, en) : hm(at),
-      actions: [{ label: '취소', fn: () => { sync.updateRecord(rec.id, before); toast(`${b.name} ${rec.item} 수정 취소`); } }],
+      sub: (isTimedItem(rec.item) && en !== null ? rangeText(at, en) : hm(at)) + (zz ? zz.text : ''),
+      actions: [{ label: '취소', fn: () => { zz?.undo(); sync.updateRecord(rec.id, before); toast(`${b.name} ${rec.item} 수정 취소`); } }],
     });
   }
 
