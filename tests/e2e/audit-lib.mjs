@@ -365,6 +365,7 @@ async function layoutInPage() {
       const br = b.getBoundingClientRect();
       for (const x of boxes) {
         if (x.ri !== ri || b.contains(x.el) || x.el.contains(b)) continue;
+        if (!b.closest('.redit .foot') !== !x.el.closest('.redit .foot')) continue; // 창 아래 고정된 [저장] 밑으로 줄이 밀려 들어감(뒤가 안 비침)
         const w = Math.min(x.r, br.right - 1) - Math.max(x.l, br.left + 1), hh = Math.min(x.b, br.bottom - 2) - Math.max(x.t, br.top + 2);
         if (w > 1 && hh > 1) { add('겹침', b, `버튼이 "${(x.n.textContent || '').trim().slice(0, 12)}" 글자 위 ${w.toFixed(0)}x${hh.toFixed(0)}px`); break; }
       }

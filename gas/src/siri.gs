@@ -83,15 +83,29 @@ function lastFormulaMl_(babyId) {
   return list.length ? list[0].ml : null;
 }
 
+// 시리로만 적는 분유의 시작: 지난번 분유가 걸린 만큼(3분–1시간) 앞. 그 사이 끝난 수유·수면이 있으면 그 끝부터. 지난번이 없으면 지금
+function formulaStart_(babyId, now) {
+  const recs = allRecs_().filter(function (r) { return !r.deleted && r.babyId === babyId && typeof r.end === 'number' && r.end <= now; });
+  const last = recs.filter(function (r) { return r.item === '분유' && r.end - r.start >= 3 * 60000 && r.end - r.start <= 60 * 60000; })
+    .sort(function (a, b) { return b.start - a.start; })[0];
+  if (!last) return now;
+  return recs.filter(function (r) { return r.item === '수면' || FEED_ITEMS_.indexOf(r.item) >= 0; })
+    .reduce(function (t, r) { return Math.max(t, r.end); }, now - (last.end - last.start));
+}
+
 // 잠금 안에서 부른다. member는 시리 열쇠로 찾은 가족.
 // "수유 뒤 수면"이 켜져 있으면 자던 수면을 끝내고 지금부터 새 수면을 시작. 대답에 붙일 글을 돌려준다.
-function siriSleepAfterFeed_(babyId, by, now) {
+function siriSleepAfterFeed_(babyId, by, now, from) {
   if (!autoSleepSetting_()) return '';
+  // 자던 수면은 수유를 시작한 때(from)에 끝냄. 수유 중에 켜 둔 수면이면 시작만 지금으로 옮김
+  const start = from === undefined ? now : from;
+  let kept = false;
   allRecs_().filter(function (r) { return isOpen_(r, babyId, '수면'); }).forEach(function (r) {
-    r.end = Math.max(now, r.start);
+    if (from !== undefined && r.start >= start) { r.start = now; kept = true; } else r.end = Math.max(start, r.start);
     r.updated = now;
     saveRec_(r);
   });
+  if (kept) return ', 수면 시작';
   saveRec_({
     id: 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), babyId: babyId, item: '수면', start: now, end: null,
     ml: null, poo: null, value: null, memo: '', by: by, created: now, updated: now, deleted: false,
@@ -206,17 +220,26 @@ function siriDo_(member, say, now, hit) {
     if (ml === null) return '양도 함께 말하기';
     // 앱에서 시작해 둔 분유가 있으면 새로 적지 않고 그것을 끝냄
     const open = allRecs_().filter(function (r) { return isOpen_(r, babyId, item); })[0];
+    let from = open ? open.start : now;
     if (open) {
       open.end = Math.max(now, open.start);
       open.ml = ml;
       open.updated = now;
       saveRec_(open);
-    } else saveRec_({
-      id: 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), babyId: babyId, item: item, start: now, end: now,
-      ml: ml, poo: null, value: null, memo: '', by: by, created: now, updated: now, deleted: false,
-    });
-    return name + ' 분유 ' + ml + 'ml 저장' + siriSleepAfterFeed_(babyId, by, now);
+    } else {
+      // 다른 수유가 진행 중이면 지금 끝내고, 아니면 먹인 시간만큼 앞에서 시작한 것으로
+      const other = allRecs_().filter(function (r) { return r.item === '모유' && isOpen_(r, babyId, r.item); });
+      other.forEach(function (r) { r.end = Math.max(now, r.start); r.updated = now; saveRec_(r); });
+      if (!other.length) from = formulaStart_(babyId, now);
+      saveRec_({
+        id: 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), babyId: babyId, item: item, start: from, end: now,
+        ml: ml, poo: null, value: null, memo: '', by: by, created: now, updated: now, deleted: false,
+      });
+    }
+    return name + ' 분유 ' + ml + 'ml 저장' + siriSleepAfterFeed_(babyId, by, now, from);
   }
+  // 분유가 진행 중이면 양을 알아야 끝낼 수 있음
+  if ((item === '수면' || FEED_ITEMS_.indexOf(item) >= 0) && allRecs_().some(function (r) { return isOpen_(r, babyId, '분유'); })) return name + ' 분유 진행 중. 분유 양 먼저 말하기';
   const res = opToggle_({ id: member.id, name: by, role: member.role }, {
     t: 'toggle', babyId: babyId, item: item, at: now, newId: 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 10),
   }, now);

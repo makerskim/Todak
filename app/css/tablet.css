@@ -143,7 +143,9 @@
 
 /* 통계: 카드 6장 = 2칸 × 3줄, 넓으면 3칸 × 2줄 */
 .sbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
-.sbody>.card{margin-bottom:0}
+.sbody>.card{margin-bottom:0;display:flex;flex-direction:column}
+.sbody>.card>*{flex:none}
+.sbody>.card>.chart{flex:1 1 142px;height:142px;min-height:142px} /* 남는 높이는 그래프가 채움 */
 .sbody>.card:only-child{grid-column:1/-1}
 }
 @media (min-width:1100px){

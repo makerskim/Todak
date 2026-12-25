@@ -63,7 +63,9 @@ test('localToggle also: 수유 뒤 수면이 켜져 있으면 분유 시작이 �
 test('splitSleep: 지난 수유를 넣으면 겹친 수면을 나눔(진행 중·끝난 수면·수유 중 시작), 다른 아기·지운 것·맞닿은 것은 그대로', async () => {
   const { splitSleep } = await import('../../app/js/rules.js');
   const z = (id, start, end, x = {}) => ({ id, babyId: 'b1', item: '수면', start, end, deleted: false, ...x });
-  const go = (...rs) => splitSleep(rs, 'b1', 100, 130, 500, ['분유', '모유', '유축수유']);
+  // 표는 분으로 적고, 계산은 ms 로
+  const x60 = (o, k) => Object.fromEntries(Object.entries(o).map(([n, v]) => [n, typeof v === 'number' ? v * k : v && typeof v === 'object' ? x60(v, k) : v]));
+  const go = (...rs) => { const p = splitSleep(rs.map((r) => x60(r, 60e3)), 'b1', 100 * 60e3, 130 * 60e3, 500 * 60e3, ['분유', '모유', '유축수유']); return { patches: p.patches.map((c) => x60(c, 1 / 60e3)), adds: p.adds.map((c) => x60(c, 1 / 60e3)) }; };
   assert.deepEqual(go(z('a', 10, null)), { patches: [{ id: 'a', patch: { end: 100 }, before: { end: null } }], adds: [{ start: 130, end: null }] });
   assert.deepEqual(go(z('a', 10, 200)), { patches: [{ id: 'a', patch: { end: 100 }, before: { end: 200 } }], adds: [{ start: 130, end: 200 }] });
   assert.deepEqual(go(z('a', 10, 120)), { patches: [{ id: 'a', patch: { end: 100 }, before: { end: 120 } }], adds: [{ start: 130, end: null }] });
@@ -155,7 +157,8 @@ test('reopenFeed: 시리가 수유를 끝내며 시작한 수면을 바로 지�
   assert.deepEqual(n([feed], { ...z, by: '아빠' }), []); // 앱에서 시작한 수면
   assert.deepEqual(n([feed], z, 120), []); // 한참 뒤에 지움
   assert.deepEqual(n([feed], { ...z, end: 115 * M }), []); // 이미 끝난 수면
-  assert.deepEqual(n([{ ...feed, start: 109 * M }]), []); // 시리가 새로 적은 수유
+  assert.deepEqual(n([{ ...feed, start: 109 * M }]), []);
+  assert.deepEqual(n([{ ...feed, created: 109 * M }]), []); // 시리가 새로 적은 수유(만든 때 = 끝)
   assert.deepEqual(n([{ ...feed, babyId: 'b2' }]), []);
   assert.deepEqual(n([feed, r('g', 109.5, null, { item: '모유' })]), []); // 그 사이 다른 수유
 });
@@ -205,4 +208,36 @@ test('fitSleep: 수면을 직접 고치면 걸친 수유는 물러나고, 덮은
   assert.deepEqual(go([f('F', 200, 230, { babyId: 'b2' }), f('D', 200, 230, { deleted: true }), r('p', 205, null, { item: '소변' })], A, 100, 210), [['A', 100, 210], ['F', 200, 230], ['D', 200, 230], ['p', 205, null]]);
   assert.deepEqual(go([me], A, 100, 210, 205), [['A', 100, 210], ['F', 200, 230]]);
   assert.deepEqual(go([f('F', 150, 230)], A, 100, 200), [['A', 100, 200], ['F', 150, 230]]);
+});
+
+test('clash: 같은 아기의 수유끼리·수면끼리 겹치거나 같은 분에 시작하면 찾음', async () => {
+  const { clash } = await import('../../app/js/rules.js');
+  const M = 60e3, F = ['분유', '모유', '유축수유'];
+  const r = (id, item, a, b, x = {}) => ({ id, babyId: 'b1', item, start: a * M, end: b === null ? null : b * M, deleted: false, ...x });
+  const has = (rs, n) => clash(rs, n, F)?.id ?? null;
+  const f = r('f', '분유', 100, 120);
+  assert.equal(has([f], r('', '분유', 100, 100)), 'f');
+  assert.equal(has([f], r('', '모유', 110, 130)), 'f');
+  assert.equal(has([f], r('', '분유', 120, 130)), null); // 맞닿은 것
+  assert.equal(has([f], r('f', '분유', 105, 125)), null); // 자기 자신
+  assert.equal(has([f], r('', '수면', 100, 130)), null);
+  assert.equal(has([f], r('', '수면', 105, 115)), 'f'); // 수유 안에 든 수면
+  assert.equal(has([r('z', '수면', 105, 110)], f), 'z');
+  assert.equal(has([f], r('', '분유', 100, 120, { babyId: 'b2' })), null);
+  assert.equal(has([{ ...f, deleted: true }], r('', '분유', 100, 120)), null);
+  assert.equal(has([r('p', '유축수유', 50, null)], r('', '분유', 100, 120)), null); // 시각만 있는 기록은 진행 중이 아님
+  assert.equal(has([r('o', '모유', 90, null)], r('', '분유', 100, 120)), 'o');
+  assert.equal(has([r('z', '수면', 10, 90)], r('', '수면', 50, 100)), 'z');
+  assert.equal(has([f], r('', '소변', 100, null)), null);
+  const z = r('z', '수면', 10, 90), fit = (n) => clash([z], n, F, true)?.id ?? null;
+  assert.deepEqual([fit(r('', '수면', 50, 100)), fit(r('', '수면', 20, 80))], [null, 'z']); // 걸친 것은 저절로, 통째로 덮인 것은 물음
+});
+
+test('splitSleep: 1분이 안 되는 자투리 잠은 남기지 않음', async () => {
+  const { splitSleep } = await import('../../app/js/rules.js');
+  const M = 60e3, r = (a, b) => ({ id: 'z', babyId: 'b1', item: '수면', start: a * M, end: b === null ? null : b * M, deleted: false });
+  const go = (z) => splitSleep([z], 'b1', 100 * M, 110 * M, 200 * M, ['분유']);
+  assert.deepEqual(go(r(99.2, null)), { patches: [{ id: 'z', patch: { start: 110 * M }, before: { start: 99.2 * M } }], adds: [] });
+  assert.deepEqual(go(r(50, 110.5)).patches, [{ id: 'z', patch: { end: 100 * M }, before: { end: 110.5 * M } }]);
+  assert.equal(go(r(50, 110.5)).adds.some((x) => x.end !== null), false);
 });

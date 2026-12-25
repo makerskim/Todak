@@ -126,6 +126,7 @@ test('분유: 바로 시작, [종료] → 양 창(처음 120, 30칸 내리면 90
   assert.equal((await done(page, '서아').locator('.when').textContent()).replace(/ \(.*\)$/, ''), '03:12 – 03:27');
   assert.equal(await done(page, '서아').locator('.val').textContent(), '90ml · 15분');
   // 다음 분유: 처음 값은 지난번 양, 배경을 눌러 닫으면 저장 없이 다시 진행 중
+  await page.clock.fastForward(3000); // 끝낸 지 2초 안의 누름은 무시
   await act(page, '하준', '분유').click();
   await page.clock.fastForward(2 * MIN);
   await act(page, '하준', '분유').click();

@@ -7,7 +7,8 @@ import { icon } from '../ui/icons.js';
 import { toast } from '../ui/toast.js';
 import { hm, md, durText, rangeText, dayStart, kstParts, dayLabel } from '../time.js';
 import { pickWheel } from '../ui/wheel.js';
-import { validRange } from '../rules.js';
+import { validRange, clash } from '../rules.js';
+import { FEEDS, autoSleepOn } from '../autosleep.js';
 import { isTimedItem, customButtons, unitOf } from './home/buttons.js';
 import { wheelSheet, mlSheet, COLORS, KINDS } from './home/sheets.js';
 import { ICON } from './timeline.js';
@@ -36,6 +37,22 @@ const num = (t) => { const s = String(t ?? '').trim().replace(',', '.'); if (s =
 const valOf = (item, t) => { const n = num(t); return item === '체중' && n !== null && Number.isFinite(n) ? Number(n.toFixed(2)) : n; };
 const inRange = (x, lo, hi) => x !== null && Number.isFinite(x) && x >= lo && x <= hi;
 const pooParts = (poo) => { const p = String(poo || '').split('/'); return { size: p.find((x) => SIZES.includes(x)) || '', color: p.find((x) => COLORS.some((c) => c[0] === x)) || '', kind: p.find((x) => KINDS.includes(x)) || '' }; };
+
+/** 같은 때에 이미 있는 수유·수면이면 한 번 묻고, 아니면 바로 onOk. fits: 겹친 수면은 저절로 맞춰지니 안 물음 */
+export function askClash(baby, next, onOk, fits = false) {
+  const r = clash(store.list(), next, FEEDS, fits);
+  if (!r) return onOk();
+  if (document.querySelector('.sheet.dlg:not(.closing)')) return;
+  const when = r.end === null ? `${hm(r.start)} · 진행 중` : rangeText(r.start, r.end);
+  const s = sheet(baby, h('div', { class: 'dlgin', 'data-clash': '' },
+    h('div', { class: 'di', html: icon(ICON[r.item] || 'note') }),
+    h('h4', {}, `같은 시간에 ${r.item} 있음`),
+    h('p', { class: 'num' }, `${baby.name} ${when}` + (typeof r.ml === 'number' ? ` · ${r.ml}ml` : '')),
+    h('div', { class: 'row2' },
+      button('cta soft tap', '취소', () => { s.close(); }),
+      button('cta tap', '그래도 저장', () => { if (s.close(true)) onOk(); }))));
+  s.el.classList.add('dlg');
+}
 
 /** 지울지 한 번 더 묻기. parent: 같이 닫을 수정 창. 지운 뒤 알림 [취소]로 되살림. */
 export function confirmDelete(rec, parent) {
@@ -94,7 +111,8 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
   const headBox = h('div', {});
   const body = h('div', {});
   const cta = button('cta tap', '저장', () => save());
-  const s = sheet(baby(), h('div', { class: 'redit' }, headBox, body, cta, add ? null : button('cta del tap', '삭제', () => confirmDelete(rec, s))));
+  const s = sheet(baby(), h('div', { class: 'redit' }, headBox, body,
+    h('div', { class: 'foot' + (add ? '' : ' row2') }, add ? null : button('cta del tap', '삭제', () => confirmDelete(rec, s)), cta)));
   const refreshCta = () => { const bad = !check(); cta.classList.toggle('off', bad); cta.setAttribute('aria-disabled', bad ? 'true' : 'false'); };
 
   // 이 창이 맨 위일 때만 안쪽 창을 엶: 닫히는 중이거나 이미 다른 창(메모 등)이 떠 있으면 두 번 뜨지 않게
@@ -231,6 +249,7 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     if (add) return create();
     const patch = patchOf();
     if (!Object.keys(patch).length) { s.close(true); return; }
+    const go = () => {
     if (!s.close(true)) return;
     const before = Object.fromEntries(Object.keys(patch).map((k) => [k, rec[k] ?? null]));
     const b = baby();
@@ -242,9 +261,18 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
       sub: (isTimedItem(rec.item) && en !== null ? rangeText(at, en) : hm(at)) + (zz ? zz.text : ''),
       actions: [{ label: '취소', fn: () => { zz?.undo(); sync.updateRecord(rec.id, before); toast(`${b.name} ${rec.item} 수정 취소`); } }],
     });
+    };
+    // 시간이나 아기를 바꿔 다른 기록과 겹치면 한 번 물음. 수면은 자동으로 맞춰 줄 때 묻지 않음
+    const moved = 'start' in patch || 'end' in patch || 'babyId' in patch;
+    if (!moved) return go();
+    askClash(baby(), { ...rec, ...patch }, go, rec.item === '수면' && autoSleepOn() && !('babyId' in patch));
   }
 
   function create() {
+    askClash(baby(), { id: '', babyId: d.babyId, item: d.item, start: d.start, end: timed() ? d.end : null }, put);
+  }
+
+  function put() {
     if (!s.close(true)) return;
     const b = baby(), t = Date.now();
     const r = { id: crypto.randomUUID(), babyId: d.babyId, item: d.item, start: d.start, by: store.state.me?.name || '' };

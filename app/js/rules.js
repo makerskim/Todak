@@ -33,6 +33,21 @@ export function localToggle(records, { babyId, item, at, newId, by, also = [] })
   return { created, rec: created, ended };
 }
 
+/**
+ * 저장하려는 기록과 같은 때에 이미 있는 기록(같은 아기의 수유끼리, 수면끼리, 수유 안에 다 든 수면). 1분 넘게 겹치거나 같은 분에 시작했을 때. 없으면 null.
+ * fits: 수면을 고칠 때처럼 걸친 수면은 저절로 맞춰지면, 다른 수면이 통째로 덮은 때만
+ */
+export function clash(records, next, feeds, fits = false) {
+  const group = (i) => (feeds.includes(i) ? 'feed' : i === '수면' ? 'sleep' : null);
+  const g = group(next.item), hi = (r) => r.end ?? (TIMED.includes(r.item) ? Infinity : r.start);
+  if (!g) return null;
+  const over = (r) => Math.min(hi(r), hi(next)) - Math.max(r.start, next.start) >= MIN;
+  const inside = (z, f) => z.start >= f.start && hi(z) <= hi(f); // 수유 안에 다 든 수면은 저절로 맞출 수 없음
+  return records.filter((r) => !r.deleted && r.id !== next.id && r.babyId === next.babyId && group(r.item)
+    && (group(r.item) === g ? fits && g === 'sleep' ? over(r) && inside(next, r) : over(r) || Math.abs(r.start - next.start) < MIN : over(r) && (g === 'sleep' ? inside(next, r) : inside(r, next))))
+    .sort((a, b) => a.start - b.start)[0] || null;
+}
+
 export const validRange = (start, end) => end >= start && end - start <= MAX_RANGE_MS;
 
 // 시간 바퀴의 시:분을 baseMs 가 속한 한국 날짜에 붙인다. after 보다 앞이면 다음 날.
@@ -56,8 +71,10 @@ export function splitSleep(records, babyId, start, end, now, feeds) {
   const mine = records.filter((r) => !r.deleted && r.babyId === babyId && (r.item === '수면' || feeds.includes(r.item)));
   if (end > start) for (const r of mine) {
     if (r.item !== '수면') continue;
-    const after = r.end === null || r.end > end;
-    if (r.start < start && (r.end === null || r.end > start)) {
+    const after = r.end === null || r.end - end >= MIN; // 1분이 안 되는 자투리 잠은 남기지 않음
+    if (start - r.start < MIN && r.start < start && after) {
+      patches.push({ id: r.id, patch: { start: end }, before: { start: r.start } });
+    } else if (r.start < start && (r.end === null || r.end > start)) {
       patches.push({ id: r.id, patch: { end: start }, before: { end: r.end } });
       if (after) adds.push({ start: end, end: r.end });
     } else if (r.start >= start && r.start < end && after) {
@@ -93,7 +110,7 @@ export function moveSleep(records, old, next, now, feeds) {
   }
   const fresh = next.end !== null && old.end !== next.end && !B; // 끝을 새로 정했고 뒤 수면이 없음
   const cut = splitSleep([...mine, next], next.babyId, next.start, next.end ?? next.start, fresh ? now : -Infinity, feeds);
-  if (next.end === null && A && A.end > next.start && next.start > A.start) A.end = next.start;
+  if (next.end === null) for (const r of sleeps) if (r.start < next.start && hi(r.end) > next.start) r.end = next.start; // 진행 중인 수유의 시작에 걸친 수면은 거기서 끝
   for (const c of cut.patches) Object.assign(sleeps.find((r) => r.id === c.id), c.patch);
   for (const a of cut.adds) {
     if (joined && B.deleted) Object.assign(B, a, { deleted: false }); // 뒤 수면은 새로 만들지 않고 그대로 씀
@@ -135,14 +152,14 @@ export function joinSleep(records, feed, feeds) {
 
 /**
  * 시리가 진행 중이던 수유를 끝내며 시작한 수면을 바로(10분 안) 지움 = 시리 입력을 무름: 그 수유를 다시 진행 중으로(순수 함수).
- * 수유와 수면이 같은 순간에 끝나고 시작했을 때만. 시리가 새로 적은 수유(시작 = 끝)나 그 사이 다른 수유·수면이 있으면 그대로.
+ * 수유와 수면이 같은 순간에 끝나고 시작했을 때만. 시리가 새로 적은 수유(만든 때 = 끝)나 그 사이 다른 수유·수면이 있으면 그대로.
  * 반환 모양은 moveSleep 과 같음. 양도 시리가 적은 것이라 비움.
  */
 export function reopenFeed(records, sleep, now, feeds) {
   const out = { patches: [], removes: [], adds: [] };
   if (sleep.item !== '수면' || sleep.end !== null || !/\(시리\)$/.test(sleep.by || '') || now - sleep.start > 10 * MIN) return out;
   const mine = records.filter((r) => !r.deleted && r.id !== sleep.id && r.babyId === sleep.babyId && (r.item === '수면' || feeds.includes(r.item)));
-  const feed = mine.find((r) => feeds.includes(r.item) && r.end === sleep.start && r.start < r.end);
+  const feed = mine.find((r) => feeds.includes(r.item) && r.end === sleep.start && r.start < r.end && r.created !== r.end);
   if (!feed || mine.some((r) => r !== feed && (r.end === null || r.end > feed.end || r.start >= feed.end))) return out;
   out.patches.push({ id: feed.id, patch: { end: null, ml: null }, before: { end: feed.end, ml: feed.ml ?? null } });
   return out;

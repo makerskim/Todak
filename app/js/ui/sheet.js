@@ -1,8 +1,10 @@
 // 아래에서 올라오는 시트. 배경을 누르거나 손잡이를 아래로 끌면 닫힘. 움직임은 시안의 sheetUp/sheetDown.
 import { h } from './dom.js';
+import { hideToast } from './toast.js';
 
 /** openSheet(내용, {onClose}) -> {el, close(saved?)}. close(true)는 저장 후 닫기라 onClose를 부르지 않음. */
 export function openSheet(contentEl, { onClose } = {}) {
+  hideToast();
   const scrim = h('div', { class: 'scrim' });
   const el = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' }, h('div', { class: 'grab' }), contentEl);
   document.body.append(scrim, el);

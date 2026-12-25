@@ -116,7 +116,7 @@ test('시리: 분유는 지난번 양으로 저장, 지난 양이 없으면 기�
   assert.equal(say('하준 분유').text, '하준 분유 120ml 저장');
   const added = recs().filter((r) => !['m1', 'm2', 'm4'].includes(r.id));
   assert.equal(added.length, 1);
-  assert.deepEqual([added[0]['시작'], added[0]['종료'], added[0]['양ml'], added[0]['기록한사람']], [T0, T0, 120, '엄마(시리)']);
+  assert.deepEqual([added[0]['시작'], added[0]['종료'], added[0]['양ml'], added[0]['기록한사람']], [T0 - 10 * MIN, T0, 120, '엄마(시리)']); // 지난번(10분)만큼 앞에서 시작
 });
 
 test('시리: 이름·항목 모르면 대답만, 기록 없음', () => {
@@ -332,4 +332,31 @@ test('시리 지우기: 말하기 전으로 — 새 기록은 삭제, 끝낸 수
   const n = live().length; say('서아 소변');
   assert.equal(say('민준 소변 삭제').text, '이름이나 항목 확인 필요');
   assert.equal(live().length, n + 1);
+});
+
+test('시리로만 적은 분유: 지난번 걸린 만큼 앞에서 시작, 그 사이 끝난 수유 뒤부터, 자던 수면은 수유 시작에 끝남', () => {
+  const { g, gas, admin, hajun, sia, say, recs } = setup();
+  g.setNow(T0);
+  assert.equal(post(gas, { a: 'settings.save', k: admin.key, settings: { autoSleep: true } }).json.ok, true);
+  const put = (id, b, item, a, e, ml = null) => gas.upsert('기록', { id, 아기id: b.id, 항목: item, 시작: T0 + a * MIN, 종료: e === null ? null : T0 + e * MIN, 양ml: ml, 만든시각: T0, 바뀐시각: 1, 삭제됨: false });
+  put('f1', hajun, '분유', -200, -175, 80); put('z1', hajun, '수면', -175, null);
+  put('f2', sia, '분유', -200, -180, 80); put('m2', sia, '모유', -30, -12);
+  const all = (b) => recs().filter((r) => r['아기id'] === b.id && !r['삭제됨']).map((r) => [r['항목'], (r['시작'] - T0) / MIN, r['종료'] ? (r['종료'] - T0) / MIN : r['종료'] === T0 ? 0 : null]);
+  say('하준 분유 70');
+  assert.deepEqual(all(hajun), [['분유', -200, -175], ['수면', -175, -25], ['분유', -25, 0], ['수면', 0, null]]);
+  assert.equal(say('삭제해 줘').text, '하준 분유 취소, 수면 다시 진행 중');
+  assert.deepEqual(all(hajun), [['분유', -200, -175], ['수면', -175, null]]);
+  say('서아 분유 60');
+  assert.deepEqual(all(sia).slice(2), [['분유', -12, 0], ['수면', 0, null]]);
+});
+
+test('시리: 분유 진행 중에 모유·수면은 양부터 묻고, 모유 진행 중에 분유는 모유를 끝냄', () => {
+  const { gas, g, hajun, say, recs } = setup();
+  g.setNow(T0);
+  gas.upsert('기록', { id: 'f1', 아기id: hajun.id, 항목: '분유', 시작: T0 - 9 * MIN, 종료: null, 만든시각: T0, 바뀐시각: 1, 삭제됨: false });
+  for (const i of ['모유', '수면']) assert.equal(say('하준 ' + i).text, '하준 분유 진행 중. 분유 양 먼저 말하기');
+  assert.equal(recs().length, 1);
+  say('하준 분유 60'); g.setNow(T0 + MIN); say('하준 모유'); g.setNow(T0 + 9 * MIN);
+  assert.equal(say('하준 분유 20').text, '하준 분유 20ml 저장');
+  assert.equal(recs().filter((r) => !r['종료']).length, 0);
 });

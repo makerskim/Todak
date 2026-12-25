@@ -216,3 +216,70 @@ test('시리 입력 무르기: 앱에서 진행 중인 분유를 시리가 끝�
     await ctx.close();
   } finally { await srv.close(); }
 });
+
+test('이어 누름은 무시, 분유 중 모유는 양부터 묻고 이어 시작, 같은 시간 수유는 한 번 묻기', async () => {
+  const srv = await startServer();
+  try {
+    const fam = await setupFamily(srv);
+    const [a] = await seedBabies(srv, fam.k, [{ name: '하준', birth: BIRTH }, { name: '서아', sex: '여아', birth: BIRTH }]);
+    await api(srv, 'settings.save', { k: fam.k, settings: { autoSleep: true } });
+    const { page, ctx, errors } = await openPhone(browser, srv, { k: fam.k, clock: T0 });
+    const card = page.locator('.baby').first(), act = (n) => card.locator('.acts8').getByRole('button', { name: n, exact: true });
+    const top = page.locator('.sheet:not(.closing)').last(), btn = (n) => top.getByRole('button', { name: n, exact: true });
+    const recs = async (item) => (await serverRecs(srv, fam.k)).filter((r) => r.babyId === a.id && r.item === item).sort((x, y) => x.start - y.start);
+    await act('수면').dblclick();
+    await until(async () => (await recs('수면')).length === 1);
+    assert.equal((await recs('수면'))[0].end, null);
+    await page.clock.fastForward(30 * MIN);
+    await act('모유').dblclick(); // 수면은 끝나고 모유는 진행 중 그대로
+    await until(async () => (await recs('모유')).length === 1);
+    assert.equal((await recs('모유'))[0].end, null); assert.equal((await recs('수면')).length, 1);
+    await page.clock.fastForward(10 * MIN);
+    await card.locator('.now').getByRole('button', { name: '종료', exact: true }).dblclick(); // 저절로 시작된 수면은 안 끝남
+    await until(async () => (await recs('수면')).length === 2);
+    assert.equal((await recs('수면'))[1].end, null);
+    await page.clock.fastForward(30 * MIN);
+    await act('분유').click();
+    await page.clock.fastForward(10 * MIN);
+    await act('모유').click();
+    assert.match(await top.locator('.shh small').innerText(), /다음 모유/);
+    await btn('저장').click();
+    await until(async () => (await recs('모유')).length === 2);
+    const [f] = await recs('분유');
+    assert.equal(f.end - f.start >= 10 * MIN, true); assert.equal((await recs('수면')).filter((r) => r.end === null).length, 0);
+    await page.locator('.toast:not(.hide)').getByRole('button', { name: '취소', exact: true }).click(); // 분유가 다시 진행 중
+    await until(async () => (await recs('모유')).length === 1 && (await recs('분유'))[0].end === null);
+    // 같은 시간에 또 추가
+    await page.evaluate(async ([id]) => (await import('/js/screens/record-edit.js')).openRecordEdit(null, { babyId: id }), [a.id]);
+    await btn('저장').click();
+    await page.waitForSelector('[data-clash]');
+    await btn('취소').click();
+    await page.waitForFunction(() => !document.querySelector('[data-clash]'));
+    assert.equal((await recs('분유')).length, 1); assert.equal(await btn('저장').count(), 1, '추가 창은 그대로');
+    await btn('저장').click(); await btn('그래도 저장').click();
+    await until(async () => (await recs('분유')).length === 2);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { await srv.close(); }
+});
+
+test('작은 휴대폰: 기록 창의 [저장]은 굴리지 않아도 늘 보이고 눌림, 알림은 두 번째 아기 카드를 안 가림', async () => {
+  const srv = await startServer();
+  try {
+    const fam = await setupFamily(srv);
+    await seedBabies(srv, fam.k, [{ name: '하준', birth: BIRTH }, { name: '서아', sex: '여아', birth: BIRTH }]);
+    for (const [width, height] of [[320, 568], [375, 667], [390, 844]]) {
+      const { page, ctx } = await openPhone(browser, srv, { k: fam.k, clock: T0, width, height });
+      await page.locator('.baby').first().locator('.acts8').getByRole('button', { name: '소변', exact: true }).click();
+      await page.locator('.sheet:not(.closing)').getByRole('button', { name: '건너뛰기', exact: true }).click();
+      await page.waitForTimeout(700);
+      const [t, second] = await page.evaluate(() => [document.querySelector('.toast').getBoundingClientRect().bottom, document.querySelectorAll('.baby')[1].getBoundingClientRect().top]);
+      assert.ok(t < second, `${width}: 알림 ${t} < 두 번째 카드 ${second}`);
+      await page.evaluate(async () => { (await import('/js/screens/record-edit.js')).openRecordEdit(null, {}); });
+      await page.waitForTimeout(700);
+      const hit = await page.evaluate(() => { const b = document.querySelector('.redit .foot .cta:last-child'), r = b.getBoundingClientRect(); return r.bottom <= innerHeight && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b; });
+      assert.equal(hit, true, `${width}: 저장 버튼이 보임`);
+      await ctx.close();
+    }
+  } finally { await srv.close(); }
+});

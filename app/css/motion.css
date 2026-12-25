@@ -27,8 +27,8 @@
 @keyframes sheetDown{from{transform:none}to{transform:translateY(105%)}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes fadeOut{from{opacity:1}to{opacity:0}}
-@keyframes toastIn{from{opacity:0;transform:translateY(24px) scale(.95)}to{opacity:1;transform:none}}
-@keyframes toastOut{to{opacity:0;transform:translateY(12px) scale(.97)}}
+@keyframes toastIn{from{opacity:0;transform:translateY(-24px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateY(-12px) scale(.97)}}
 @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes pop{0%{opacity:0;transform:scale(.4)}70%{transform:scale(1.15)}100%{opacity:1;transform:none}}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
@@ -38,7 +38,7 @@
 .sheet{animation:sheetUp .5s cubic-bezier(.32,.72,0,1)}
 .scrim{animation:fadeIn .3s ease}
 .toast.show{animation:toastIn .45s cubic-bezier(.34,1.56,.64,1) both}
-.toast.hide{animation:toastOut .25s ease forwards}
+.toast.hide{pointer-events:none;animation:toastOut .25s ease forwards}
 .sheet.dlg{animation:dlgIn .35s cubic-bezier(.34,1.56,.64,1)}
 @keyframes dlgIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
 .sheet.closing{animation:sheetDown .35s cubic-bezier(.32,.72,0,1) forwards}
