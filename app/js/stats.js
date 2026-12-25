@@ -10,7 +10,7 @@ const r1 = (x) => Math.round(x * 10) / 10;
 const live = (records, babyId) => records.filter((r) => !r.deleted && r.babyId === babyId);
 const inRange = (r, from, to) => r.start >= from && r.start < to;
 const daysIn = (from, to) => Math.max(1, Math.round((dayStart(to - 1) - dayStart(from)) / DAY) + 1);
-const TOGETHER = 5 * MIN; // 이 안에 함께 적은 소변과 대변은 기저귀 한 번
+export const TOGETHER = 5 * MIN; // 이 안에 함께 적은 소변과 대변은 기저귀 한 번
 
 /** 기저귀 간 시각들. 소변 하나와 대변 하나가 5분 안이면 한 번(먼저 적은 시각). 소변끼리·대변끼리는 따로 셈. */
 export function diaperTimes(records, babyId) {

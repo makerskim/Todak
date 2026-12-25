@@ -131,8 +131,8 @@ export function tempSheet(baby, { value, sub, onSave, onClose }) {
 export const COLORS = [['노랑', '#E2B13C'], ['초록', '#6E9B3A'], ['갈색', '#8A5A2B'], ['검정', '#2B2B2B'], ['빨강', '#C8423B']];
 export const KINDS = ['묽음', '보통', '단단'];
 
-/** 대변 창: 양·색·묽기(하나씩, 다시 누르면 해제). onDone("중/노랑/보통" | "") — 닫거나 [건너뛰기]는 "" */
-export function pooSheet(baby, start, onDone) {
+/** 대변 창: 양·색·묽기(하나씩, 다시 누르면 해제). pee면 함께 눈 소변 줄도. onDone("중/노랑/보통" | "", 소변 양 | "" | "없음") — 닫거나 [건너뛰기]는 "" */
+export function pooSheet(baby, start, onDone, { pee = false } = {}) {
   const group = (items) => {
     const g = h('div', { class: 'chips' });
     for (const [t, c] of items) {
@@ -145,13 +145,14 @@ export function pooSheet(baby, start, onDone) {
     }
     return g;
   };
-  const gs = group(SIZES.map((k) => [k])), gc = group(COLORS), gk = group(KINDS.map((k) => [k]));
+  const gs = group(SIZES.map((k) => [k])), gc = group(COLORS), gk = group(KINDS.map((k) => [k])), gp = pee ? group([...SIZES, '없음'].map((k) => [k])) : null;
   const picked = (g) => g.querySelector('.sel')?.textContent || '';
   const content = h('div', {}, head(baby, `${baby.name} 대변`, hm(start)),
-    h('div', { class: 'sl' }, '양'), gs, h('div', { class: 'sl' }, '색'), gc, h('div', { class: 'sl' }, '묽기'), gk,
-    h('div', { class: 'row2' }, button('cta soft tap', '건너뛰기', () => { if (s.close(true)) onDone(''); }),
-      button('cta tap', '저장', () => { if (s.close(true)) onDone([picked(gs), picked(gc), picked(gk)].filter(Boolean).join('/')); })));
-  const s = sheet(baby, content, { onClose: () => onDone('') });
+    h('div', { class: 'sl' }, pee ? '대변 양' : '양'), gs, h('div', { class: 'sl' }, '색'), gc, h('div', { class: 'sl' }, '묽기'), gk,
+    gp ? h('div', { class: 'sl' }, '소변 양 · 함께 저장') : null, gp,
+    h('div', { class: 'row2' }, button('cta soft tap', '건너뛰기', () => { if (s.close(true)) onDone('', ''); }),
+      button('cta tap', '저장', () => { if (s.close(true)) onDone([picked(gs), picked(gc), picked(gk)].filter(Boolean).join('/'), gp ? picked(gp) : ''); })));
+  const s = sheet(baby, content, { onClose: () => onDone('', '') });
   return s;
 }
 

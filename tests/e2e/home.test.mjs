@@ -178,6 +178,7 @@ test('소변은 저장 후 양(소·중·대) 창, 대변은 저장 후 양·색
   await act(page, '하준', '대변').click();
   const sh = sheet(page);
   assert.equal(await sh.locator('.shh h4').innerText(), '하준 대변');
+  assert.equal(await sh.locator('.chips').count(), 3, '방금 적은 소변이 있으면 소변 줄 없음');
   assert.deepEqual(await sh.locator('.chips').first().locator('button').allInnerTexts(), ['소', '중', '대']);
   assert.deepEqual(await sh.locator('.chips').nth(1).locator('button').allInnerTexts(), ['노랑', '초록', '갈색', '검정', '빨강']);
   assert.deepEqual(await sh.locator('.chips').nth(2).locator('button').allInnerTexts(), ['묽음', '보통', '단단']);
@@ -192,6 +193,43 @@ test('소변은 저장 후 양(소·중·대) 창, 대변은 저장 후 양·색
   await act(page, '서아', '대변').click();
   await pill(sheet(page), '건너뛰기').click();
   await toastIs(page, '서아 대변 저장', '03:12');
+  assert.deepEqual(errors, []);
+});
+
+test('대변을 누르면 같은 시각에 소변도 저장: 양·없음·취소, 이어서 소변을 눌러도 하나', async () => {
+  const { page, errors } = await phone();
+  const all = async () => (await serverRecs(srv, fam.k)).filter((r) => ['소변', '대변'].includes(r.item)).map((r) => `${r.item}:${r.poo || ''}`).sort();
+  const is = (want) => until(async () => JSON.stringify(await all()) === JSON.stringify(want));
+  await act(page, '하준', '대변').click();
+  const pee = () => sheet(page).locator('.chips').nth(3);
+  assert.deepEqual(await pee().locator('button').allInnerTexts(), ['소', '중', '대', '없음']);
+  await is(['대변:', '소변:']); // 창이 떠 있을 때 이미 둘 다 저장
+  await sheet(page).locator('.chips').first().getByRole('button', { name: '소', exact: true }).click();
+  await pee().getByRole('button', { name: '대', exact: true }).click();
+  await pill(sheet(page), '저장').click();
+  await toastIs(page, '하준 대변·소변 저장', '03:12 · 양 · 소');
+  await is(['대변:소', '소변:대']);
+  assert.equal(await done(page, '하준').locator('.it').textContent(), '대변', '최근 기록은 대변');
+  const rs = await serverRecs(srv, fam.k);
+  assert.equal(new Set(rs.filter((r) => ['소변', '대변'].includes(r.item)).map((r) => r.start)).size, 1, '같은 시각');
+  // 버릇대로 소변을 또 눌러도 새로 생기지 않고 양만 바뀜
+  await act(page, '하준', '소변').click();
+  await sheet(page).locator('[data-size="중"]').click();
+  await is(['대변:소', '소변:중']);
+  // 없음: 대변만 / 취소: 둘 다 되돌림
+  await act(page, '서아', '대변').click();
+  await pee().getByRole('button', { name: '없음' }).click();
+  await pill(sheet(page), '저장').click();
+  await toastIs(page, '서아 대변 저장', '03:12');
+  await is(['대변:', '대변:소', '소변:중']);
+  await page.locator('.toast:not(.hide)').getByRole('button', { name: '취소', exact: true }).click();
+  await is(['대변:소', '소변:중']);
+  await act(page, '서아', '대변').click();
+  await pill(sheet(page), '건너뛰기').click();
+  await toastIs(page, '서아 대변·소변 저장', '03:12');
+  await is(['대변:', '대변:소', '소변:', '소변:중']);
+  await page.locator('.toast:not(.hide)').getByRole('button', { name: '취소', exact: true }).click();
+  await is(['대변:소', '소변:중']);
   assert.deepEqual(errors, []);
 });
 

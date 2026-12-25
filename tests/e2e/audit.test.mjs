@@ -101,7 +101,7 @@ async function homeViews(page, A, label = '') {
   await waitSheet(page, '서아 대변');
   await A.check(page, L('홈 대변'));
   await btn(top(page), '건너뛰기').click();
-  await page.locator('.toast:not(.hide) .t', { hasText: '서아 대변 저장' }).waitFor();
+  await page.locator('.toast:not(.hide) .t', { hasText: '서아 대변·소변 저장' }).waitFor();
   await A.check(page, L('홈 알림'));
   await closeAll(page);
 }
