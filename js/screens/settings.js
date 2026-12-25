@@ -17,6 +17,7 @@ import { GOOGLE_CLIENT_ID } from '../config.js';
 import { seg } from '../ui/seg.js';
 import { THEMES, getTheme, setTheme } from '../theme.js';
 import { autoSleepOn } from '../autosleep.js';
+import { APP_VERSION, APP_DATE } from '../version.js';
 
 let root = null, unsub = null, dirty = false, codeTimer = null;
 let code = null; // {value, until} 연결 코드(5분)
@@ -165,7 +166,8 @@ function render() {
     group('계정'),
     h('div', { class: 'list', 'data-group': '계정' },
       h('button', { type: 'button', class: 'row', 'data-row': 'logout', onclick: () => leave(true) }, h('span', { class: 'ri', html: icon('logout') }), '로그아웃'),
-      h('button', { type: 'button', class: 'row', 'data-row': 'switch', onclick: () => leave(false) }, h('span', { class: 'ri', html: icon('swap') }), '다른 기록으로 바꾸기'))));
+      h('button', { type: 'button', class: 'row', 'data-row': 'switch', onclick: () => leave(false) }, h('span', { class: 'ri', html: icon('swap') }), '다른 기록으로 바꾸기')),
+    h('p', { class: 'ver num', 'data-version': APP_VERSION }, `토닥 버전 ${APP_VERSION}`, h('small', {}, `${APP_DATE} 업데이트`))));
 }
 
 function schedule() { queueMicrotask(render); }

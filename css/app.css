@@ -929,3 +929,5 @@ a.cta{text-decoration:none}
   .ii,.ii svg,.filt>.ipick .ii{width:16px;height:16px}
 }
 @media (max-width:350px){.toast{top:calc(4px + env(safe-area-inset-top,0px));padding:6px 6px 6px 14px;row-gap:2px}}
+.ver{margin:24px 0 8px;text-align:center;font-size:14px;font-weight:600;color:var(--sub)}
+.ver small{display:block;margin-top:2px;font-size:13px;font-weight:500}
