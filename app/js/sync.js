@@ -2,7 +2,7 @@
 import { call, getKey, ApiError } from './api.js';
 import * as store from './store.js';
 import * as outbox from './outbox.js';
-import { localToggle, splitSleep, moveSleep, joinSleep, fitSleep } from './rules.js';
+import { localToggle, splitSleep, moveSleep, joinSleep, fitSleep, reopenFeed } from './rules.js';
 import { autoSleepOn, FEEDS } from './autosleep.js';
 
 const uuid = () => globalThis.crypto.randomUUID();
@@ -125,8 +125,13 @@ export function sleepAfterEdit(old, next) {
   return undo && { text: ' · 수면도 맞춤', undo };
 }
 
-/** 수유를 지운 뒤: 끊겼던 앞뒤 수면을 다시 이음. 반환은 위와 같음 */
+/** 수유를 지운 뒤: 끊겼던 앞뒤 수면을 다시 이음. 시리가 시작한 수면을 바로 지우면 끝났던 수유를 다시 진행 중으로. 반환은 위와 같음 */
 export function sleepAfterDelete(rec) {
+  if (rec.item === '수면') {
+    const plan = reopenFeed(store.list(), rec, Date.now(), FEEDS);
+    const back = applySleep(rec.babyId, plan);
+    return back && { text: ` · ${store.state.records.get(plan.patches[0].id).item} 다시 진행 중`, undo: back };
+  }
   if (!autoSleepOn() || !FEEDS.includes(rec.item)) return null;
   const undo = applySleep(rec.babyId, joinSleep(store.list(), rec, FEEDS));
   return undo && { text: ' · 수면도 맞춤', undo };

@@ -133,6 +133,21 @@ export function joinSleep(records, feed, feeds) {
 }
 
 /**
+ * 시리가 진행 중이던 수유를 끝내며 시작한 수면을 바로(10분 안) 지움 = 시리 입력을 무름: 그 수유를 다시 진행 중으로(순수 함수).
+ * 수유와 수면이 같은 순간에 끝나고 시작했을 때만. 시리가 새로 적은 수유(시작 = 끝)나 그 사이 다른 수유·수면이 있으면 그대로.
+ * 반환 모양은 moveSleep 과 같음. 양도 시리가 적은 것이라 비움.
+ */
+export function reopenFeed(records, sleep, now, feeds) {
+  const out = { patches: [], removes: [], adds: [] };
+  if (sleep.item !== '수면' || sleep.end !== null || !/\(시리\)$/.test(sleep.by || '') || now - sleep.start > 10 * MIN) return out;
+  const mine = records.filter((r) => !r.deleted && r.id !== sleep.id && r.babyId === sleep.babyId && (r.item === '수면' || feeds.includes(r.item)));
+  const feed = mine.find((r) => feeds.includes(r.item) && r.end === sleep.start && r.start < r.end);
+  if (!feed || mine.some((r) => r !== feed && (r.end === null || r.end > feed.end || r.start >= feed.end))) return out;
+  out.patches.push({ id: feed.id, patch: { end: null, ml: null }, before: { end: feed.end, ml: feed.ml ?? null } });
+  return out;
+}
+
+/**
  * 수면의 시간을 직접 고쳤을 때(old → next) 겹치는 수유·다른 수면을 맞추는 방법(순수 함수).
  * 끝이 걸친 수유는 수면에 맞춰 물러남, 수면 안에 다 들어간 수유는 그대로 두고 수면을 나눔.
  * 줄인 쪽은 깨어 있던 시간으로 보고 다른 기록을 안 건드림(원래 겹쳐 있던 수유도 그대로). 1분 안의 겹침은 맞닿은 것으로 봄.

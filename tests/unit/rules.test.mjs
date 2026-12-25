@@ -141,6 +141,21 @@ test('joinSleep: 수유를 지우면 앞뒤 수면을 하나로, 한쪽만 있�
   assert.deepEqual(go([A, f('n', 250, 260)], on), none);
 });
 
+test('reopenFeed: 시리가 수유를 끝내며 시작한 수면을 바로 지우면 그 수유가 다시 진행 중', async () => {
+  const { reopenFeed } = await import('../../app/js/rules.js');
+  const M = 60e3, F = ['분유', '모유', '유축수유'];
+  const r = (id, a, b, x = {}) => ({ id, babyId: 'b1', item: '수면', start: a * M, end: b === null ? null : b * M, ml: null, by: '아빠', deleted: false, ...x });
+  const feed = r('f', 100, 109, { item: '분유', ml: 70 }), z = r('z', 109, null, { by: '아빠(시리)' });
+  const n = (rs, s = z, now = 110) => reopenFeed(rs, s, now * M, F).patches;
+  assert.deepEqual(n([feed, r('A', 10, 100)]), [{ id: 'f', patch: { end: null, ml: null }, before: { end: 109 * M, ml: 70 } }]);
+  assert.deepEqual(n([feed], { ...z, by: '아빠' }), []); // 앱에서 시작한 수면
+  assert.deepEqual(n([feed], z, 120), []); // 한참 뒤에 지움
+  assert.deepEqual(n([feed], { ...z, end: 115 * M }), []); // 이미 끝난 수면
+  assert.deepEqual(n([{ ...feed, start: 109 * M }]), []); // 시리가 새로 적은 수유
+  assert.deepEqual(n([{ ...feed, babyId: 'b2' }]), []);
+  assert.deepEqual(n([feed, r('g', 109.5, null, { item: '모유' })]), []); // 그 사이 다른 수유
+});
+
 test('fitSleep: 수면을 직접 고치면 걸친 수유는 물러나고, 덮은 수유는 빼고 나눔, 줄이면 그대로', async () => {
   const { fitSleep } = await import('../../app/js/rules.js');
   const M = 60e3, F = ['분유', '모유', '유축수유'];

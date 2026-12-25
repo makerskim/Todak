@@ -3,7 +3,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from './pw.mjs';
 import { startServer } from './server.mjs';
-import { api, setupFamily, joinAs, seedBabies, serverRecs, openPhone } from './helpers.mjs';
+import { api, setupFamily, joinAs, seedBabies, serverRecs, openPhone, addRecs } from './helpers.mjs';
 
 const MIN = 60e3;
 const T0 = Date.UTC(2026, 11, 19, 18, 12); // 12월 20일 03:12 한국
@@ -172,6 +172,46 @@ test('수유 뒤 수면: 오늘 탭에서 지난 분유를 추가하면 진행 �
     const shown = await now.innerText();
     assert.match(shown, /4[5-9]분|45:|4[5-9]:/, shown);
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { await srv.close(); }
+});
+
+test('시리 입력 무르기: 앱에서 진행 중인 분유를 시리가 끝낸 뒤 시작된 수면을 지우면 분유가 다시 진행 중, 종료하면 자동으로 수면', async () => {
+  const srv = await startServer();
+  try {
+    const fam = await setupFamily(srv);
+    const [a] = await seedBabies(srv, fam.k, [{ name: '하준', birth: BIRTH }, { name: '서아', sex: '여아', birth: BIRTH }]);
+    await api(srv, 'settings.save', { k: fam.k, settings: { autoSleep: true } });
+    const t = Date.now(); // 시리는 서버 시계로 적으므로 진짜 시각
+    await addRecs(srv, fam.k, [{ babyId: a.id, item: '분유', start: t - 9 * MIN, end: null }]);
+    const { siriKey } = await api(srv, 'siri.key', { k: fam.k });
+    const said = await (await fetch(srv.execUrl, { method: 'POST', body: JSON.stringify({ siri: siriKey, say: '하준 분유 80' }) })).text();
+    assert.equal(said, '하준 분유 80ml 저장, 수면 시작');
+    const { page, ctx, errors } = await openPhone(browser, srv, { k: fam.k, clock: Date.now() });
+    const card = page.locator('.baby').first();
+    const recs = async (item) => (await serverRecs(srv, fam.k)).filter((r) => r.babyId === a.id && r.item === item && !r.deleted);
+    const toast = page.locator('.toast:not(.hide)');
+    const del = async () => {
+      await page.locator('.tabbar button', { hasText: '오늘' }).click();
+      await page.getByRole('button', { name: '목록', exact: true }).click();
+      await page.locator('.tl .it', { has: page.locator('.in', { hasText: '수면' }) }).first().locator('.fg').click();
+      await page.locator('.sheet:not(.closing)').last().getByRole('button', { name: '삭제', exact: true }).click();
+      await page.locator('.sheet.dlg:not(.closing)').getByRole('button', { name: '삭제', exact: true }).click();
+      await toast.locator('.t', { hasText: '분유 다시 진행 중' }).waitFor();
+    };
+    await del();
+    await until(async () => { const [f] = await recs('분유'); return f.end === null && f.ml === null && !(await recs('수면')).length; });
+    // [취소]: 지우기 전으로
+    await toast.getByRole('button', { name: '취소' }).click();
+    await until(async () => { const [f] = await recs('분유'), z = await recs('수면'); return f.ml === 80 && z.length === 1 && f.end === z[0].start; });
+    // 다시 지우고 홈에서 종료 → 수면이 저절로 시작
+    await del();
+    await page.locator('.tabbar button', { hasText: '홈' }).click();
+    await card.locator('.now[data-item="분유"]').getByRole('button', { name: '종료', exact: true }).click();
+    await page.locator('.sheet:not(.closing)').getByRole('button', { name: '저장', exact: true }).click();
+    await until(async () => { const [f] = await recs('분유'), z = await recs('수면'); return f.end !== null && z.length === 1 && z[0].start === f.end && z[0].end === null; });
+    await card.locator('.now[data-item="수면"]').waitFor();
     assert.deepEqual(errors, []);
     await ctx.close();
   } finally { await srv.close(); }
