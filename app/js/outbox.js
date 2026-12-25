@@ -14,7 +14,6 @@ let again = false;
 let failures = 0;
 let timer = null;
 let onNeedPull = null;
-let afterApply = null;
 let onDropped = null;
 let beforeSend = null;
 let held = null;
@@ -44,7 +43,6 @@ export function reset() {
 export const size = () => queue.length;
 export const peek = () => queue.slice();
 export function setOnNeedPull(fn) { onNeedPull = fn; }
-export function setAfterApply(fn) { afterApply = fn; }
 /** 권한이 내려가 보낼 목록을 버렸을 때 부를 함수(n개) */
 export function setOnDropped(fn) { onDropped = fn; }
 /** 기록보다 먼저 보낼 것(새 버튼 목록): 다 보냈으면 true. 못 보냈으면 기록도 조금 뒤 다시(새 버튼 기록이 bad_item으로 지워지지 않게) */
@@ -185,7 +183,6 @@ async function run(max) {
     queue = queue.filter((op) => !done.has(op.opId));
     persist();
     if (store.releaseHeld(touches)) store.changed();
-    if (afterApply) afterApply();
     if (retry || !done.size) { failures++; scheduleRetry(); return; }
   }
   if (needPull && onNeedPull) Promise.resolve(onNeedPull()).catch(() => {});

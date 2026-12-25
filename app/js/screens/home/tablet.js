@@ -1,11 +1,10 @@
-// 태블릿 홈(9판 14.1·14.3, 시안 design/9판.html): 아기마다 큰 칸 — 프로필, 큰 진행 중·최근 기록 칸, 오늘 합계, 정사각 타일 8개(마지막 기록 한 줄 포함).
+// 태블릿 홈(9판 14.1·14.3, 시안 design/9판.html): 아기마다 큰 칸 — 프로필, 큰 진행 중·최근 기록 칸, 정사각 타일 8개(마지막 기록 한 줄 포함).
 // 배치 숫자는 layout.js가 정하고, 여기서는 그 숫자로 DOM을 만든다. 눌렀을 때 동작은 휴대폰 카드와 같은 on.*.
 import * as store from '../../store.js';
 import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
-import { hm, clock, dPlus, milestone, durText, relDay, md, ago, dayStart } from '../../time.js';
-import { daySummary } from '../../stats.js';
-import { babyVars, photoAva, liveOf, doneText, doneLines, pooText, button, MIN } from './common.js';
+import { hm, clock, dPlus, milestone, durText, relDay, md, ago } from '../../time.js';
+import { babyVars, photoAva, liveOf, doneLines, pooText, button, MIN } from './common.js';
 import { homeButtons, itemOf, isTimedItem } from './buttons.js';
 import { plan, sizes, tsize } from './layout.js';
 
@@ -50,13 +49,6 @@ function tile(baby, btn, mine, ctx, S) {
   return h('button', { type: 'button', class: 'tl8 tap' + (t.on ? ' on' : ''), 'data-item': itemOf(btn), disabled: !editable, onclick: () => on.tap(baby, btn) },
     h('span', { class: 'ab', html: icon(btn.icon) }), h('b', {}, btn.name),
     h('span', { class: 'v' + (t.txt && v ? ' txt' : '') + (t.hot ? ' hot' : '') }, v), h('span', { class: 'w' }, w));
-}
-
-function totals(baby, recs, now, mode = '') {
-  return null; // 오늘 합계는 홈에서 뺌(오늘 탭에 있음)
-  const s = daySummary(recs, baby.id, dayStart(now), now);
-  const rows = [['수유', String(s.feedMl), 'ml'], ['수면', s.sleepMin ? durText(s.sleepMin) : '0분', ''], ['기저귀', String(s.diapers), '회']];
-  return h('div', { class: 'sm3 ' + mode }, rows.map(([a, b, u]) => h('div', {}, h('small', {}, `오늘 ${a}`), h('b', { class: 'num' }, b, u ? h('em', {}, u) : null))));
 }
 
 function profile(baby, ctx, S, o = {}) {
@@ -107,22 +99,21 @@ const latestDone = (mine) => mine.filter((r) => !(r.end === null && isTimedItem(
 function card(baby, recs, ctx, S, L) {
   const mine = recs.filter((r) => r.babyId === baby.id);
   const live = liveOf(baby.id);
-  const tiles = h('div', { class: 'tiles' + (L.shape === 'strip' && L.showSum ? ' fill' : '') }, homeButtons().map((b) => tile(baby, b, mine, ctx, S)));
+  const tiles = h('div', { class: 'tiles' }, homeButtons().map((b) => tile(baby, b, mine, ctx, S)));
   const last = latestDone(mine);
   const lv = () => liveBlock(baby, live, last, ctx, S, L);
   let inner;
-  if (L.shape === 'stack') inner = h('div', { class: 'cin' }, profile(baby, ctx, S, S.bigProf ? { big: true, h: L.prof } : { h: L.prof }), L.showSum ? totals(baby, recs, ctx.now, L.n === 1 ? 'tall' : '') : null, lv(), tiles);
+  if (L.shape === 'stack') inner = h('div', { class: 'cin' }, profile(baby, ctx, S, S.bigProf ? { big: true, h: L.prof } : { h: L.prof }), lv(), tiles);
   else if (L.shape === 'strip') {
     inner = h('div', { class: 'cin' }, h('div', { class: 'strip', style: `height:${L.liveH}px;flex:none` },
-      profile(baby, ctx, S, { short: L.sw < 300 }), lv()),
-      L.showSum ? totals(baby, recs, ctx.now) : null, tiles);
+      profile(baby, ctx, S, { short: L.sw < 300 }), lv()), tiles);
   } else if (L.shape === 'side' && L.leftMode === 'wide') {
-    inner = h('div', { class: 'cin side' }, h('div', { class: 'colL', style: '--sw:240px' }, profile(baby, ctx, S), totals(baby, recs, ctx.now, 'rows')), h('div', { class: 'colM' }, lv()), tiles);
+    inner = h('div', { class: 'cin side' }, h('div', { class: 'colL', style: '--sw:240px' }, profile(baby, ctx, S)), h('div', { class: 'colM' }, lv()), tiles);
   } else if (L.shape === 'side') {
     inner = h('div', { class: 'cin side' }, h('div', { class: 'colL' }, profile(baby, ctx, S, { short: L.sw < 300 }), lv()),
-      h('div', { class: 'colR' }, L.sumPos === 'right' ? totals(baby, recs, ctx.now) : null, tiles));
+      h('div', { class: 'colR' }, tiles));
   } else {
-    inner = h('div', { class: 'cin side' }, h('div', { class: 'colL' }, profile(baby, ctx, S, { big: true, h: L.prof }), totals(baby, recs, ctx.now, 'rows')),
+    inner = h('div', { class: 'cin side' }, h('div', { class: 'colL' }, profile(baby, ctx, S, { big: true, h: L.prof })),
       h('div', { class: 'colR' }, lv(), tiles));
   }
   return h('div', { class: 'tcard' + (live.length ? ' live' : ''), 'data-baby': baby.id, style: babyVars(baby) }, inner);

@@ -83,23 +83,6 @@
 .cmpct .lv.inline .btn{min-width:72px;height:44px;padding:0 14px}
 .cmpct .lv.inline.cp .btn{height:40px}
 .cmpct .pf{gap:10px}
-/* 오늘 합계 */
-.sm3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--g);flex:none}
-.sm3 div{border-radius:16px;background:var(--well);padding:10px 12px;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;height:var(--sh,64px)}
-.sm3 small{font-size:16px;font-weight:600;color:var(--sub);white-space:nowrap}
-.sm3 b{font-size:23px;font-weight:700;white-space:nowrap;letter-spacing:-.02em}
-.sm3 b em{font-style:normal;font-size:15px;font-weight:600;color:var(--sub);margin-left:3px;letter-spacing:0}
-.sm3.col{grid-template-columns:1fr;flex:1}
-.sm3.col div{height:auto;padding:16px 20px;gap:6px}
-.sm3.col small,.sm3.tall small{font-size:17px}
-.sm3.col b,.sm3.tall b{font-size:34px}
-.sm3.col b em,.sm3.tall b em{font-size:15px}
-.sm3.tall div{height:112px;padding:16px 20px;gap:6px}
-.sm3.rows{grid-template-columns:1fr;flex:1;gap:0;background:var(--well);border-radius:16px;padding:4px 14px}
-.sm3.rows div{height:auto;flex-direction:row;justify-content:space-between;align-items:center;background:none;border-radius:0;padding:0;border-bottom:1px solid var(--line)}
-.sm3.rows div:last-child{border-bottom:0}
-.sm3.rows b{font-size:24px}
-.sm3.rows small{font-size:17px}
 /* 정사각 타일 */
 .tiles{display:grid;grid-template-columns:repeat(4,var(--t));grid-auto-rows:var(--th,var(--t));gap:var(--g);flex:none;justify-content:center}
 .tl8{border-radius:var(--tr,20px);background:var(--well);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-width:0;padding:var(--tp,8px);cursor:pointer;transition:transform .15s ease}
@@ -175,7 +158,6 @@
 .pf.big{gap:16px}
 .pf.big .bsub{font-size:18px;margin-top:8px}
 .pf.big .bsub b{font-size:23px}
-.tiles.fill{grid-template-columns:repeat(4,minmax(0,1fr))}
 /* D+·백일 더 크게 */
 .pf .bsub{font-size:19px;gap:14px}
 .pf .bsub b{font-size:26px}
