@@ -5,13 +5,13 @@ import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { hm, clock, dPlus, milestone, durText, relDay, md, ago, dayStart } from '../../time.js';
 import { daySummary } from '../../stats.js';
-import { babyVars, photoAva, liveOf, doneText, doneLines, pooText, button, MIN } from './common.js';
+import { babyVars, photoAva, liveOf, doneText, doneLines, button, MIN } from './common.js';
 import { homeButtons, itemOf, isTimedItem } from './buttons.js';
 import { plan, sizes, tsize } from './layout.js';
 
 const num = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
-/** 지난 시간 또는 어제·날짜: 오늘이면 "1시간 전", 아니면 "어제" "12월 18일" */
-const whenText = (ms, now) => (relDay(ms, now) === '오늘' ? (now - ms < MIN ? '방금' : ago(now - ms)) : relDay(ms, now) === '어제' ? '어제' : md(ms));
+/** 지난 시간 또는 어제·날짜: 12시간 안(자정을 넘겨도)이나 오늘이면 "1시간 전", 아니면 "어제" "12월 18일" */
+const whenText = (ms, now) => (relDay(ms, now) === '오늘' || now - ms < 12 * 60 * MIN ? (now - ms < MIN ? '방금' : ago(now - ms)) : relDay(ms, now) === '어제' ? '어제' : md(ms));
 /** 시각 표시: 오늘이면 "19:30", 아니면 "어제 21:40" "12월 18일" */
 const stamp = (ms, now, withTime = true) => { const d = relDay(ms, now); return d === '오늘' ? hm(ms) : d === '어제' ? (withTime ? `어제 ${hm(ms)}` : '어제') : md(ms); };
 
@@ -28,11 +28,8 @@ export function tileInfo(btn, mine, now) {
   }
   const r = rs.sort((a, b) => b.start - a.start)[0];
   if (!r) return none;
-  if (btn.id === '소변' || (!btn.base && btn.kind === 'once')) {
-    const n = rs.filter((x) => relDay(x.start, now) === '오늘').length;
-    return { v: `오늘 ${n}회`, w: whenText(r.start, now) + (btn.id === '소변' && r.poo ? ` · ${pooText(r.poo)}` : '') };
-  }
-  if (btn.id === '대변') return { v: r.poo ? pooText(r.poo) : '', w: whenText(r.start, now) };
+  // 소변·대변·새 한 번 버튼: 마지막에 한 시각과 얼마나 지났는지만(오늘 횟수·상태는 오늘 탭에)
+  if (btn.kind === 'once') return { v: hm(r.start), w: whenText(r.start, now) };
   if (btn.kind === 'value') {
     const v = num(r.value);
     if (btn.id === '체온' && v !== null) return { v: `${v.toFixed(1)}도`, w: stamp(r.start, now, true), hot: Number(v.toFixed(1)) >= 38 };
