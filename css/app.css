@@ -499,7 +499,7 @@ a.cta{text-decoration:none}
 .it .fg.c5,.c5{display:grid;grid-template-columns:var(--nmw,34px) 84px 40px 40px minmax(0,1fr);column-gap:6px;align-items:center}
 .lh5{font-size:13px;font-weight:600;color:var(--sub);padding:0 14px 8px 18px}
 .lh5 span:last-child{text-align:right}
-.c5 .nm{font-size:14px;font-weight:700;color:var(--cink);white-space:normal;word-break:break-all;line-height:1.2;min-width:0}
+.c5 .nm{text-wrap:balance;font-size:14px;font-weight:700;color:var(--cink);white-space:normal;word-break:break-all;line-height:1.2;min-width:0}
 .c5 .itm{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:600;white-space:nowrap;min-width:0}
 .c5 .itm .in{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .c5 .itm .ic{width:24px;height:24px;border-radius:8px;background:var(--tint);color:var(--cink);display:grid;place-items:center;flex:none}
@@ -938,3 +938,5 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible{outline:3px sol
 /* 넓은 목록: 시작과 종료 시각 사이를 띄움 */
 @media (min-width:400px){.tbody:not(.one) .it .fg.c5,.tbody:not(.one) .c5{column-gap:10px}}
 @media (min-width:768px){.it .fg.c5,.c5{column-gap:14px}}
+.sum .r b.dp small.ln2 span{display:block;font-weight:500;white-space:nowrap}
+.sum.many .r.h b,.tbl.many .r.h b{text-wrap:balance;word-break:break-all}

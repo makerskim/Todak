@@ -12,7 +12,7 @@
   --b3:#1F9D6B; --b3-solid:#177A53; --b3-tint:#E4F3ED; --b3-ink:#146B49;
   --b4:#C2458A; --b4-solid:#C2458A; --b4-tint:#F8E9F1; --b4-ink:#A03D75;
   --b5:#8A6A3D; --b5-solid:#8A6A3D; --b5-tint:#F1EDE8; --b5-ink:#735A37;
-  --now:#E5484D; --del:#D93036; --del-ink:#D93036; --up:#16794A;
+  --now:#E5484D; --del:#D93036; --del-ink:#C8262C; --up:#16794A;
   --sans:"Pretendard",-apple-system,"Apple SD Gothic Neo",sans-serif;
   --lift:0 1px 2px rgba(25,27,32,.04),0 4px 16px -6px rgba(25,27,32,.08);
 }

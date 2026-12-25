@@ -216,12 +216,20 @@
 /* 좁은 진행·최근 칸(세로 태블릿 아기 3명 등): 글자 위, 버튼 아래(겹치지 않게) */
 .tcard .lv.r2.stk{flex-direction:column;align-items:flex-start;justify-content:center;gap:10px}
 .tcard .lv.r2.stk .btn{align-self:flex-start}
+/* "290ml · 35분"도 마찬가지로 자리가 모자라면 시간이 통째로 빠짐 */
+.tcard .lv.done.r2 .lh .tm.pts{white-space:normal;height:1.2em}
+.tcard .lv.done.r2 .lh .tm.pts span{display:inline-block;white-space:pre;vertical-align:top;font-weight:inherit}
+/* 최근 기록의 "(16분 전)": 자리가 모자라면 중간에서 잘리지 않고 통째로 빠짐 */
+.tcard .lv.done.r2:not(.stk) .when{white-space:normal;height:1.3em}
+.tcard .lv.done.r2:not(.stk) .when span{display:inline-block;white-space:pre;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
 .tcard .lv.r2.stk .when{white-space:normal}
 /* 넓은 화면 왼쪽 프로필 칸: 백일 글자가 옆 칸으로 넘지 않게 줄바꿈 */
 .cin.side>.colL .pf .bsub{flex-wrap:wrap;row-gap:4px}
 .cin.side>.colL .pf>div{min-width:0}
 /* 진행 시간이 1시간을 넘어 길어져도(11:23:41) 버튼 옆에서 안 잘리게 글자를 칸 너비에 맞춤 */
 .tcard .lv.r2.lvh:not(.done) .l{container-type:inline-size}
+.tcard .lv.done.r2.lvh:not(.stk) .l{container-type:inline-size}
+.tcard .lv.done.r2.lvh:not(.stk) .lh{font-size:min(clamp(22px,calc(var(--tz) * .7),40px),12.5cqi)}
 .tcard .lv.r2.lvh.stk:not(.done) .l{width:100%;flex:none}
 .tcard .lv.r2.lvh:not(.done) .lh{font-size:min(clamp(32px,calc(var(--tz) * .95),52px),13.8cqi)}
 .tcard .lv.r2.inline:not(.done) .lh{font-size:min(clamp(17px,calc(var(--tz) * .85),30px),13.8cqi)}
@@ -230,6 +238,9 @@
   .tcard .lv.r2.inline:not(.done) .lh{flex-wrap:wrap;row-gap:2px;font-size:20px}
   .tcard .lv.r2.inline:not(.done) .lh .tm:not(.idle){flex:0 0 100%;font-size:min(1em,21.5cqi)}
   .tcard .lv.r2.inline:not(.done) .when{display:none}
+  .tcard .lv.done.r2.inline .lh{flex-wrap:wrap;row-gap:2px}
+  .tcard .lv.done.r2.inline .lh .tm:not(.idle){flex:0 0 100%;font-size:min(1em,19cqi)}
+  .tcard .lv.done.r2.inline .when{display:none}
 }
 /* 사진 둘레 선까지 아래 칸의 왼쪽 끝과 맞춤 */
 .tpg[data-shape="stack"] .pf:not(.big),.tpg[data-shape="strip"] .pf{padding-left:6px}
