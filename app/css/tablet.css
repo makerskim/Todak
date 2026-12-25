@@ -218,3 +218,13 @@
 /* 넓은 화면 왼쪽 프로필 칸: 백일 글자가 옆 칸으로 넘지 않게 줄바꿈 */
 .cin.side>.colL .pf .bsub{flex-wrap:wrap;row-gap:4px}
 .cin.side>.colL .pf>div{min-width:0}
+/* 진행 시간이 1시간을 넘어 길어져도(11:23:41) 버튼 옆에서 안 잘리게 글자를 칸 너비에 맞춤 */
+.tcard .lv.r2.lvh:not(.done) .l{container-type:inline-size}
+.tcard .lv.r2.lvh.stk:not(.done) .l{width:100%;flex:none}
+.tcard .lv.r2.lvh:not(.done) .lh{font-size:min(clamp(22px,calc(var(--tz) * .7),40px),10.4cqi)}
+/* 아주 좁은 칸(세로 태블릿 아기 3·4명): 항목 아래 줄에 진행 시간, 시작 시각은 타일에 있어 뺌 */
+@container (max-width:178px){
+  .tcard .lv.r2.inline:not(.done) .lh{flex-wrap:wrap;row-gap:2px}
+  .tcard .lv.r2.inline:not(.done) .lh .tm:not(.idle){flex:0 0 100%;font-size:min(24px,21.5cqi)}
+  .tcard .lv.r2.inline:not(.done) .when{display:none}
+}

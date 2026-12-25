@@ -155,7 +155,7 @@ test('홈: 돌리면 다시 맞춤(세로 ↔ 가로, 칸 모양이 바뀜), 자
       await tile.click();
       await page.locator('.sheet [data-size="소"]').click(); // 양 고르기 창
       await page.locator('.toast:not(.hide) .t', { hasText: '서아 소변 저장' }).waitFor();
-      await page.waitForFunction(() => /오늘 1회/.test(document.querySelector('.tcard:nth-child(2) .tl8[data-item="소변"]').textContent));
+      await page.waitForFunction(() => /\d\d:\d\d방금/.test(document.querySelector('.tcard:nth-child(2) .tl8[data-item="소변"]').textContent));
       const t = await page.locator('.toast:not(.hide)').boundingBox();
       assert.ok(t.width <= 560.5 && Math.abs((t.x + t.width / 2) - 590) < 2, `알림 가운데 ${JSON.stringify(t)}`);
     } finally { await ctx.close(); }
@@ -355,6 +355,24 @@ test('보기 권한 태블릿: 타일은 눌리지 않지만 마지막 기록 �
   await srv.close();
 });
 
+test('진행 시간이 10시간을 넘어도 잘리지 않음', async () => {
+  const { srv, fam, babies } = await boot(3);
+  await addRecs(srv, fam.k, [
+    { babyId: babies[1].id, item: '분유', start: NOW - (11 * 60 + 23) * MIN, end: null },
+    { babyId: babies[2].id, item: '수면', start: NOW - (13 * 60 + 51) * MIN, end: null },
+    { babyId: babies[2].id, item: '소변', start: NOW - 2 * 60 * MIN },
+  ]);
+  try {
+    for (const [w, h] of [[1024, 768], [768, 1024], [800, 1280], [1180, 820]]) {
+      const { ctx, page } = await tablet(srv, fam, w, h);
+      await page.waitForFunction(() => document.querySelectorAll('.tcard .lv:not(.done) .tm').length >= 3);
+      const cut = await page.locator('.lv:not(.done) .tm').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+      assert.deepEqual(cut, [], `${w}x${h}`);
+      await ctx.close();
+    }
+  } finally { await srv.close(); }
+});
+
 test('타일 안 글: 마지막 기록 한 줄, 38.0도 이상은 경고 색, 진행 중·기록 없음, 누르면 같은 창', async () => {
   const { srv, fam, babies } = await boot(2);
   await addRecs(srv, fam.k, [
@@ -372,10 +390,11 @@ test('타일 안 글: 마지막 기록 한 줄, 38.0도 이상은 경고 색, �
       const card = (name) => page.locator('.tcard', { has: page.locator('.bn', { hasText: new RegExp(`^${name}$`) }) });
       const tile = (name, item) => card(name).locator(`.tl8[data-item="${item}"]`);
       const lines = async (name, item) => (await tile(name, item).innerText()).split('\n').map((x) => x.trim()).filter(Boolean);
+      const at = (min) => new Date(NOW - min * MIN + 9 * 3600e3).toISOString().slice(11, 16); // 마지막에 한 시각
       assert.deepEqual(await lines('하준', '분유'), ['분유', '120ml', '2시간 40분 전']);
       assert.deepEqual(await lines('하준', '수면'), ['수면', '진행 중', '21:05 시작']);
-      assert.deepEqual(await lines('하준', '소변'), ['소변', '오늘 2회', '40분 전']);
-      assert.deepEqual(await lines('하준', '대변'), ['대변', '노랑 · 보통', '5시간 전']);
+      assert.deepEqual(await lines('하준', '소변'), ['소변', at(40), '40분 전']);
+      assert.deepEqual(await lines('하준', '대변'), ['대변', at(300), '5시간 전']);
       assert.deepEqual(await lines('하준', '체온'), ['체온', '37.2도', '19:30']);
       assert.deepEqual(await lines('하준', '체중'), ['체중', '5.24kg', '12월 18일']);
       assert.deepEqual(await lines('하준', '특이사항'), ['특이사항', '밤에 기침 3번, 열 37.5도', '어제 21:40']);
