@@ -155,7 +155,7 @@ test('홈: 돌리면 다시 맞춤(세로 ↔ 가로, 칸 모양이 바뀜), 자
       await tile.click();
       await page.locator('.sheet [data-size="소"]').click(); // 양 고르기 창
       await page.locator('.toast:not(.hide) .t', { hasText: '서아 소변 저장' }).waitFor();
-      await page.waitForFunction(() => /\d\d:\d\d방금/.test(document.querySelector('.tcard:nth-child(2) .tl8[data-item="소변"]').textContent));
+      await page.waitForFunction(() => /양 소방금/.test(document.querySelector('.tcard:nth-child(2) .tl8[data-item="소변"]').textContent));
       const t = await page.locator('.toast:not(.hide)').boundingBox();
       assert.ok(t.width <= 560.5 && Math.abs((t.x + t.width / 2) - 590) < 2, `알림 가운데 ${JSON.stringify(t)}`);
     } finally { await ctx.close(); }
@@ -379,8 +379,8 @@ test('타일 안 글: 마지막 기록 한 줄, 38.0도 이상은 경고 색, �
     { babyId: babies[1].id, item: '체온', start: K('2026-12-20T20:30'), value: 38.4 },
     { babyId: babies[0].id, item: '체중', start: K('2026-12-18T10:00'), value: 5.24 },
     { babyId: babies[0].id, item: '분유', start: NOW - 3 * 60 * MIN, end: NOW - 160 * MIN, ml: 120 },
-    { babyId: babies[0].id, item: '대변', start: NOW - 5 * 60 * MIN, poo: '노랑/보통' },
-    { babyId: babies[0].id, item: '소변', start: NOW - 40 * MIN },
+    { babyId: babies[0].id, item: '대변', start: NOW - 5 * 60 * MIN, poo: '소/노랑/보통' },
+    { babyId: babies[0].id, item: '소변', start: NOW - 40 * MIN, poo: '중' },
     { babyId: babies[0].id, item: '소변', start: NOW - 100 * MIN },
   ]);
   try {
@@ -390,11 +390,10 @@ test('타일 안 글: 마지막 기록 한 줄, 38.0도 이상은 경고 색, �
       const card = (name) => page.locator('.tcard', { has: page.locator('.bn', { hasText: new RegExp(`^${name}$`) }) });
       const tile = (name, item) => card(name).locator(`.tl8[data-item="${item}"]`);
       const lines = async (name, item) => (await tile(name, item).innerText()).split('\n').map((x) => x.trim()).filter(Boolean);
-      const at = (min) => new Date(NOW - min * MIN + 9 * 3600e3).toISOString().slice(11, 16); // 마지막에 한 시각
       assert.deepEqual(await lines('하준', '분유'), ['분유', '120ml', '2시간 40분 전']);
       assert.deepEqual(await lines('하준', '수면'), ['수면', '진행 중', '21:05 시작']);
-      assert.deepEqual(await lines('하준', '소변'), ['소변', at(40), '40분 전']);
-      assert.deepEqual(await lines('하준', '대변'), ['대변', at(300), '5시간 전']);
+      assert.deepEqual(await lines('하준', '소변'), ['소변', '양 중', '40분 전']);
+      assert.deepEqual(await lines('하준', '대변'), ['대변', '소 · 노랑 · 보통', '5시간 전']);
       assert.deepEqual(await lines('하준', '체온'), ['체온', '37.2도', '19:30']);
       assert.deepEqual(await lines('하준', '체중'), ['체중', '5.24kg', '12월 18일']);
       assert.deepEqual(await lines('하준', '특이사항'), ['특이사항', '밤에 기침 3번, 열 37.5도', '어제 21:40']);

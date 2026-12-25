@@ -5,7 +5,7 @@ import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { hm, clock, dPlus, milestone, durText, relDay, md, ago, dayStart } from '../../time.js';
 import { daySummary } from '../../stats.js';
-import { babyVars, photoAva, liveOf, doneText, doneLines, button, MIN } from './common.js';
+import { babyVars, photoAva, liveOf, doneText, doneLines, pooText, button, MIN } from './common.js';
 import { homeButtons, itemOf, isTimedItem } from './buttons.js';
 import { plan, sizes, tsize } from './layout.js';
 
@@ -15,6 +15,8 @@ const whenText = (ms, now) => (relDay(ms, now) === '오늘' || now - ms < 12 * 6
 /** 시각 표시: 오늘이면 "19:30", 아니면 "어제 21:40" "12월 18일" */
 const stamp = (ms, now, withTime = true) => { const d = relDay(ms, now); return d === '오늘' ? hm(ms) : d === '어제' ? (withTime ? `어제 ${hm(ms)}` : '어제') : md(ms); };
 
+/** 좁은 타일용 내용: 양만 있으면 "양 중", 색·상태도 있으면 "소 · 노랑 · 보통" */
+const pooTile = (poo) => { const p = String(poo || '').split('/').filter(Boolean); return p.length > 1 ? p.join(' · ') : pooText(poo); };
 /** 타일 하나의 안쪽 글: {on, v: 굵은 글, w: 작은 글, hot, txt} (기록이 없으면 w만 "기록 없음") */
 export function tileInfo(btn, mine, now) {
   const rs = mine.filter((r) => r.item === itemOf(btn));
@@ -28,8 +30,8 @@ export function tileInfo(btn, mine, now) {
   }
   const r = rs.sort((a, b) => b.start - a.start)[0];
   if (!r) return none;
-  // 소변·대변·새 한 번 버튼: 마지막에 한 시각과 얼마나 지났는지만(오늘 횟수·상태는 오늘 탭에)
-  if (btn.kind === 'once') return { v: hm(r.start), w: whenText(r.start, now) };
+  // 소변·대변: 마지막 기록의 내용(양 · 색 · 상태)과 지난 시간. 내용 없이 저장했거나 새 한 번 버튼이면 지난 시간만
+  if (btn.kind === 'once') return { v: pooTile(r.poo), w: whenText(r.start, now) };
   if (btn.kind === 'value') {
     const v = num(r.value);
     if (btn.id === '체온' && v !== null) return { v: `${v.toFixed(1)}도`, w: stamp(r.start, now, true), hot: Number(v.toFixed(1)) >= 38 };
