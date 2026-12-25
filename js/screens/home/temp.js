@@ -5,7 +5,6 @@ import { mine } from './common.js';
 import { tempSheet, TEMP } from './sheets.js';
 import { saved } from './more.js';
 
-export const FEVER = 38.0;
 /** 가장 최근 체온 기록(며칠 전이어도) */
 export const lastTemp = (babyId) => mine(babyId).filter((r) => r.item === '체온' && Number.isFinite(Number(r.value)))
   .sort((a, b) => b.start - a.start)[0] || null;

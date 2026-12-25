@@ -716,15 +716,6 @@ a.cta{text-decoration:none}
 @media (max-width:340px){.pg.solo .acts8 .a8{font-size:15px}.pg.solo .acts8 .a8 svg{width:28px;height:28px}}
 
 /* 오늘 합계 3칸(수유·수면·기저귀): 사진·이름 아래, 숫자는 크게 */
-.sum3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:8px;margin-top:14px}
-.sum3 div{border-radius:16px;background:var(--well);padding:10px 12px;min-width:0;display:flex;flex-direction:column;gap:2px}
-.sum3 small{font-size:15px;font-weight:600;color:var(--sub);white-space:nowrap}
-.sum3 b{font-size:clamp(16px,5vw,21px);font-weight:700;letter-spacing:-.02em;white-space:nowrap;line-height:1.25}
-.sum3 b em{font-style:normal;font-size:14px;font-weight:600;color:var(--sub);margin-left:3px;letter-spacing:0}
-@media (max-width:350px){.sum3{gap:6px}.sum3 div{padding:8px 8px}.sum3 small{font-size:13px}.sum3 b{font-size:15px}.sum3 b em{font-size:12px}}
-.pg.solo .sum3{margin-top:16px}
-.pg.solo .sum3 div{justify-content:center;min-height:clamp(64px,10dvh,104px);padding:12px 14px}
-.pg.solo .sum3 b{font-size:clamp(16px,5.4vw,24px)}
 /* 최근 기록 띠: 항목·시각·걸린 시간 같은 크기, 항목과 걸린 시간만 굵게 */
 .baby .now.done .l{align-items:baseline}
 .baby .now.done .lab,.baby .now.done .val{font-size:18px;line-height:1.3}

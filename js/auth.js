@@ -173,4 +173,3 @@ export async function useConnectCode(code) {
   return afterLogin(res);
 }
 
-export const isStandalone = () => navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches);

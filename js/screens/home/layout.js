@@ -66,7 +66,7 @@ export function plan(n, W, H, o = {}) {
   const ig = cp < 20 ? 12 : 16;
   let fixedH = false;
   let th = 0; // 타일 높이(0이면 정사각)
-  let g = 12, t, sw = 0, cwid, liveH, sumH = n <= 2 ? 80 : 64, prof = 56, showSum = false, sumPos = '', leftMode = '';
+  let g = 12, t, sw = 0, cwid, liveH, prof = 56, leftMode = '';
   const fit = (w, h) => Math.floor(Math.min((w - 3 * g) / 4, (h - (tr - 1) * g) / tr));
   const tilesH = () => tr * t + (tr - 1) * g;
   const liveMin = k * LIVE_MIN + (k - 1) * 8; // 타일이 세 줄 이상일 때 진행 칸에 남길 높이
@@ -75,7 +75,7 @@ export function plan(n, W, H, o = {}) {
     t = Math.min(TILE_MAX, fit(iw, tr > 2 ? ih - prof - ig * 2 - liveMin - 0 : ih - prof - ig * 2 - liveMin));
     const rest = ih - prof - tilesH() - ig * 2;
     // 오늘 합계는 홈에서 뺌(오늘 탭에 있음)
-    liveH = rest - (showSum ? sumH + ig : 0);
+    liveH = rest;
     const cap = Math.max(LIVE_CAP, k * LIVE_MIN + (k - 1) * 8);
     if (liveH > cap) { const more = n >= 2 ? Math.min(PROF_GROW, Math.round((liveH - cap) / 2)) : W < 1200 ? liveH - cap : Math.min(PROF_GROW, liveH - cap); prof += more; liveH -= more; } // 2명: 남는 높이를 사진 칸·기록 칸에 반씩(사진 옆 빈 띠 줄임) // 태블릿: 남는 높이는 모두 프로필로
     cwid = 4 * t + 3 * g;
@@ -93,18 +93,16 @@ export function plan(n, W, H, o = {}) {
     liveH = stripH; sw = cwid < 560 ? 160 : 260;
   } else if (shape === 'side') {
     if (ih < 200) g = 8;
-    t = Math.min(TILE_MAX, fit(9999, ih - (showSum ? sumH + ig : 0)));
+    t = Math.min(TILE_MAX, fit(9999, ih));
     t = Math.min(t, Math.floor((iw - ig - SIDE_MIN - 3 * g) / 4)); // 왼쪽(사진·진행 칸) 폭은 최소 SIDE_MIN
     const R = 4 * t + 3 * g; sw = iw - R - ig; cwid = iw;
     leftMode = sw >= 560 ? 'wide' : 'tall';
     if (leftMode === 'tall') prof = Math.max(56, Math.min(96, Math.floor((ih - ig) * 0.4), ih - ig - liveMin));
-    sumPos = '';
     liveH = leftMode === 'wide' ? ih : ih - prof - ig;
   } else { // side1: 오른쪽 = 한 줄 진행 칸 + 타일, 왼쪽 = 큰 프로필. 칸 높이는 오른쪽 내용만큼(화면 가운데)
     sw = W >= 1200 ? 360 : 320;
     liveH = k * LIVE_ROW + (k - 1) * 8;
     t = Math.min(TILE_MAX, fit(iw - sw - ig, ih - ig - liveH));
-    sumPos = '';
     cwid = sw + ig + 4 * t + 3 * g;
     const need = Math.max(liveH + ig + tilesH(), 320);
     prof = need - ig - 150;
@@ -128,7 +126,7 @@ export function plan(n, W, H, o = {}) {
     // (태블릿·거의 꽉 찬 폭은 반올림 차이로 몇 px 모자라지 않게 그대로 꽉)
     const fit = cols * (cwid + cp * 2) + (cols - 1) * cg;
     const usedW = W < 1200 || fit > AW - 16 ? AW : Math.min(AW, fit);
-    return { n, k, tr, land, op, top, tab, cg, ob, cols, rows, shape, cw, ch, cp, iw, ih, ig, g, t, th: th || t, sw, cwid, liveH, sumH, prof, showSum, sumPos, leftMode, scroll, AH, usedW, fixedH, ...o };
+    return { n, k, tr, land, op, top, tab, cg, ob, cols, rows, shape, cw, ch, cp, iw, ih, ig, g, t, th: th || t, sw, cwid, liveH, prof, leftMode, scroll, AH, usedW, fixedH, ...o };
   }
 }
 

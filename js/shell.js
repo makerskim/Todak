@@ -26,7 +26,6 @@ export function playScreen() {
   playTimer = setTimeout(() => root.classList.remove('play'), 1800);
 }
 
-export const currentView = () => shown && shown.name;
 
 function drawTabs() {
   const nav = document.getElementById('tabbar');
