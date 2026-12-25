@@ -5,7 +5,7 @@
 // 코드를 바꾼 뒤에는 배포 관리 → 수정 → 새 버전을 눌러야 주소가 그대로 유지됩니다.
 const KAKAO_REST_KEY = '';
 const KAKAO_CLIENT_SECRET = '';
-const SERVER_VERSION = 'e098c51332';
+const SERVER_VERSION = '59df1d9007';
 
 // ---- table.gs ----
 // 구글 시트를 표처럼 다루는 도구. 앱스 스크립트(V8)에서 그대로 돌아간다: 모듈 문법 없음.
@@ -1095,9 +1095,92 @@ function siriSleepAfterFeed_(babyId, by, now) {
   return ', 수면 시작';
 }
 
+// "삭제해 줘" · "방금 거 취소" · "시영 분유 지워 줘" → {baby, item}(말하지 않은 것은 null). 지우라는 말이 아니면 null, 모르는 이름·항목이 섞였으면 {bad:true}
+function siriUndoSay_(say, babies, buttons) {
+  const m = stripSpace_(say).match(/^(.*?)(?:취소|삭제|지워|지우기|지울래|없애|되돌려|되돌리기)(?:해|하기|할래)?(?:줘|줘요|주세요|요)?$/);
+  if (!m) return null;
+  const custom = siriCustom_(buttons);
+  let t = m[1].replace(/^(?:방금|마지막|아까)(?:에)?/, '');
+  const cut = function (s) { return s.replace(/(?:기록)?(?:한거|한것|거|것|꺼|건|기록)?(?:을|를)?$/, ''); };
+  let baby = null, len = 0;
+  (babies || []).forEach(function (b) {
+    if (b.hidden) return;
+    const full = stripSpace_(b.name);
+    [full].concat(/^[가-힣]{3}$/.test(full) ? [full.slice(1)] : []).forEach(function (n) {
+      if (n && n.length > len && t.indexOf(n) === 0) { baby = b; len = n.length; }
+    });
+  });
+  t = t.slice(len);
+  const recent = function (s) { return s.replace(/^(?:방금|마지막|아까)(?:에)?/, ''); };
+  const itemOf = function (s) {
+    if (SIRI_ITEMS.indexOf(s) >= 0 || custom[s]) return s;
+    return siriFeedMl_(s) !== null ? '분유' : null;
+  };
+  // "시영 분유", "시영이 분유", "시영 방금 분유 기록을" 모두 되게: 덧붙은 말을 뗀 것까지 차례로 맞춰 봄
+  const tries = [t, recent(t)].concat(baby && t.charAt(0) === '이' ? [t.slice(1), recent(t.slice(1))] : []);
+  const all = tries.concat(tries.map(cut));
+  const item = all.map(itemOf).filter(Boolean)[0] || null;
+  if (!item && all.indexOf('') < 0) return { bad: true };
+  return { baby: baby, item: item };
+}
+
+const SIRI_UNDO_MS = 60 * 60 * 1000; // 한 시간 안의 것만
+const SIRI_UNDO_KEEP = 5;
+function siriLog_(member, list) {
+  const props = PropertiesService.getScriptProperties(), key = 'siriundo:' + member.id;
+  if (!list) { try { return JSON.parse(props.getProperty(key) || '[]'); } catch (e) { return []; } }
+  try { props.setProperty(key, JSON.stringify(list)); } catch (e) { props.deleteProperty(key); }
+  return list;
+}
+
+// 그 가족이 시리로 넣은 것 중 맞는 가장 최근 것을 말하기 전으로: 만든 기록은 지우고, 끝냈던 기록은 다시 진행 중으로.
+// 그 뒤 앱에서 바뀌었으면 건드리지 않음.
+function siriUndo_(member, want, now) {
+  const log = siriLog_(member);
+  let i = log.length - 1;
+  while (i >= 0 && ((want.baby && log[i].babyId !== want.baby.id) || (want.item && log[i].item !== want.item))) i--;
+  if (i < 0 || now - log[i].at > SIRI_UNDO_MS) return '지울 시리 기록 없음';
+  const e = log[i], byId = {}, recs = allRecs_().filter(function (r) { return r.babyId === e.babyId; });
+  recs.forEach(function (r) { byId[r.id] = r; });
+  const ids = e.recs.map(function (x) { return x.id; });
+  const reopen = e.recs.some(function (x) { return x.was && x.was.end === null; });
+  const moved = e.recs.some(function (x) { return !byId[x.id] || byId[x.id].deleted || byId[x.id].updated !== x.upd; }) ||
+    reopen && recs.some(function (r) { return !r.deleted && ids.indexOf(r.id) < 0 && r.start >= e.at && (r.item === '수면' || FEED_ITEMS_.indexOf(r.item) >= 0 || r.item === e.item); });
+  if (moved) return e.name + ' ' + e.item + ', 앱에서 바뀐 기록. 앱에서 지우기';
+  let on = '';
+  e.recs.forEach(function (x) {
+    const r = x.was || byId[x.id];
+    if (!x.was) r.deleted = true;
+    else if (r.end === null) on = r.item;
+    // 앞서 시리로 바꾼 기록이면 그것도 이어서 무를 수 있게 바뀐 시각을 맞춤
+    log.slice(0, i).forEach(function (o) { o.recs.forEach(function (y) { if (y.id === x.id && x.was && y.upd === x.was.updated) y.upd = now; }); });
+    r.updated = now;
+    saveRec_(r);
+  });
+  log.splice(i, 1);
+  siriLog_(member, log);
+  return e.name + ' ' + e.item + ' 취소' + (on ? ', ' + on + ' 다시 진행 중' : '');
+}
+
+// 한 마디를 처리하고, 바뀐 기록의 앞 모습을 적어 둠("삭제해 줘" 때 씀)
 function siriReply(member, say, now) {
-  const hit = parseSay(say, readAll('아기').map(babyFromRow), savedButtons_());
-  if (!hit) return '이름이나 항목 확인 필요';
+  const babies = readAll('아기').map(babyFromRow), buttons = savedButtons_();
+  const hit = parseSay(say, babies, buttons);
+  if (!hit) {
+    const want = siriUndoSay_(say, babies, buttons);
+    return want && !want.bad ? siriUndo_(member, want, now) : '이름이나 항목 확인 필요';
+  }
+  const mine = function () { return allRecs_().filter(function (r) { return r.babyId === hit.baby.id; }); };
+  const was = {};
+  mine().forEach(function (r) { was[r.id] = r; });
+  const text = siriDo_(member, say, now, hit);
+  const recs = mine().filter(function (r) { return !was[r.id] || JSON.stringify(was[r.id]) !== JSON.stringify(r); })
+    .map(function (r) { return { id: r.id, was: was[r.id] || null, upd: r.updated }; });
+  if (recs.length) siriLog_(member, siriLog_(member).concat([{ at: now, babyId: hit.baby.id, name: hit.baby.name, item: hit.item, recs: recs }]).slice(-SIRI_UNDO_KEEP));
+  return text;
+}
+
+function siriDo_(member, say, now, hit) {
   const by = member.name + SIRI_TAG;
   const name = hit.baby.name, item = hit.item, babyId = hit.baby.id;
   if (hit.verb) { // 새 시간 버튼 "시작"·"종료": 이미 그 상태면 기록하지 않고 대답만

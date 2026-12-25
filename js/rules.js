@@ -72,7 +72,7 @@ export function splitSleep(records, babyId, start, end, now, feeds) {
 /**
  * 저장된 수유의 시간을 고쳤을 때(old → next) 맞닿은 앞뒤 수면을 따라가게 하는 방법(순수 함수).
  * 앞뒤 수면이 다 있으면 원래 자리를 이어 붙인 뒤 새 시간에서 나눔. 한쪽만 있으면 그쪽 끝을 새 시간에 맞춤(사이에 다른 수유·수면이 있으면 안 늘림).
- * 새 시간과 겹치는 다른 수면도 나눔. 진행 중이던 수유를 고쳐서 끝냈고 마지막이면 수면 시작.
+ * 새 시간과 겹치는 다른 수면도 나눔. 끝을 새로 정했고 뒤에 수유·수면이 없는 마지막 수유면 그 끝부터 수면 시작.
  * 반환 { patches: [{id, patch, before}], removes: [id], adds: [{start, end}] }
  */
 export function moveSleep(records, old, next, now, feeds) {
@@ -91,7 +91,8 @@ export function moveSleep(records, old, next, now, feeds) {
     if (A && next.start > A.end && clear(A.end, next.start)) A.end = next.start;
     if (B && next.end !== null && next.end < B.start && clear(next.end, B.start)) B.start = next.end;
   }
-  const cut = splitSleep([...mine, next], next.babyId, next.start, next.end ?? next.start, old.end === null && next.end !== null ? now : -Infinity, feeds);
+  const fresh = next.end !== null && old.end !== next.end && !B; // 끝을 새로 정했고 뒤 수면이 없음
+  const cut = splitSleep([...mine, next], next.babyId, next.start, next.end ?? next.start, fresh ? now : -Infinity, feeds);
   if (next.end === null && A && A.end > next.start && next.start > A.start) A.end = next.start;
   for (const c of cut.patches) Object.assign(sleeps.find((r) => r.id === c.id), c.patch);
   for (const a of cut.adds) {
