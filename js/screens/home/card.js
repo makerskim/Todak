@@ -38,7 +38,7 @@ function totals(baby, now) {
 function liveRow(baby, r, { now, editable, on }) {
   return h('div', { class: 'now r2', 'data-id': r.id, 'data-item': r.item },
     h('div', { class: 'l' },
-      h('div', { class: 'lab' }, h('i'), h('span', { class: 'it' }, r.item), h('span', { class: 'val big num', 'data-start': String(r.start) }, clock(now - r.start))),
+      h('div', { class: 'lab' }, h('span', { class: 'it' }, r.item), h('span', { class: 'val big num', 'data-start': String(r.start) }, clock(now - r.start))),
       h('div', { class: 'when num' }, `${hm(r.start)} 시작`)),
     h('div', { class: 'bt' }, button('pill solid tap', '종료', () => on.stop(baby, r), { disabled: !editable })));
 }

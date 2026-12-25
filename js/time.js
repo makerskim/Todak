@@ -19,10 +19,11 @@ export function durText(min) {
 }
 export const rangeText = (start, end) => `${hm(start)} – ${hm(end)} · ${durText((end - start) / 60e3)}`;
 
+/** 진행 시간: 늘 시:분:초 (0:03:41) */
 export function clock(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60;
-  return h ? `${h}:${pad(m)}:${pad(ss)}` : `${m}:${pad(ss)}`;
+  return `${h}:${pad(m)}:${pad(ss)}`;
 }
 
 // 태어난 날 = 1일 (한국 날짜 기준, 시각 무시)

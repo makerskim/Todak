@@ -82,7 +82,7 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}.row2 .cta{margin:0}
 .cta.off{opacity:.35;pointer-events:none}
 .trow .dlt.bad,.trow .dlt.bad .dv{color:var(--del-ink);background:color-mix(in srgb,var(--del) 10%,var(--card))}
-.memo-in{margin-top:16px;width:100%;box-sizing:border-box;border:0;border-radius:14px;background:var(--well);color:var(--ink);font:500 16px/1.5 inherit;font-family:inherit;padding:12px 14px;resize:none;outline:none}
+.memo-in{margin-top:16px;width:100%;box-sizing:border-box;border:0;border-radius:16px;background:var(--well);color:var(--ink);font:500 16px/1.5 inherit;font-family:inherit;padding:12px 14px;resize:none;outline:none}
 .memo-in:focus{box-shadow:inset 0 0 0 2px var(--c)}
 .nlist{max-height:340px;overflow-y:auto;margin-top:12px}
 .nd{font-size:14px;font-weight:600;color:var(--sub);margin:12px 0 4px}
@@ -189,12 +189,12 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .mk svg{width:9px;height:9px}
 .mk.g{background:#fff}
 .sex{margin-left:auto;display:grid;grid-template-columns:1fr 1fr;background:var(--well);border-radius:12px;padding:3px;width:132px}
-.sex span{min-height:40px;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--sub);border-radius:9px}
+.sex span{min-height:40px;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--sub);border-radius:12px}
 .sex span.sel{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 
 /* 로그인 */
 .login{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 24px 28px;position:relative;z-index:1}
-.hero{width:96px;height:96px;border-radius:28px;background:var(--card);display:grid;place-items:center;box-shadow:0 2px 4px rgba(25,27,32,.04),0 20px 40px -16px rgba(25,27,32,.25);margin-bottom:32px}
+.hero{width:96px;height:96px;border-radius:24px;background:var(--card);display:grid;place-items:center;box-shadow:0 2px 4px rgba(25,27,32,.04),0 20px 40px -16px rgba(25,27,32,.25);margin-bottom:32px}
 .hero svg{width:66px;height:66px}
 .login h3{font-weight:700;font-size:32px;line-height:1.3;margin-bottom:12px}
 .login p{font-size:17px;line-height:1.55;color:var(--sub);font-weight:500;margin-bottom:32px}
@@ -263,8 +263,8 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 /* 진행 중인 아기는 사진 테두리가 숨 쉼 */
 
 /* 고르기 칸 공통(ui/seg.js): 시안의 .seg2 / .segc 를 칸 수에 맞게 하나로 */
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--card);border-radius:14px;padding:4px;margin-bottom:12px;box-shadow:var(--lift)}
-.seg>*{min-height:40px;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--sub);border-radius:10px;white-space:nowrap}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--card);border-radius:16px;padding:4px;margin-bottom:12px;box-shadow:var(--lift)}
+.seg>*{min-height:40px;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--sub);border-radius:12px;white-space:nowrap}
 .seg>.sel{background:var(--ink);color:var(--card)}
 /* 밀어서 보이는 버튼(ui/swipe.js) */
 .it .fg{touch-action:pan-y}
@@ -290,7 +290,7 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .inp:focus{border-color:var(--b1)}
 .login.setup{padding-top:calc(env(safe-area-inset-top,0px) + 8px)}
 .login.setup .sbk{align-self:flex-start;min-height:48px;display:flex;align-items:center;margin-left:-12px}
-.login.setup .hero.sm{width:72px;height:72px;border-radius:22px;margin:16px 0 24px}
+.login.setup .hero.sm{width:72px;height:72px;border-radius:24px;margin:16px 0 24px}
 .login.setup .hero.sm svg{width:48px;height:48px}
 .login.setup .cta,.login.setup .kakao{align-self:stretch;margin-top:16px}
 .lnk.back svg{width:24px;height:24px}
@@ -311,7 +311,7 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .gsetup .lnks{margin-top:16px;flex-wrap:wrap;gap:0 4px}
 a.lnk{text-decoration:none}
 /* 설정 → 서버 줄 */
-.row .pill.upd{min-height:36px;padding:0 14px;border-radius:10px;background:var(--b1);color:#fff;font-size:14px}
+.row .pill.upd{min-height:36px;padding:0 14px;border-radius:12px;background:var(--b1);color:#fff;font-size:14px}
 .row[aria-busy] .pill.upd{opacity:.55}
 .row .serr{color:var(--del-ink);font-size:14px;font-weight:600}
 .cform{display:flex;flex-direction:column;gap:12px;padding-top:8px}
@@ -329,7 +329,7 @@ a.lnk{text-decoration:none}
 .fields .f .mc{display:grid;color:var(--faint)}.fields .f .mc svg{width:16px;height:16px}
 .more .fields{margin-bottom:0}
 .more .f{justify-content:flex-start;gap:12px}.more .f b{flex:1;text-align:left}
-.more .f .mi{width:32px;height:32px;border-radius:10px;background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none}.more .f .mi svg{width:18px;height:18px}
+.more .f .mi{width:32px;height:32px;border-radius:12px;background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none}.more .f .mi svg{width:18px;height:18px}
 .form .fl2{margin:20px 0 16px;display:flex;flex-direction:column;gap:8px}
 .form .memo-in{margin-top:0}
 .ml{white-space:nowrap}
@@ -398,7 +398,7 @@ button.row:last-child,a.row:last-child{border-bottom:0}
 .sheet .seg{margin:16px 0 0;background:var(--well)}
 .sheet .seg>button{min-height:44px}
 .sheet .row2 .cta{margin-top:0}
-.inv-link{margin-top:16px;border-radius:14px;background:var(--well);padding:12px 14px;font-size:14px;font-weight:500;line-height:1.45;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inv-link{margin-top:16px;border-radius:16px;background:var(--well);padding:12px 14px;font-size:14px;font-weight:500;line-height:1.45;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inv-exp{margin:8px 4px 2px;font-size:14px;font-weight:600;color:var(--sub)}
 .inv-again{margin:0 4px 16px;font-size:14px;font-weight:500;color:var(--sub)}
 .sheet .cta+.cta{margin-top:8px}
@@ -426,7 +426,7 @@ button.row:last-child,a.row:last-child{border-bottom:0}
 .bpick .bph small{font-size:17px;font-weight:700;color:var(--cink);white-space:nowrap}
 .wheel.d3{grid-template-columns:1.25fr 1fr 1fr;column-gap:4px}
 .wheel.d3 .w8{font-size:20px}
-.sex button{min-height:40px;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--sub);border-radius:9px;white-space:nowrap}
+.sex button{min-height:40px;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--sub);border-radius:12px;white-space:nowrap}
 .sex button.sel{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .row.sws{gap:4px;flex-wrap:wrap}
 .sw{gap:0}
@@ -496,7 +496,7 @@ a.cta{text-decoration:none}
 .filt .fcnt{align-self:center;padding-left:4px;font-size:15px;font-weight:700;color:var(--ink)}
 .filt .addp{margin-left:auto;flex:none;width:40px;height:40px;padding:0;border-radius:50%;background:var(--card);box-shadow:var(--lift);display:grid;place-items:center;color:var(--ink);border:0}
 .filt .addp svg{width:20px;height:20px}
-.it .fg.c5,.c5{display:grid;grid-template-columns:var(--nmw,34px) 86px 38px 38px minmax(0,1fr);column-gap:6px;align-items:center}
+.it .fg.c5,.c5{display:grid;grid-template-columns:var(--nmw,34px) 84px 40px 40px minmax(0,1fr);column-gap:6px;align-items:center}
 .lh5{font-size:13px;font-weight:600;color:var(--sub);padding:0 14px 8px 18px}
 .lh5 span:last-child{text-align:right}
 .c5 .nm{font-size:14px;font-weight:700;color:var(--cink);white-space:normal;word-break:break-all;line-height:1.2;min-width:0}
@@ -539,7 +539,7 @@ a.cta{text-decoration:none}
 .sheet.dlg .row2 .cta,.sheet.dlg .row2 .cta+.cta{margin:0}
 
 /* 통계(9판): 기간 여섯 칸, 머리 줄, 값 카드, 목록 표, 기간 선택 창 */
-.card .ch .ci{width:28px;height:28px;border-radius:9px;background:var(--well);display:grid;place-items:center;flex:none;margin-right:4px}
+.card .ch .ci{width:28px;height:28px;border-radius:12px;background:var(--well);display:grid;place-items:center;flex:none;margin-right:4px}
 .card .ch .ci svg{width:17px;height:17px}
 .six.seg{--n:6;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-flow:row;margin-bottom:12px}
 .six.seg>*{gap:3px;display:flex;align-items:center;justify-content:center;padding:0;min-width:0}
@@ -573,7 +573,7 @@ a.cta{text-decoration:none}
 .tbl .r b em.dn{color:var(--sub)}
 .card.lst{padding-bottom:8px}
 .rangesheet .rng{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:20px 0 12px}
-.rangesheet .rng button{min-width:0;border:0;font:inherit;color:var(--ink);text-align:left;border-radius:14px;background:var(--well);padding:10px 14px;min-height:56px}
+.rangesheet .rng button{min-width:0;border:0;font:inherit;color:var(--ink);text-align:left;border-radius:16px;background:var(--well);padding:10px 14px;min-height:56px}
 .rangesheet .rng button.sel{box-shadow:inset 0 0 0 2px var(--ink);background:var(--card)}
 .rangesheet .rng small{display:block;font-size:13px;font-weight:600;color:var(--sub)}
 .rangesheet .rng b{font-size:17px;font-weight:700;white-space:nowrap}
@@ -627,7 +627,7 @@ a.cta{text-decoration:none}
 .addbtn .prev .pvn{max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .addbtn .prev .pvn.ph{color:var(--sub)}
 .addbtn .fin{position:relative;display:block}
-.addbtn .fin .inp{margin:0;min-height:48px;border:0;border-radius:14px;background:var(--well);font-weight:600;padding-right:52px}
+.addbtn .fin .inp{margin:0;min-height:48px;border:0;border-radius:16px;background:var(--well);font-weight:600;padding-right:52px}
 .addbtn .fin small{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--sub);font-weight:500;pointer-events:none}
 .addbtn .fin small.bad{color:var(--del-ink);font-weight:700}
 .addbtn .msgline{margin:6px 4px 0;min-height:0}
@@ -661,9 +661,9 @@ a.cta{text-decoration:none}
 .wopt .ch{display:grid;color:var(--faint);flex:none}.wopt .ch svg{width:18px;height:18px}
 /* 내 이름: 관계 칩 */
 .namesh .relgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
-.namesh .relgrid>button{height:46px;padding:0 4px;border-radius:14px;background:var(--well);font-size:clamp(13px,3.9vw,15px);letter-spacing:-.02em;font-weight:600;color:var(--ink);display:grid;place-items:center;white-space:nowrap}
+.namesh .relgrid>button{height:46px;padding:0 4px;border-radius:16px;background:var(--well);font-size:clamp(13px,3.9vw,15px);letter-spacing:-.02em;font-weight:600;color:var(--ink);display:grid;place-items:center;white-space:nowrap}
 .namesh .relgrid>button.sel{background:var(--ink);color:var(--card)}
-.namesh .nprev{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--well);display:flex;flex-direction:column;gap:2px}
+.namesh .nprev{margin-top:14px;padding:12px 14px;border-radius:16px;background:var(--well);display:flex;flex-direction:column;gap:2px}
 .namesh .nprev small{font-size:13px;font-weight:600;color:var(--sub)}
 .namesh .nprev b{font-size:17px;font-weight:700}
 .namesh .nfield{margin-top:2px}
@@ -683,7 +683,7 @@ a.cta{text-decoration:none}
 .baby .bn{font-size:27px;line-height:1.15;letter-spacing:-.02em}
 .baby .bsub{font-size:15px;margin-top:6px;gap:8px}
 .baby .bsub b{font-size:17px}
-.baby .now.done,.baby .now.idle{margin-top:14px;min-height:52px;padding:6px 6px 6px 14px;border-radius:14px}
+.baby .now.done,.baby .now.idle{margin-top:14px;min-height:52px;padding:6px 6px 6px 14px;border-radius:16px}
 .baby .now.done .l{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
 .baby .now.done .lab{font-size:17px;color:var(--ink)}
 .baby .now.done .lab .since{color:var(--ink);font-weight:600}
@@ -717,7 +717,7 @@ a.cta{text-decoration:none}
 
 /* 오늘 합계 3칸(수유·수면·기저귀): 사진·이름 아래, 숫자는 크게 */
 .sum3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:8px;margin-top:14px}
-.sum3 div{border-radius:14px;background:var(--well);padding:10px 12px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sum3 div{border-radius:16px;background:var(--well);padding:10px 12px;min-width:0;display:flex;flex-direction:column;gap:2px}
 .sum3 small{font-size:15px;font-weight:600;color:var(--sub);white-space:nowrap}
 .sum3 b{font-size:clamp(16px,5vw,21px);font-weight:700;letter-spacing:-.02em;white-space:nowrap;line-height:1.25}
 .sum3 b em{font-style:normal;font-size:14px;font-weight:600;color:var(--sub);margin-left:3px;letter-spacing:0}
@@ -772,12 +772,14 @@ a.cta{text-decoration:none}
 .baby .now.r2 .lab .it{flex:none}
 .baby .now.r2:not(.done) .lab .it{color:var(--cink)}
 .baby .now.r2 .val{font-size:20px;font-weight:700;color:var(--ink);letter-spacing:-.01em;line-height:1.25;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.baby .now.r2 .val.big{font-size:24px}
+/* 진행 중: 항목과 시간은 같은 크기 */
+.baby .now.r2:not(.done) .lab{gap:8px}
+.baby .now.r2:not(.done) .lab,.baby .now.r2 .val.big{font-size:24px;letter-spacing:-.02em}
 .baby .now.r2 .val.hot{color:var(--del-ink)}
 .baby .now.r2 .val.txt{display:block;font-size:17px;font-weight:600;-webkit-line-clamp:unset;line-clamp:unset}
 .baby .now.r2 .when{font-size:15px;font-weight:500;color:var(--sub);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .baby .now.r2 .bt{margin-left:auto;align-self:center;flex:none}
-@media (max-width:350px){.baby .now.r2{padding-left:14px;gap:8px}.baby .now.r2 .lab,.baby .now.r2 .val{font-size:17px}.baby .now.r2 .val.big{font-size:20px}.baby .now.r2 .when{font-size:13px}}
+@media (max-width:350px){.baby .now.r2{padding-left:14px;gap:8px}.baby .now.r2 .lab,.baby .now.r2 .val{font-size:17px}.baby .now.r2:not(.done) .lab,.baby .now.r2 .val.big{font-size:20px}.baby .now.r2 .when{font-size:13px}}
 /* 기록 수정 창: 오른쪽 값이 한 줄로 맞게(화살표 없는 줄도 화살표 자리만큼 비움), 글씨 조금 크게 */
 .redit .fields .f{min-height:56px;font-size:16px;color:var(--sub)}
 .redit .fields .f>b{font-size:17px}
@@ -804,7 +806,7 @@ a.cta{text-decoration:none}
   .pg.duo .baby .bsub b{font-size:clamp(17px,2.6dvh,21px)}
   .pg.duo .baby .now{flex:none;margin-top:clamp(6px,1.3dvh,14px);min-height:0;padding-top:clamp(6px,1.1dvh,12px);padding-bottom:clamp(6px,1.1dvh,12px)}
   .pg.duo .baby .now .lab,.pg.duo .baby .now .val{font-size:clamp(17px,2.4dvh,20px)}
-  .pg.duo .baby .now .val.big{font-size:clamp(20px,2.9dvh,24px)}
+  .pg.duo .baby .now.r2:not(.done) .lab,.pg.duo .baby .now .val.big{font-size:clamp(20px,2.9dvh,24px)}
   .pg.duo .baby .now .when{font-size:clamp(13px,1.8dvh,15px)}
   .pg.duo .baby .acts8{flex:1 1 auto;margin-top:clamp(6px,1.3dvh,12px);grid-template-rows:repeat(2,minmax(44px,1fr));gap:clamp(6px,1dvh,8px)}
   .pg.duo .acts8 .a8{height:auto;min-height:44px;font-size:clamp(14px,2dvh,17px);gap:clamp(2px,.6dvh,6px)}
@@ -840,7 +842,7 @@ a.cta{text-decoration:none}
 @media (max-width:350px){.row.theme .seg{min-width:168px}.row.theme .seg>*{padding:0 6px}}
 /* 소변 창: 양 [소][중][대] 큰 버튼 세 개 */
 .sizes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 16px}
-.sizes>button{min-height:72px;border-radius:18px;background:var(--well);color:var(--ink);font-size:22px;font-weight:700}
+.sizes>button{min-height:72px;border-radius:16px;background:var(--well);color:var(--ink);font-size:22px;font-weight:700}
 .sizes>button:active{background:var(--ink);color:var(--card)}
 /* 설정 줄 안의 두 줄 글(이름 + 작은 설명) */
 .list .row .nmw{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;margin-right:8px}
@@ -868,7 +870,7 @@ a.cta{text-decoration:none}
 .siri .krow .no{flex:none;width:28px;height:28px;margin-top:6px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--card);font-style:normal;font-size:14px;font-weight:700}
 .siri .krow.st .kt>b{font-size:16px;font-weight:700;line-height:40px}
 .siri .krow.st .kt>small{font-size:14px;line-height:1.45;font-weight:500;word-break:keep-all}
-.siri .addr{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 8px 8px 12px;border-radius:14px;background:var(--well)}
+.siri .addr{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 8px 8px 12px;border-radius:16px;background:var(--well)}
 .siri .addr b{flex:1;min-width:0;font-size:13px;font-weight:500;color:var(--sub)}
 .siri .addr .pill{flex:none;background:var(--ink);color:var(--card)}
 .siri .cta+.cta{margin-top:10px}
@@ -931,3 +933,8 @@ a.cta{text-decoration:none}
 @media (max-width:350px){.toast{top:calc(4px + env(safe-area-inset-top,0px));padding:6px 6px 6px 14px;row-gap:2px}}
 .ver{margin:24px 0 8px;text-align:center;font-size:14px;font-weight:600;color:var(--sub)}
 .ver small{display:block;margin-top:2px;font-size:13px;font-weight:500}
+/* 키보드로 옮겨 다닐 때만 보이는 선택 테두리(손가락으로 누를 때는 안 보임) */
+button:focus-visible,a:focus-visible,[role=button]:focus-visible{outline:3px solid var(--b1);outline-offset:2px}
+/* 넓은 목록: 시작과 종료 시각 사이를 띄움 */
+@media (min-width:400px){.tbody:not(.one) .it .fg.c5,.tbody:not(.one) .c5{column-gap:10px}}
+@media (min-width:768px){.it .fg.c5,.c5{column-gap:14px}}

@@ -5,7 +5,7 @@
 @keyframes ring{50%{box-shadow:0 0 0 2px var(--card),0 0 0 6px color-mix(in srgb,var(--c) 35%,transparent)}}
 /* 움직이는 고르기 칸 */
 .seg{position:relative}
-.seg::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/var(--n,2));background:var(--ink);border-radius:10px;transform:translateX(calc(var(--i,0)*100%));transition:transform .4s cubic-bezier(.32,.72,0,1)}
+.seg::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/var(--n,2));background:var(--ink);border-radius:12px;transform:translateX(calc(var(--i,0)*100%));transition:transform .4s cubic-bezier(.32,.72,0,1)}
 .seg>*{position:relative;cursor:pointer}
 .seg>.sel{background:none!important}
 /* 알림 남은 시간 줄 */
