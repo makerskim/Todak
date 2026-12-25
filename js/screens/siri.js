@@ -47,9 +47,9 @@ function mount(el) {
     const k = mine(), url = k ? siriUrl(getEndpoint(), k) : null;
     const guide = h('a', { class: 'cta soft tap', href: 'guide/siri.html', target: '_blank', rel: 'noopener' }, '그림 보기');
     const make = h('button', { type: 'button', class: k ? 'cta soft tap' : 'cta ink mk2 tap', onclick: press }, hasKey() ? '새 주소 만들기' : '주소 만들기');
-    if (!k) { body.replaceChildren(h('p', { class: 'say' }, '"시리야, 토닥" → "시영 분유 70"', h('small', {}, '단축어 하나로 모두 기록 · 아이폰 전용')), make, guide); return; }
+    if (!k) { body.replaceChildren(h('p', { class: 'say' }, '"시리야, 토닥" → "시영 분유 70"', h('small', {}, '단축어 하나로 모두 기록 · 아이폰 전용'), h('small', {}, '"시영"은 가명 · 우리 아이 이름으로 말하기')), make, guide); return; }
     body.replaceChildren(
-      h('p', { class: 'say' }, '"시리야, 토닥" → "시영 분유 70"', h('small', {}, '아래 이름 다섯 개를 차례로 붙여넣기')),
+      h('p', { class: 'say' }, '"시리야, 토닥" → "시영 분유 70"', h('small', {}, '아래 이름 다섯 개를 차례로 붙여넣기'), h('small', {}, '"시영"은 가명 · 우리 아이 이름으로 말하기')),
       h('a', { class: 'cta ink tap', href: 'shortcuts://create-shortcut' }, '새 단축어 열기'),
       h('p', { class: 'how' }, '검색 칸에 이름을 붙여넣고, 나온 같은 이름을 누르기'),
       h('div', { class: 'list', 'data-steps': '' },
