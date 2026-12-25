@@ -5,7 +5,7 @@
 // 코드를 바꾼 뒤에는 배포 관리 → 수정 → 새 버전을 눌러야 주소가 그대로 유지됩니다.
 const KAKAO_REST_KEY = '';
 const KAKAO_CLIENT_SECRET = '';
-const SERVER_VERSION = '89f8a721b8';
+const SERVER_VERSION = 'f3bfbd043f';
 
 // ---- table.gs ----
 // 구글 시트를 표처럼 다루는 도구. 앱스 스크립트(V8)에서 그대로 돌아간다: 모듈 문법 없음.
