@@ -17,6 +17,8 @@ const HERO_MAX = 320;
 const MAX_W = 1680;    // 칸 격자 전체 폭 상한
 const LIVE_CAP = 120;  // 진행·최근 기록 칸 높이 상한(남는 높이는 프로필로)
 const PROF_GROW = 200;  // 프로필이 더 커질 수 있는 높이
+const LIVE_TWO = 120;  // 가로 화면 아기 2명: 진행 칸 높이(두 줄 글 + 버튼에 딱 맞게). 남는 높이는 타일로
+const TILE_TALL = 1.36; // 그때 타일은 폭의 1.36배까지 세로로 길어짐
 const LIVE_ROW = 88;   // side1의 한 줄 진행 칸 높이
 
 /**
@@ -58,6 +60,7 @@ export function plan(n, W, H, o = {}) {
   const iw = cw - cp * 2, ih = ch - cp * 2;
   const ig = cp < 20 ? 12 : 16;
   let fixedH = false;
+  let th = 0; // 타일 높이(0이면 정사각)
   let g = 12, t, sw = 0, cwid, liveH, sumH = n <= 2 ? 80 : 64, prof = 56, showSum = false, sumPos = '', leftMode = '';
   const fit = (w, h) => Math.floor(Math.min((w - 3 * g) / 4, (h - (tr - 1) * g) / tr));
   const tilesH = () => tr * t + (tr - 1) * g;
@@ -109,13 +112,18 @@ export function plan(n, W, H, o = {}) {
     liveH = HERO_MAX; fixedH = true;
     return finish({ ih: ih - cut, ch: ch - cut, AH: AH - cut });
   }
+  // 가로 화면 아기 2명: 진행 칸을 글에 맞게 낮추고, 남는 높이는 자주 누르는 타일을 세로로 키우는 데 씀
+  if (!scroll && shape === 'stack' && n === 2 && tr === 2) {
+    const want = Math.max(LIVE_TWO, k * LIVE_TWO * .75 + (k - 1) * 8);
+    if (liveH > want) { const add = Math.min(Math.floor((liveH - want) / tr), Math.floor(t * (TILE_TALL - 1))); th = t + add; liveH -= add * tr; }
+  }
   return finish({});
   function finish(o) {
     // 칸 안 내용 폭에 맞춰 격자 전체 폭을 줄임(남는 폭은 양옆 여백)
     // (태블릿·거의 꽉 찬 폭은 반올림 차이로 몇 px 모자라지 않게 그대로 꽉)
     const fit = cols * (cwid + cp * 2) + (cols - 1) * cg;
     const usedW = W < 1200 || fit > AW - 16 ? AW : Math.min(AW, fit);
-    return { n, k, tr, land, op, top, tab, cg, ob, cols, rows, shape, cw, ch, cp, iw, ih, ig, g, t, sw, cwid, liveH, sumH, prof, showSum, sumPos, leftMode, scroll, AH, usedW, fixedH, ...o };
+    return { n, k, tr, land, op, top, tab, cg, ob, cols, rows, shape, cw, ch, cp, iw, ih, ig, g, t, th: th || t, sw, cwid, liveH, sumH, prof, showSum, sumPos, leftMode, scroll, AH, usedW, fixedH, ...o };
   }
 }
 
@@ -126,13 +134,15 @@ const TS = { XL: [40, 22, 19, 16, 10, 6, 12], L: [36, 19, 17, 15, 8, 5, 10], M: 
 
 /** 한 칸 안의 크기들(CSS 변수로 내보냄). 진행 칸이 여럿이면 항목 하나가 쓰는 높이로 줄여 잡음. */
 export function sizes(L) {
-  const sz = tsize(L.t), [iz, lz, vz, wz, ig2, vg, tp] = TS[sz];
+  const sz = tsize(L.t), [iz0, lz, vz, wz, ig0, vg, tp] = TS[sz];
+  const tall = (L.th || L.t) / L.t; // 세로로 길어진 타일은 아이콘과 간격도 같이 키움
+  const iz = Math.min(44, Math.round(iz0 * tall)), ig2 = Math.round(ig0 * tall * tall);
   const tr = L.t >= 110 ? 20 : 16;
   const gap = 8;
   const perH = (L.liveH - (L.k - 1) * gap) / L.k;
   const heroW = L.shape === 'side1' ? L.iw - L.sw - L.ig : L.shape === 'side' ? (L.leftMode === 'wide' ? L.sw - 240 - L.ig : L.sw) : L.cwid;
   const forced = L.shape === 'side' && L.leftMode === 'wide';
-  const hero = L.shape !== 'strip' && (perH >= 150 || (forced && L.k === 1));
+  const hero = L.shape !== 'strip' && (perH >= (L.th > L.t && L.k === 1 ? 110 : 150) || (forced && L.k === 1));
   const inline = !hero;
   const compact = perH < 72;
   const tz = inline ? (compact ? 24 : perH >= 90 ? 34 : L.sw < 200 ? 28 : 32) : Math.max(36, Math.min(56, Math.floor(heroW / 6.5), Math.floor(perH * .3)));
@@ -140,7 +150,7 @@ export function sizes(L) {
   const pz = L.shape === 'side1' ? Math.max(112, Math.min(180, L.prof - 110, L.sw - 140))
     : L.shape === 'strip' ? (L.liveH >= 90 ? 80 : 64)
       : L.shape === 'side' ? (L.leftMode === 'wide' ? 72 : 64)
-        : L.prof >= 180 ? Math.max(96, Math.min(160, L.prof - 100)) : Math.max(56, Math.min(128, L.prof - 8));
+        : L.shape === 'stack' && L.n === 2 && L.prof >= 180 ? Math.min(200, L.prof - 44) : L.prof >= 180 ? Math.max(96, Math.min(160, L.prof - 100)) : Math.max(56, Math.min(128, L.prof - 8));
   const nz = pz >= 200 ? 44 : pz >= 120 ? 36 : pz >= 96 ? 32 : pz >= 72 ? 28 : 24;
   const hg = perH < 230 ? 8 : 16;
   const bigProf = L.shape === 'side1' || (L.shape === 'stack' && L.n === 1 && L.prof >= 180); // 2명 이상: 사진 왼쪽, 이름·D+ 오른쪽 // 사진 위·이름 아래(세로)

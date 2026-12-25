@@ -112,9 +112,9 @@ export function avg7(babyId, item, now) {
   return xs.length ? Math.round(xs.reduce((s, x) => s + x.ml, 0) / xs.length) : null;
 }
 
-// 소변·대변 상태("중/노랑/보통"): 양(소·중·대)은 "양 중"으로 보임
+// 소변·대변 상태("중/노랑/보통"): 항목마다 가운뎃점. 양만 있으면 무엇인지 알 수 있게 "양 · 중"
 export const SIZES = ['소', '중', '대'];
-export const pooText = (poo) => String(poo || '').split('/').filter(Boolean).map((x) => (SIZES.includes(x) ? `양 ${x}` : x)).join(' · ');
+export const pooText = (poo) => { const p = String(poo || '').split('/').filter(Boolean); return (p.length === 1 && SIZES.includes(p[0]) ? ['양', ...p] : p).join(' · '); };
 
 /**
  * 최근 기록 칸 글자: {since: 항목 옆 작은 글, main: 큰 글, small: 큰 글 옆 작은 글, hot}

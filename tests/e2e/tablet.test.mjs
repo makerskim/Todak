@@ -78,7 +78,7 @@ for (const busy of [false, true]) for (const n of [1, 2, 3, 4]) {
             // 타일 8개, 정사각(±2px), 칸마다 같은 자리(칸 안 위치가 모든 칸에서 같음 = 줄 맞음)
             for (const c of s.cards) {
               assert.equal(c.tiles.length, 8);
-              for (const t of c.tiles) assert.ok(Math.abs(t.w - t.h) <= 2 && t.w >= 40, `${tag}: 정사각 ${t.w}x${t.h}`);
+              for (const t of c.tiles) assert.ok(t.h >= t.w - 2 && t.h <= t.w * (n === 2 ? 1.36 : 1) + 2 && t.w >= 40, `${tag}: 타일 비율 ${t.w}x${t.h}`);
             }
             for (let i = 0; i < 8; i++) for (const c of s.cards) {
               assert.ok(Math.abs(c.tiles[i].dt - s.cards[0].tiles[i].dt) <= 1 && Math.abs(c.tiles[i].dl - s.cards[0].tiles[i].dl) <= 1, `${tag}: 타일 ${i} 칸끼리 줄 맞음 ${c.tiles[i].dt} / ${s.cards[0].tiles[i].dt}`);
@@ -155,7 +155,7 @@ test('홈: 돌리면 다시 맞춤(세로 ↔ 가로, 칸 모양이 바뀜), 자
       await tile.click();
       await page.locator('.sheet [data-size="소"]').click(); // 양 고르기 창
       await page.locator('.toast:not(.hide) .t', { hasText: '서아 소변 저장' }).waitFor();
-      await page.waitForFunction(() => /양 소방금/.test(document.querySelector('.tcard:nth-child(2) .tl8[data-item="소변"]').textContent));
+      await page.waitForFunction(() => /양 · 소방금/.test(document.querySelector('.tcard:nth-child(2) .tl8[data-item="소변"]').textContent));
       const t = await page.locator('.toast:not(.hide)').boundingBox();
       assert.ok(t.width <= 560.5 && Math.abs((t.x + t.width / 2) - 590) < 2, `알림 가운데 ${JSON.stringify(t)}`);
     } finally { await ctx.close(); }
@@ -368,6 +368,8 @@ test('진행 시간이 10시간을 넘어도 잘리지 않음', async () => {
       await page.waitForFunction(() => document.querySelectorAll('.tcard .lv:not(.done) .tm').length >= 3);
       const cut = await page.locator('.lv:not(.done) .tm').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
       assert.deepEqual(cut, [], `${w}x${h}`);
+      // 항목 이름과 진행 시간은 같은 글자 크기(아주 좁은 칸은 두 줄로 나뉘어 시간만 조금 작을 수 있음)
+      if (w >= 1024) assert.equal(await page.locator('.lv:not(.done) .lh').evaluateAll((els) => els.every((e) => getComputedStyle(e.querySelector('.it')).fontSize === getComputedStyle(e.querySelector('.tm')).fontSize)), true, `${w}x${h} 같은 크기`);
       await ctx.close();
     }
   } finally { await srv.close(); }
@@ -392,11 +394,11 @@ test('타일 안 글: 마지막 기록 한 줄, 38.0도 이상은 경고 색, �
       const lines = async (name, item) => (await tile(name, item).innerText()).split('\n').map((x) => x.trim()).filter(Boolean);
       assert.deepEqual(await lines('하준', '분유'), ['분유', '120ml', '2시간 40분 전']);
       assert.deepEqual(await lines('하준', '수면'), ['수면', '진행 중', '21:05 시작']);
-      assert.deepEqual(await lines('하준', '소변'), ['소변', '양 중', '40분 전']);
+      assert.deepEqual(await lines('하준', '소변'), ['소변', '양 · 중', '40분 전']);
       assert.deepEqual(await lines('하준', '대변'), ['대변', '소 · 노랑 · 보통', '5시간 전']);
-      assert.deepEqual(await lines('하준', '체온'), ['체온', '37.2도', '19:30']);
+      assert.deepEqual(await lines('하준', '체온'), ['체온', '37.2도', '2시간 10분 전']);
       assert.deepEqual(await lines('하준', '체중'), ['체중', '5.24kg', '12월 18일']);
-      assert.deepEqual(await lines('하준', '특이사항'), ['특이사항', '밤에 기침 3번, 열 37.5도', '어제 21:40']);
+      assert.deepEqual(await lines('하준', '특이사항'), ['특이사항', '밤에 기침 3번, 열 37.5도', '어제']);
       assert.deepEqual(await lines('서아', '체중'), ['체중', '기록 없음']);
       assert.equal(await tile('하준', '수면').evaluate((e) => e.classList.contains('on')), true);
       assert.equal(await tile('하준', '분유').evaluate((e) => e.classList.contains('on')), false);

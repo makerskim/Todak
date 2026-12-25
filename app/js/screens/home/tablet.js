@@ -10,13 +10,9 @@ import { homeButtons, itemOf, isTimedItem } from './buttons.js';
 import { plan, sizes, tsize } from './layout.js';
 
 const num = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
-/** 지난 시간 또는 어제·날짜: 12시간 안(자정을 넘겨도)이나 오늘이면 "1시간 전", 아니면 "어제" "12월 18일" */
+/** 모든 타일의 작은 글(지난 시간 또는 어제·날짜): 12시간 안(자정을 넘겨도)이나 오늘이면 "1시간 전", 아니면 "어제" "12월 18일" */
 const whenText = (ms, now) => (relDay(ms, now) === '오늘' || now - ms < 12 * 60 * MIN ? (now - ms < MIN ? '방금' : ago(now - ms)) : relDay(ms, now) === '어제' ? '어제' : md(ms));
-/** 시각 표시: 오늘이면 "19:30", 아니면 "어제 21:40" "12월 18일" */
-const stamp = (ms, now, withTime = true) => { const d = relDay(ms, now); return d === '오늘' ? hm(ms) : d === '어제' ? (withTime ? `어제 ${hm(ms)}` : '어제') : md(ms); };
 
-/** 좁은 타일용 내용: 양만 있으면 "양 중", 색·상태도 있으면 "소 · 노랑 · 보통" */
-const pooTile = (poo) => { const p = String(poo || '').split('/').filter(Boolean); return p.length > 1 ? p.join(' · ') : pooText(poo); };
 /** 타일 하나의 안쪽 글: {on, v: 굵은 글, w: 작은 글, hot, txt} (기록이 없으면 w만 "기록 없음") */
 export function tileInfo(btn, mine, now) {
   const rs = mine.filter((r) => r.item === itemOf(btn));
@@ -31,14 +27,14 @@ export function tileInfo(btn, mine, now) {
   const r = rs.sort((a, b) => b.start - a.start)[0];
   if (!r) return none;
   // 소변·대변: 마지막 기록의 내용(양 · 색 · 상태)과 지난 시간. 내용 없이 저장했거나 새 한 번 버튼이면 지난 시간만
-  if (btn.kind === 'once') return { v: pooTile(r.poo), w: whenText(r.start, now) };
+  if (btn.kind === 'once') return { v: pooText(r.poo), w: whenText(r.start, now) };
   if (btn.kind === 'value') {
     const v = num(r.value);
-    if (btn.id === '체온' && v !== null) return { v: `${v.toFixed(1)}도`, w: stamp(r.start, now, true), hot: Number(v.toFixed(1)) >= 38 };
-    if (btn.id === '체중' && v !== null) return { v: `${v.toFixed(2)}kg`, w: stamp(r.start, now, false) };
-    return { v: v !== null ? `${v}${btn.unit || ''}` : '', w: stamp(r.start, now) };
+    if (btn.id === '체온' && v !== null) return { v: `${v.toFixed(1)}도`, w: whenText(r.start, now), hot: Number(v.toFixed(1)) >= 38 };
+    if (btn.id === '체중' && v !== null) return { v: `${v.toFixed(2)}kg`, w: whenText(r.start, now) };
+    return { v: v !== null ? `${v}${btn.unit || ''}` : '', w: whenText(r.start, now) };
   }
-  if (btn.kind === 'memo') return { v: r.memo || '', w: stamp(r.start, now), txt: true };
+  if (btn.kind === 'memo') return { v: r.memo || '', w: whenText(r.start, now), txt: true };
   return { v: '', w: whenText(r.start, now) };
 }
 
@@ -80,7 +76,7 @@ const narrow = (L) => L.shape === 'side' && L.leftMode === 'tall' && L.sw < 360 
 // 진행·최근 칸(태블릿): 휴대폰과 같은 두 줄 + 오른쪽 가운데 버튼. hero(큰 칸)는 글자만 큼.
 function liveItem(baby, r, hero, ctx, S, L) {
   const { now, editable, on } = ctx;
-  const lh = h('div', { class: 'lh' }, h('i'), h('span', { class: 'it' }, r.item), h('span', { class: 'tm num', 'data-start': String(r.start) }, clock(now - r.start)));
+  const lh = h('div', { class: 'lh' }, h('span', { class: 'it' }, r.item), h('span', { class: 'tm num', 'data-start': String(r.start) }, clock(now - r.start)));
   const sub = h('div', { class: 'when num' }, `${hm(r.start)} 시작`);
   const btn = button('btn solid tap', '종료', () => on.stop(baby, r), { disabled: !editable });
   return h('div', { class: 'lv r2 ' + (hero ? 'lvh' : 'inline' + (S.compact ? ' cp' : '')) + (hero && narrow(L) ? ' stk' : ''), 'data-id': r.id, 'data-item': r.item }, h('div', { class: 'l' }, lh, sub), btn);
@@ -140,7 +136,7 @@ export function tabletHome(babies, ctx, W, H) {
   const S = sizes(L);
   S.sz = tsize(L.t);
   const sz = (px) => `${px}px`;
-  const vars = `--op:${sz(L.op)};--ob:${sz(L.ob)};--cg:${sz(L.cg)};--cp:${sz(L.cp)};--ig:${sz(L.ig)};--g:${sz(L.g)};--t:${sz(L.t)};--cw:${sz(L.cwid)};--sw:${sz(L.sw)};--iz:${sz(S.iz)};--lz:${sz(S.lz)};--vz:${sz(S.vz)};--wz:${sz(S.wz)};--ig2:${sz(S.ig2)};--vg:${sz(S.vg)};--tp:${sz(S.tp)};--tr:${sz(S.tr)};--tz:${sz(S.tz)};--pz:${sz(S.pz)};--nz:${sz(S.nz)};--sh:${sz(L.sumH)};--hg:${sz(S.hg)}`;
+  const vars = `--op:${sz(L.op)};--ob:${sz(L.ob)};--cg:${sz(L.cg)};--cp:${sz(L.cp)};--ig:${sz(L.ig)};--g:${sz(L.g)};--t:${sz(L.t)};--th:${sz(L.th)};--cw:${sz(L.cwid)};--sw:${sz(L.sw)};--iz:${sz(S.iz)};--lz:${sz(S.lz)};--vz:${sz(S.vz)};--wz:${sz(S.wz)};--ig2:${sz(S.ig2)};--vg:${sz(S.vg)};--tp:${sz(S.tp)};--tr:${sz(S.tr)};--tz:${sz(S.tz)};--pz:${sz(S.pz)};--nz:${sz(S.nz)};--sh:${sz(L.sumH)};--hg:${sz(S.hg)}`;
   const rowsCss = L.scroll || L.fixedH ? `repeat(${L.rows},${L.ch}px)` : `repeat(${L.rows},minmax(0,1fr))`;
   // 넓은 화면: 격자 폭은 칸 안 내용에 맞추고(usedW) 가운데, 높이를 줄인 칸(fixedH)은 위아래 가운데
   return h('div', { class: 'pg tpg' + (S.lvs ? ' lvs' : '') + (S.cmpct ? ' cmpct' : '') + (L.scroll ? ' scrolls' : ''), 'data-shape': L.shape, style: vars + `;max-width:${L.usedW + L.op * 2}px;margin-inline:auto` + (L.scroll ? '' : `;height:${H - L.tab}px`) },
