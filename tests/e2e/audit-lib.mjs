@@ -6,9 +6,13 @@
 export async function settle(page) {
   await page.evaluate(async () => {
     await document.fonts.ready;
+    const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    let quiet = 0;
     for (let i = 0; i < 60; i++) {
+      await frames(); // 막 누른 뒤 아직 시작 안 한 움직임까지 기다림
       const run = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity);
-      if (!run.length) break;
+      if (!run.length) { if (++quiet > 2) break; continue; }
+      quiet = 0;
       await Promise.all(run.map((a) => a.finished.catch(() => {})));
     }
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));

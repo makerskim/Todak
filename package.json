@@ -6,7 +6,8 @@
   "build:gas": "node tools/build-gas.mjs",
   "fonts": "node tools/copy-fonts.mjs",
   "icons": "node tools/make-icons.mjs",
-  "sw:version": "node tools/sw-version.mjs"
+  "sw:version": "node tools/sw-version.mjs",
+  "release": "node tools/release.mjs"
  },
  "devDependencies": {
   "pretendard": "^1.3.9"

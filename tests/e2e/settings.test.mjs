@@ -61,6 +61,7 @@ test('설정 화면: 맨 위 내 정보 카드(이름·권한·로그인), 그�
   await gotoSettings(page);
   const labels = await page.locator('[data-view=settings] .gl').evaluateAll((els) => els.map((e) => e.firstChild.textContent.trim()));
   assert.deepEqual(labels, ['아기', '가족', '기록', '화면', '기기', '계정']);
+  assert.match(await page.locator('[data-view="settings"] .pg > :last-child').innerText(), /^토닥 버전 \d+\.\d+\s+\d{4}\.\d\d\.\d\d 업데이트$/); // 맨 아래 버전
   // 맨 위 내 정보 카드: 설정 제목 바로 아래
   assert.equal(await page.locator('[data-view=settings] .top + .mecard[data-row=name]').count(), 1);
   assert.equal(await page.locator('.mecard .mi small').innerText(), '관리 · 카카오로 로그인');
