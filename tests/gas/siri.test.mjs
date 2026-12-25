@@ -270,3 +270,66 @@ test('시리: 앱에서 시작해 둔 분유가 있으면 새로 적지 않고 �
   assert.deepEqual([a['시작'], a['종료'], a['양ml'], a['바뀐시각']], [T0 - 15 * MIN, T0, 80, T0]);
   assert.equal(b['종료'] || null, null); // 다른 아기 것은 그대로
 });
+
+test('시리 지우기: 여러 말투를 알아듣고, 모르는 이름·항목은 지우지 않음', () => {
+  const { gas, hajun, sia } = setup();
+  const babies = [hajun, sia, { id: 'k', name: '김시영' }], buttons = [{ id: 'c1', name: '이유식', kind: 'once', on: true }];
+  const u = (t) => { const w = gas.siriUndoSay_(t, babies, buttons); return w && (w.bad ? 'X' : [w.baby ? w.baby.name : null, w.item]); };
+  for (const t of ['삭제', '삭제해 줘', '취소해줘', '방금 거 삭제해줘', '방금 기록 취소해 주세요', '지워 줘.', '마지막 거 지워줘', '되돌려 줘', '방금 한 거 취소']) assert.deepEqual(u(t), [null, null], t);
+  for (const t of ['시영 분유 삭제해 줘', '김시영 분유 취소', '시영이 분유 지워줘', '시영이 방금 분유 지워줘', '시영 분유 70 삭제', '시영 분유 기록을 지워 줘', '방금 시영 분유 삭제']) assert.deepEqual(u(t), ['김시영', '분유'], t);
+  assert.deepEqual(u('시영 이유식 삭제'), ['김시영', '이유식']);
+  assert.deepEqual(u('서아 취소'), ['서아', null]);
+  assert.deepEqual(u('서아 거 지워줘'), ['서아', null]);
+  assert.deepEqual(u('소변 삭제해줘'), [null, '소변']);
+  for (const t of ['민준 소변 삭제', '하준 목욕 삭제', '전부 삭제해줘']) assert.equal(u(t), 'X', t);
+  for (const t of ['하준 소변', '하준', '분유 70']) assert.equal(u(t), null, t);
+});
+
+test('시리 지우기: 말하기 전으로 — 새 기록은 삭제, 끝낸 수유는 다시 진행 중, 끊긴 수면은 이어짐, 앱에서 바뀐 것·한 시간 지난 것은 그대로', () => {
+  const { g, gas, admin, hajun, sia, say, recs } = setup();
+  let t = T0; const go = (min) => { t += min * MIN; g.setNow(t); };
+  assert.equal(post(gas, { a: 'settings.save', k: admin.key, settings: { autoSleep: true } }).json.ok, true);
+  const op = (o) => assert.equal(post(gas, { a: 'ops', k: admin.key, ops: [{ opId: 'o' + Math.random(), ...o }] }).json.results[0].ok, true);
+  const live = () => recs().filter((r) => !r['삭제됨']).map((r) => [r['아기id'] === hajun.id ? '하준' : '서아', r['항목'], r['시작'] - T0, r['종료'] ? r['종료'] - T0 : null, r['양ml'] || null]);
+  assert.equal(say('삭제해 줘').text, '지울 시리 기록 없음');
+  // 앱에서 진행 중인 분유를 시리가 끝냄 → 무르면 분유가 다시 진행 중, 수면은 없음
+  op({ t: 'toggle', babyId: hajun.id, item: '분유', at: T0, newId: 'f1' });
+  go(9);
+  const before = live();
+  assert.equal(say('하준 분유 70').text, '하준 분유 70ml 저장, 수면 시작');
+  assert.equal(live().length, 2);
+  go(1);
+  assert.equal(say('삭제해 줘').text, '하준 분유 취소, 분유 다시 진행 중');
+  assert.deepEqual(live(), before);
+  const p = post(gas, { a: 'pull', k: admin.key, since: t - 1 }).json.records; // 다른 휴대폰도 바뀐 것을 받음
+  assert.deepEqual(p.map((r) => r.deleted).sort(), [false, true]);
+  assert.equal(say('삭제해 줘').text, '지울 시리 기록 없음');
+  // 자는 중에 분유 → 그 아기 것만 골라 무르면 잠이 이어짐, 서아 소변은 그대로
+  assert.equal(say('하준 분유 80').text, '하준 분유 80ml 저장, 수면 시작');
+  go(30);
+  const asleep = live();
+  assert.equal(say('하준 분유 60').text, '하준 분유 60ml 저장, 수면 시작');
+  go(1); say('서아 소변');
+  assert.equal(say('하준 분유 삭제해 줘').text, '하준 분유 취소, 수면 다시 진행 중');
+  assert.deepEqual(live().filter((r) => r[0] === '하준'), asleep);
+  // 이어서 한 번 더: 그 앞의 하준 분유도 무를 수 있음(시리가 다시 고친 기록이라도)
+  assert.equal(say('하준 취소').text, '하준 분유 취소, 분유 다시 진행 중');
+  assert.deepEqual(live(), [...before, ['서아', '소변', 40 * MIN + MIN, 40 * MIN + MIN, null]]);
+  // 앱에서 고친 기록은 안 건드림
+  go(1); say('서아 대변');
+  const poo = recs().find((r) => r['항목'] === '대변');
+  go(1); op({ t: 'update', id: poo.id, patch: { poo: '소/노랑/보통' } });
+  assert.equal(say('서아 대변 삭제').text, '서아 대변, 앱에서 바뀐 기록. 앱에서 지우기');
+  assert.equal(recs().find((r) => r.id === poo.id)['삭제됨'], false);
+  // 시리로 끝낸 뒤 앱에서 새 수유를 시작했으면 되살리지 않음
+  assert.equal(say('하준 분유 50').text, '하준 분유 50ml 저장, 수면 시작');
+  go(1); op({ t: 'toggle', babyId: hajun.id, item: '모유', at: t, newId: 'm9' });
+  assert.match(say('하준 분유 삭제').text, /앱에서 바뀐 기록/);
+  // 한 시간이 지나면 안 됨
+  say('서아 소변'); go(61);
+  assert.equal(say('서아 소변 삭제').text, '지울 시리 기록 없음');
+  // 이름을 잘못 들으면 아무것도 안 지움
+  const n = live().length; say('서아 소변');
+  assert.equal(say('민준 소변 삭제').text, '이름이나 항목 확인 필요');
+  assert.equal(live().length, n + 1);
+});
