@@ -114,7 +114,10 @@ const svgEl = (cls, label) => {
 function chartOf(c, model, shown, el, cap) {
   const ch = svgEl('chart', `${c.title} 추세선`); ch.setAttribute('width', '100%');
   el.append(h('div', { class: 'cap' }, cap), ch);
-  return charts[charts.push({ svg: ch, series: shown.map((r) => ({ id: r.baby.id, name: r.baby.name, vars: babyVars(r.baby), pts: r.trend[c.key] })), spec: { unit: c.tick.unit, minSpan: c.tick.minSpan, line: c.tick.line, tick: c.tick.f, names: model.rows.length > 1, startDay: model.chartStart, endDay: model.range.to - DAY } }) - 1];
+  // 축은 첫 기록 날부터(앱을 쓰기 전의 빈 날로 선이 오른쪽에 몰리지 않게)
+  const days = shown.flatMap((r) => r.trend[c.key].map((p) => p.day));
+  const startDay = days.length ? Math.max(model.chartStart, Math.min(...days)) : model.chartStart;
+  return charts[charts.push({ svg: ch, series: shown.map((r) => ({ id: r.baby.id, name: r.baby.name, vars: babyVars(r.baby), pts: r.trend[c.key] })), spec: { unit: c.tick.unit, minSpan: c.tick.minSpan, line: c.tick.line, tick: c.tick.f, names: model.rows.length > 1, startDay, endDay: model.range.to - DAY } }) - 1];
 }
 
 /** "하루 평균"은 첫 기록부터의 날수로 나눈 값: 그 날수를 붙여 보여 줌(예: 7일 하루 평균). 아기마다 날수가 다르면 안 붙임 */
@@ -290,7 +293,9 @@ function render(force = false) {
   parts.pline.replaceChildren(h('b', { class: 'pr' }, rangeLabel({ from: model.labelFrom, to: model.range.to })), h('span', { class: 'pc' }, compareLabel(period, model.range)));
   body.replaceChildren(...CARDS.map((c) => (mode === 0 ? graphCard(c, model) : listCard(c, model))),
     ...others.filter((b) => model.rows.some((r) => r.custom[b.name].count)).map((b) => otherCard(b, model)));
-  for (const c of charts) drawChart(c.svg, c.series, c.spec, c.svg.getBoundingClientRect().width);
+  const grid = getComputedStyle(body).display === 'grid';
+  const boxes = charts.map((c) => c.svg.getBoundingClientRect()); // 모두 잰 뒤에 그림
+  charts.forEach((c, i) => drawChart(c.svg, c.series, c.spec, boxes[i].width, grid ? boxes[i].height : 0));
   body.dataset.ready = '0'; // 값 세어 올리기가 끝나면 1(시험이 기다리는 신호)
   countUp(body, animate, () => { body.dataset.ready = '1'; });
   if (animate) playScreen();

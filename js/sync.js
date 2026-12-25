@@ -99,10 +99,13 @@ function applySleep(babyId, { patches, adds, removes = [] }) {
   };
 }
 
+// 유축수유는 시각만 있는 기록(끝이 비어 있음): 진행 중으로 잘못 보지 않게 끝 = 시작으로 봄
+const recsNow = () => store.list().map((r) => (r.item === '유축수유' && r.end === null ? { ...r, end: r.start } : r));
+
 /** 지난 수유를 넣은 뒤: "수유 뒤 수면"이 켜져 있으면 수면을 맞춤. 바꾼 게 없으면 null, 있으면 { text: 알림에 붙일 글, undo } */
 export function sleepAfterPast(babyId, item, start, end) {
   if (!autoSleepOn() || !FEEDS.includes(item) || typeof end !== 'number') return null;
-  const plan = splitSleep(store.list(), babyId, start, end, Date.now(), FEEDS);
+  const plan = splitSleep(recsNow(), babyId, start, end, Date.now(), FEEDS);
   const undo = applySleep(babyId, plan);
   return undo && { text: plan.patches.length ? ' · 수면 나눔' : ' · 수면 시작', undo };
 }
@@ -111,28 +114,28 @@ export function sleepAfterPast(babyId, item, start, end) {
 export function sleepAfterEdit(old, next) {
   if (!autoSleepOn()) return null;
   if (old.item === '수면' && old.babyId === next.babyId) {
-    const plan = fitSleep(store.list(), old, next, Date.now(), FEEDS);
+    const plan = fitSleep(recsNow(), old, next, Date.now(), FEEDS);
     const undo = applySleep(old.babyId, plan);
     return undo && { text: plan.split ? ' · 수유 시간은 뺌' : plan.fed ? ' · 수유도 맞춤' : ' · 앞뒤 수면도 맞춤', undo };
   }
   if (!FEEDS.includes(old.item)) return null;
   if (old.babyId !== next.babyId) {
-    const a = applySleep(old.babyId, joinSleep(store.list(), old, FEEDS));
+    const a = applySleep(old.babyId, joinSleep(recsNow(), old, FEEDS));
     const b = sleepAfterPast(next.babyId, next.item, next.start, next.end);
     return a || b ? { text: ' · 수면도 맞춤', undo: () => { b?.undo(); a?.(); } } : null;
   }
-  const undo = applySleep(old.babyId, moveSleep(store.list(), old, next, Date.now(), FEEDS));
+  const undo = applySleep(old.babyId, moveSleep(recsNow(), old, next, Date.now(), FEEDS));
   return undo && { text: ' · 수면도 맞춤', undo };
 }
 
 /** 수유를 지운 뒤: 끊겼던 앞뒤 수면을 다시 이음. 시리가 시작한 수면을 바로 지우면 끝났던 수유를 다시 진행 중으로. 반환은 위와 같음 */
 export function sleepAfterDelete(rec) {
   if (rec.item === '수면') {
-    const plan = reopenFeed(store.list(), rec, Date.now(), FEEDS);
+    const plan = reopenFeed(recsNow(), rec, Date.now(), FEEDS);
     const back = applySleep(rec.babyId, plan);
     return back && { text: ` · ${store.state.records.get(plan.patches[0].id).item} 다시 진행 중`, undo: back };
   }
   if (!autoSleepOn() || !FEEDS.includes(rec.item)) return null;
-  const undo = applySleep(rec.babyId, joinSleep(store.list(), rec, FEEDS));
+  const undo = applySleep(rec.babyId, joinSleep(recsNow(), rec, FEEDS));
   return undo && { text: ' · 수면도 맞춤', undo };
 }

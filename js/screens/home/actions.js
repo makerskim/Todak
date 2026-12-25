@@ -5,17 +5,21 @@ import { toast } from '../../ui/toast.js';
 import { hm, rangeText } from '../../time.js';
 import { wheelSheet, mlSheet, pooSheet, peeSheet } from './sheets.js';
 import { FEEDS, autoSleepOn } from '../../autosleep.js';
-import { otherBaby, recById, liveOf, lastMl, hasMl, avg7, pooText } from './common.js';
+import { mine, otherBaby, recById, liveOf, lastMl, hasMl, avg7, pooText } from './common.js';
 import { openTemp } from './temp.js';
 import { openWeight } from './weight.js';
 import { openWrite } from './memo.js';
-import { openRecordEdit } from '../record-edit.js';
+import { openRecordEdit, askClash } from '../record-edit.js';
 import { itemOf } from './buttons.js';
 import { openValue } from './value.js';
 import { saved } from './more.js';
 
 let rerender = () => {};
 export function setRerender(fn) { rerender = fn; }
+
+// 실수로 이어 누른 것: 시작·종료하고 2초 안에 같은 것을 또 누르면 무시(0초 기록, 끊긴 수면이 생기지 않게)
+const QUICK = 2000;
+const just = (t) => typeof t === 'number' && Math.abs(Date.now() - t) < QUICK;
 
 const undo = (fn) => ({ label: '취소', fn });
 
@@ -27,6 +31,7 @@ export function tapItem(baby, btn) {
   if (btn.kind === 'value' || btn.kind === 'memo') return btn.base ? OPEN[item]?.(baby) : btn.kind === 'value' ? openValue(baby, btn) : openWrite(baby, item);
   const now = Date.now();
   if (btn.kind === 'once' && !btn.base) { // 새 한 번 버튼: 바로 기록 + [취소]
+    if (mine(baby.id).some((r) => r.item === item && just(r.start))) return;
     const rec = sync.addRecord({ babyId: baby.id, item, start: now });
     return saved(baby, rec, `${baby.name} ${item} 저장`, hm(now));
   }
@@ -46,8 +51,14 @@ export function tapItem(baby, btn) {
   }
   const open = liveOf(baby.id).find((r) => r.item === item);
   if (open) return stop(baby, open);
+  if (mine(baby.id).some((r) => r.item === item && just(r.end))) return;
+  // 한 아기는 한 번에 하나만: 수유 중에 다른 수유·수면을 누르면 앞의 수유를 먼저 끝냄(분유는 양을 물음)
+  const feeding = FEEDS.includes(item) || item === '수면' ? liveOf(baby.id).filter((r) => FEEDS.includes(r.item)) : [];
+  const milk = feeding.find((r) => r.item === '분유');
+  if (milk) return feed(baby, milk, now, item);
+  for (const f of feeding) sync.updateRecord(f.id, { end: Math.max(now, f.start) });
   const r = sync.toggle(baby.id, item);
-  const ended = r.ended || [];
+  const ended = [...feeding, ...(r.ended || [])];
   toast(`${baby.name} ${item} 시작`, {
     sub: ended.length ? `${hm(r.rec.start)} · ${ended.map((e) => e.item).join(', ')} 종료` : hm(r.rec.start),
     actions: [undo(() => {
@@ -79,7 +90,7 @@ function autoSleep(baby, item, start, end) {
 }
 
 /** [종료] / 다시 누름 */
-export const stop = (baby, rec) => finish(baby, rec, Date.now());
+export const stop = (baby, rec) => { if (!just(rec.start)) finish(baby, rec, Date.now()); };
 
 /** 종료 시각을 정해 끝냄. 분유는 양 창을 거쳐서. */
 export function finish(baby, rec, end) {
@@ -93,8 +104,9 @@ export function finish(baby, rec, end) {
   });
 }
 
-/** 분유 종료: 양 창. 저장 없이 닫으면 진행 중 그대로(기록 안 바뀜). */
-function feed(baby, rec, end) {
+/** 분유 종료: 양 창. 저장 없이 닫으면 진행 중 그대로(기록 안 바뀜). next: 저장한 뒤 이어서 시작할 항목 */
+function feed(baby, rec, end, next = null) {
+  const subOf = () => rangeText(start, end) + (next ? ` · 다음 ${next}` : '');
   let start = rec.start;
   const prev = { start: rec.start, end: rec.end, ml: rec.ml };
   const last = lastMl(baby.id, '분유');
@@ -104,31 +116,40 @@ function feed(baby, rec, end) {
   if (avg !== null) kv.push(['7일 평균', `${avg}ml`]);
   hideLive(rec.id);
   const m = mlSheet(baby, {
-    title: `${baby.name} 분유`, sub: rangeText(start, end), value: last, kv,
+    title: `${baby.name} 분유`, sub: subOf(), value: last, kv,
     time: {
       text: `${hm(start)} – ${hm(end)}`,
       onClick: () => wheelSheet(baby, { item: '분유', which: '시작', t: start, other: end, otherLabel: '종료', onSave: (ms) => {
-        start = ms; m.setSub(rangeText(start, end)); m.setTime(`${hm(start)} – ${hm(end)}`);
+        start = ms; m.setSub(subOf()); m.setTime(`${hm(start)} – ${hm(end)}`);
       } }),
     },
     onClose: () => rerender(),
     onSave: (ml) => {
       sync.updateRecord(rec.id, { start, end, ml });
       const mv = sync.sleepAfterEdit({ ...rec, ...prev }, { ...rec, start, end: null }); // 저장 전에 시작을 고쳤으면 앞 수면의 끝도
-      const zz = autoSleep(baby, '분유', start, end);
+      const zz = !next || (next === '수면' && autoSleepOn()) ? autoSleep(baby, '분유', start, end) : startNext(baby, next);
       const o = otherBaby(baby);
       const sub = rangeText(start, end) + zz.text;
       const actions = [];
       if (o) actions.push({ label: `${o.name}도 ${ml}ml`, fn: () => {
-        const a = sync.addRecord({ babyId: o.id, item: '분유', start, end, ml });
-        const oz = autoSleep(o, '분유', start, end);
-        toast(`${o.name} 분유 ${ml}ml 저장`, { sub: rangeText(start, end) + oz.text, actions: [undo(() => { oz.undo(); sync.deleteRecord(a.id); toast(`${o.name} 분유 취소`); })] });
+        const same = { babyId: o.id, item: '분유', start, end, ml };
+        askClash(o, same, () => {
+          const a = sync.addRecord(same);
+          const oz = autoSleep(o, '분유', start, end);
+          toast(`${o.name} 분유 ${ml}ml 저장`, { sub: rangeText(start, end) + oz.text, actions: [undo(() => { oz.undo(); sync.deleteRecord(a.id); toast(`${o.name} 분유 취소`); })] });
+        });
       } });
       else actions.push({ label: '수정', fn: () => editEnd(baby, rec.id) });
       actions.push(undo(() => { zz.undo(); mv?.undo(); sync.updateRecord(rec.id, prev); toast(`${baby.name} 분유 취소`); }));
       toast(`${baby.name} 분유 ${ml}ml 저장`, { sub, actions });
     },
   });
+}
+
+// 분유 양을 저장한 뒤 누르려던 것을 시작
+function startNext(baby, item) {
+  const r = sync.toggle(baby.id, item);
+  return { text: ` · ${item} 시작`, undo: () => { if (r.created) sync.deleteRecord(r.rec.id); for (const e of r.ended || []) sync.updateRecord(e.id, { end: null }); } };
 }
 
 // 창이 떠 있는 동안 그 기록은 끝난 모습으로(시안: 진행 중 칸이 빠지고 버튼 색이 꺼짐)
