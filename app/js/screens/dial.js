@@ -72,7 +72,7 @@ export function summary(babies, records, day, now) {
   const row = (label, f, cls) => h('div', { class: 'r' + (cls ? ' ' + cls : ''), style: cols }, h('span', {}, label), sums.map((x, i) => f(x, babies[i])));
   return h('div', { class: 'sum num' + (babies.length > 2 ? ' many' : '') },
     row('', (x, b) => h('b', { style: babyVars(b) + ';color:var(--cink)', title: b.name }, b.name), 'h'),
-    row('수유', (x) => h('b', {}, `${x.feedMl}ml`)),
+    row('수유', (x) => h('b', {}, `${x.feedMl}`, h('wbr'), 'ml')),
     row('수면', (x) => h('b', {}, sleepText(x.sleepMin))),
-    row('기저귀', (x) => h('b', { class: 'dp' }, `${x.diapers}회`, h('small', {}, `소변 ${x.pee} · 대변 ${x.poo}`)))); // 기저귀 = 소변 + 대변
+    row('기저귀', (x) => h('b', { class: 'dp' }, `${x.diapers}회`, babies.length > 2 ? h('small', { class: 'ln2' }, h('span', {}, `소변 ${x.pee}`), h('span', {}, `대변 ${x.poo}`)) : h('small', {}, `소변 ${x.pee} · 대변 ${x.poo}`)))); // 기저귀 = 소변 + 대변
 }

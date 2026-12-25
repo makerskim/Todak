@@ -55,6 +55,11 @@ export function plan(n, W, H, o = {}) {
   // 낮은 가로 화면에 아기 셋(1280×680 등): 칸이 너무 낮아 타일 글이 잘리면 칸 높이를 지켜 위아래 스크롤(타일 88px 두 줄)
   const NEED_CH = 2 * 88 + 12 + 28;
   if (!scroll && land && rows >= 3 && tr <= 2 && (AH - cg * (rows - 1)) / rows < NEED_CH) { AH = rows * NEED_CH + (rows - 1) * cg; scroll = true; }
+  // 낮은 가로 화면에 아기 넷(1024×600 등): 타일이 TILE_MIN보다 작아지면 칸을 키워 위아래 스크롤
+  if (!scroll && shape === 'strip' && land && tr <= 2) {
+    const strip = k > 1 ? k * LIVE_MIN + (k - 1) * 8 : 72, c = (AH - cg * (rows - 1)) / rows, pad = 32 + strip + 12 + 12;
+    if ((c - pad) / 2 < TILE_MIN) { AH = rows * (pad + 2 * 88) + (rows - 1) * cg; scroll = true; }
+  }
   const cw = (AW - cg * (cols - 1)) / cols, ch = (AH - cg * (rows - 1)) / rows;
   const cp = ch < 240 ? 14 : (cw < 600 || ch < 400) ? 16 : 20;
   const iw = cw - cp * 2, ih = ch - cp * 2;

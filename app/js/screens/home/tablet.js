@@ -45,7 +45,7 @@ function tile(baby, btn, mine, ctx, S) {
   if (S.sz === 'XS') { // 한 줄만: 체온·체중은 값, 진행 중은 "진행 중", 나머지는 언제
     if (t.on) w = '';
     else if (btn.kind === 'value') w = '';
-    else v = '';
+    else { v = ''; w = w.replace(/(시간) \d+분/, '$1'); } // 작은 타일: "9시간 전"
   }
   return h('button', { type: 'button', class: 'tl8 tap' + (t.on ? ' on' : ''), 'data-item': itemOf(btn), disabled: !editable, onclick: () => on.tap(baby, btn) },
     h('span', { class: 'ab', html: icon(btn.icon) }), h('b', {}, btn.name),
@@ -88,8 +88,9 @@ function doneItem(baby, r, hero, ctx, S, L) {
     return h('div', { class: 'lv done ' + (hero ? 'lvh' : 'inline') }, hero ? idle : h('div', { class: 'l' }, idle));
   }
   const t = doneLines(r, now);
-  const lh = h('div', { class: 'lh' }, h('span', { class: 'it' }, r.item), t.value ? h('span', { class: 'tm num' + (t.hot ? ' hot' : '') + (t.text ? ' txt' : '') }, t.value) : null);
-  const sub = h('div', { class: 'when num' }, t.when);
+  const lh = h('div', { class: 'lh' }, h('span', { class: 'it' }, r.item), t.value ? h('span', { class: 'tm num' + (t.hot ? ' hot' : '') + (t.text ? ' txt' : '') + (typeof r.ml === 'number' ? ' pts' : '') },
+    typeof r.ml === 'number' ? t.value.split(/ (?=·)/).map((x, i) => h('span', {}, i ? ' ' + x : x)) : t.value) : null);
+  const sub = h('div', { class: 'when num' }, t.when.split(/ (?=\()/).map((x, i) => h('span', {}, i ? ' ' + x : x)));
   const btn = button('btn ghost tap', '수정', () => on.edit(baby, r), { disabled: !editable });
   return h('div', { class: 'lv done r2 ' + (hero ? 'lvh' : 'inline' + (S.compact ? ' cp' : '')) + (hero && narrow(L) ? ' stk' : ''), 'data-id': r.id, 'data-item': r.item }, h('div', { class: 'l' }, lh, sub), btn);
 }

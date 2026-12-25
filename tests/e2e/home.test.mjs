@@ -321,7 +321,7 @@ test('진행 중 칸은 [종료]만 → 종료 알림 [수정]은 종료 바퀴(
   await until(async () => (await sh.locator('.tv').innerText()) === '03:12');
   await wheelMove(page, 'h', -1);
   assert.equal(await sh.locator('.dv').innerText(), '시작보다 이름');
-  assert.equal(await sh.locator('.dlt').evaluate((e) => e.classList.contains('bad') && getComputedStyle(e).color), 'rgb(217, 48, 54)');
+  assert.equal(await sh.locator('.dlt').evaluate((e) => e.classList.contains('bad') && getComputedStyle(e).color), 'rgb(200, 38, 44)');
   assert.equal(await pill(sh, '저장').evaluate((e) => e.classList.contains('off')), true);
   await pill(sh, '저장').click({ force: true });
   assert.equal(await sh.count(), 1, '꺼진 저장은 눌리지 않음');
