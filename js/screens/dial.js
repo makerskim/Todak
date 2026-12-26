@@ -118,7 +118,7 @@ export const sleepText = (min) => (min ? durText(min) : '0분');
 const ROWS = [
   ['수유', 'bottle', (x) => `${x.feedMl}ml`, (x) => [x.perFeedMl === null ? null : `1회 평균 ${x.perFeedMl}ml`]],
   ['수면', 'moon', (x) => sleepText(x.sleepMin), (x) => [x.perSleepMin === null ? null : `1회 평균 ${durText(x.perSleepMin)}`]],
-  ['기저귀', 'diaper', (x) => `${x.diapers}회`, (x) => [[h('i', {}, `소변 ${x.pee}`), ' ', h('i', {}, `· 대변 ${x.poo}`)], x.diaperGapMin === null ? null : `평균 간격 ${durText(x.diaperGapMin)}`]],
+  ['기저귀', 'diaper', (x) => `${x.diapers}회`, (x) => [x.diaperGapMin === null ? null : `평균 간격 ${durText(x.diaperGapMin)}`], (x) => `소변 ${x.pee} · 대변 ${x.poo}`],
 ];
 
 /** 합계 표: 아기마다 한 칸에 전체(크게)와 1회 평균(작게). 줄을 누르면 onPick(항목): 목록이 그 항목만 보임. picked = 지금 고른 항목 */
@@ -126,7 +126,7 @@ export function summary(babies, records, day, now, picked, onPick) {
   const sums = babies.map((b) => daySummary(records, b.id, day, now));
   return h('div', { class: 'sum num' + (babies.length > 2 ? ' many' : ''), style: `--n:${babies.length}` },
     h('div', { class: 'r h' }, h('span', {}, ''), babies.map((b) => h('b', { style: babyVars(b), title: b.name }, b.name))),
-    ROWS.map(([label, ic, big, small]) => h('button', { type: 'button', class: 'r tap' + (picked === label ? ' on' : ''), 'data-sum': label, 'aria-pressed': String(picked === label), 'aria-label': `${label}만 보기`, onclick: () => onPick(label) },
+    ROWS.map(([label, ic, big, small, side]) => h('button', { type: 'button', class: 'r tap' + (picked === label ? ' on' : ''), 'data-sum': label, 'aria-pressed': String(picked === label), 'aria-label': `${label}만 보기`, onclick: () => onPick(label) },
       h('span', { class: 'lb' }, h('i', { html: icon(ic, 1.9) }), label),
-      sums.map((x, i) => h('span', { class: 'cell', style: babyVars(babies[i]) }, h('b', {}, big(x)), small(x).map((t) => (t ? h('small', {}, t) : null)))))));
+      sums.map((x, i) => h('span', { class: 'cell', style: babyVars(babies[i]) }, h('b', {}, big(x), side ? h('em', {}, side(x)) : null), small(x).map((t) => (t ? h('small', {}, t) : null)))))));
 }

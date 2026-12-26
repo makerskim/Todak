@@ -86,7 +86,6 @@ function render(replay = false) {
   }
   body.dataset.mode = both ? 'two' : mode ? 'list' : 'graph';
   if (listTop) { const tl = body.querySelector('.tl'); if (tl) tl.scrollTop = listTop; }
-  markRow(false);
   if (replay) playScreen();
 }
 
@@ -109,7 +108,7 @@ function dialPane(babies, records, now) {
 function touchDial(svg, leg, data) {
   let from = null, moved = false;
   const at = (e) => { const b = svg.getBoundingClientRect(), k = 300 / Math.min(b.width, b.height); return dialHit(data, (e.clientX - b.left - b.width / 2) * k + 150, (e.clientY - b.top - b.height / 2) * k + 150); };
-  const set = (p) => { pick = p; paintPick(svg, leg, pick, data); markRow(true); };
+  const set = (p) => { const was = pick?.rec?.id; pick = p; paintPick(svg, leg, pick, data); if (pick?.rec?.id !== was) redrawList(); };
   svg.addEventListener('pointerdown', (e) => {
     if (e.button) return;
     const p = at(e);
@@ -128,17 +127,9 @@ function touchDial(svg, leg, data) {
   svg.addEventListener('pointercancel', () => { from = null; });
 }
 
-// 시계에서 고른 기록의 줄(목록이 같은 화면에 있을 때). show = 안 보이면 그 자리로 넘김
-function markRow(show) {
-  const tl = parts?.body.querySelector('.lcard .tl');
-  if (!tl) return;
-  for (const e of tl.querySelectorAll('.it')) {
-    const hit = !!pick?.rec && e.dataset.id === pick.rec.id;
-    e.classList.toggle('hit', hit);
-    if (!hit || !show) continue;
-    const a = tl.getBoundingClientRect(), b = e.getBoundingClientRect();
-    if (b.top < a.top || b.bottom > a.bottom) tl.scrollTop += b.top - a.top - (a.height - b.height) / 2;
-  }
+// 시계에서 고른 것이 바뀌면 옆 목록만 다시 그림(시계는 누르는 중이라 그대로)
+function redrawList() {
+  parts?.body.querySelector('.lcard')?.replaceChildren(...listPane(visibleBabies(), store.list(), Date.now()));
 }
 
 // 합계 표의 줄을 누름: 목록을 그 항목만으로(같은 줄을 다시 누르면 전체). 휴대폰은 목록 쪽으로 넘어감
@@ -151,6 +142,8 @@ function pickSum(name) {
 // 목록 쪽: 아기 고르기 · 항목 고르기 · (항목을 골랐으면 간격 표) · 줄
 function listPane(babies, records, now) {
   if (filter && !babies.some((b) => b.id === filter)) filter = null;
+  const one = wideQ.matches && pick?.rec; // 태블릿: 시계에서 고른 기록 하나만
+  if (one) return [h('div', { class: 'filt' }, h('b', { class: 'fcnt' }, '고른 기록'), h('button', { type: 'button', class: 'allb tap', onclick: () => { pick = null; render(true); } }, '전체 보기'), addBtn()), listHead(), timeline([one], babyById, now, canEdit() ? on : null, swiped)];
   const shown = babies.filter((b) => !filter || b.id === filter);
   const all = dayRecords(records, new Set(shown.map((b) => b.id)), day, now);
   const recs = item ? all.filter((r) => itemsOf(item).includes(r.item)) : all;
@@ -224,8 +217,8 @@ function filterChips(babies, n, pick) {
 }
 
 const addBtn = () => (canEdit() ? h('button', { type: 'button', class: 'addp tap', 'aria-label': '지난 기록 추가', html: icon('plus'), onclick: () => openRecordEdit(null, { day }) }) : null);
-function setItem(n) { item = n; swiped = null; render(true); }
-function setFilter(id) { filter = id; swiped = null; render(true); }
+function setItem(n) { item = n; pick = null; swiped = null; render(true); }
+function setFilter(id) { filter = id; pick = null; swiped = null; render(true); }
 
 function schedule() {
   if (queued) return;

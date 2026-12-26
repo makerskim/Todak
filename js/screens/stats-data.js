@@ -33,6 +33,19 @@ export function customStats(recs, name, from, to) {
   return { count: rs.length, perDay: r1(rs.length / days), totalMin };
 }
 
+/** 막대 하나가 며칠인지: 한 달까지 하루, 반년까지 한 주, 그보다 길면 한 달(모두 하루 평균) */
+export const barUnit = (range) => { const n = (range.to - range.from) / DAY; return n <= 31 ? 'day' : n <= 190 ? 'week' : 'month'; };
+function barsOf(series, range) {
+  const unit = barUnit(range);
+  if (unit === 'day') return series;
+  const out = new Map();
+  for (const p of series) {
+    const k = unit === 'week' ? p.day - ((Math.round((p.day - range.from) / DAY) % 7) * DAY) : dayStart(p.day) - (kstParts(p.day).d - 1) * DAY;
+    (out.get(k) || out.set(k, []).get(k)).push(p.value);
+  }
+  return [...out].map(([day, v]) => ({ day, value: v.reduce((a, b) => a + b, 0) / v.length }));
+}
+
 /**
  * 한 번에 모두 계산. period = '1w'|'1m'|'3m'|'6m'|'1y'|'custom'(+custom={from,to}), night = {from:'HH:MM', to:'HH:MM'} | undefined.
  * customs = 새 버튼 이름들(그 외 카드). 반환 { range, chartFrom, chartStart, labelFrom, firstDay, rows:[{baby, has, feed, sleep, diaper, temp, weight, custom, trend}] }
@@ -81,6 +94,7 @@ export function buildStats({ records, babies, period, custom, now, night, custom
       sleep: [sleepStats(rs, id, cur('sleep'), to, opts), sleepStats(rs, id, prev('sleep'), prevTo, opts)],
       diaper,
       days: Object.fromEntries(['feed', 'sleep', 'diaper'].map((k) => [k, Math.round((to - cur(k)) / DAY)])), // 평균을 나눈 날수
+      bars: Object.fromEntries([['feed', 'ml'], ['sleep', 'sleep'], ['diaper', 'diapers']].map(([k, m]) => [k, barsOf(daily(rs, id, from, to, m, now).filter((p) => p.day >= bStart && p.day >= first(k)), range)])),
       trend: { feed: ser('ml', 'feed'), sleep: ser('sleep', 'sleep'), diaper: ser('diapers', 'diaper'), temp: valueDays(rs, id, '체온', cFrom, to), weight: valueDays(rs, id, '체중', cFrom, to) },
     };
   });
