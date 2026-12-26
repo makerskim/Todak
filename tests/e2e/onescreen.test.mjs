@@ -92,3 +92,30 @@ test('두 번 눌러 확대 안 됨, 항목 목록 글자는 고른 뒤에도 �
   assert.ok(r > 200, '밝은 바탕');
   await t.ctx.close();
 });
+
+test('빠르게 두 번·세 번 눌러도 확대 동작은 막히고 누르기는 횟수대로 한 번씩, 밀기와 글 칸은 그대로', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.goto(srv.url + '/js/nozoom.js'); // 같은 주소의 빈 쪽
+  await page.setContent('<meta name="viewport" content="width=device-width"><button id="b" style="width:120px;height:60px">단추</button><button id="x" disabled style="width:120px;height:60px">꺼짐</button><input id="i" style="display:block;height:60px"><div id="s" style="height:200px;overflow:auto"><div style="height:900px"></div></div>');
+  await page.evaluate(async () => {
+    await import('/js/nozoom.js');
+    globalThis.n = { b: 0, x: 0, i: 0 }; globalThis.stop = [];
+    for (const k of ['b', 'x', 'i']) document.getElementById(k).addEventListener('click', () => { globalThis.n[k]++; });
+    document.addEventListener('touchend', (e) => globalThis.stop.push(e.defaultPrevented));
+  });
+  const cdp = await ctx.newCDPSession(page);
+  const tap = async (id, times, gap = 80) => {
+    const b = await page.locator('#' + id).boundingBox(), touchPoints = [{ x: b.x + 30, y: b.y + 30 }];
+    for (let k = 0; k < times; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(gap); }
+    await page.waitForTimeout(500);
+  };
+  const took = () => page.evaluate(() => { const r = { n: { ...globalThis.n }, stop: globalThis.stop }; globalThis.stop = []; return r; });
+  await tap('b', 3); let r = await took();
+  assert.equal(r.n.b, 3); assert.deepEqual(r.stop, [false, true, true]);
+  await tap('b', 2, 600); r = await took(); // 천천히 두 번은 보통 누르기
+  assert.equal(r.n.b, 5); assert.deepEqual(r.stop, [false, false]);
+  await tap('x', 2); r = await took(); assert.equal(r.n.x, 0);
+  await tap('i', 2); r = await took(); assert.equal(r.n.i, 2); assert.deepEqual(r.stop, [false, false]);
+  await ctx.close();
+});

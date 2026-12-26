@@ -36,7 +36,7 @@ for (const width of [375, 320]) {
         // 문서 기본값
         assert.equal(await page.evaluate(() => document.documentElement.lang), 'ko');
         assert.equal(await page.title(), '토닥');
-        assert.equal(await page.getAttribute('meta[name=viewport]', 'content'), 'width=device-width, initial-scale=1, viewport-fit=cover');
+        assert.equal(await page.getAttribute('meta[name=viewport]', 'content'), 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
         assert.equal(await page.getAttribute('meta[name=apple-mobile-web-app-capable]', 'content'), 'yes');
         // 좌우 스크롤 없음
         const s = await noHScroll(page);

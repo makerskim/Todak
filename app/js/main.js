@@ -1,4 +1,5 @@
 // 시작점: 사본을 읽고 껍데기를 띄우고 서비스 워커를 등록. 화면(home, today ...)은 각자 shell.js의 registerScreen으로 꽂힘.
+import './nozoom.js';
 import { applyTheme } from './theme.js';
 import * as store from './store.js';
 import { start } from './shell.js';
