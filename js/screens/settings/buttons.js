@@ -1,4 +1,4 @@
-// 설정 · 버튼(설계 14.6, 시안 9판 phone-buttons · phone-add-button): 끌어서 순서 바꾸기, 끄고 켜기(홈에서 숨김), [+ 버튼 추가].
+// 설정 · 홈 버튼(설계 14.6): 홈처럼 네모 칸. 끌어서 자리 바꾸기, 눌러서 켜고 끄기(끄면 홈에서 숨김), [버튼 추가].
 // 가족 모두 같음(시트 설정 탭 "버튼"), 관리자만 바꿈 — 다른 권한은 읽기만. 저장은 사본에 먼저(바로 홈에 보임) → settings.save,
 // 인터넷이 없으면 기기에 두었다가 다시 보냄. 받아온 옛 값이 보내는 중인 값을 덮지 않음(store.addSettingsFilter).
 // 새 버튼 이름은 만든 뒤 바꾸지 않음(기록 항목 = 이름이라, 바꾸려면 숨기고 새로 추가).
@@ -79,21 +79,16 @@ if (typeof window !== 'undefined') {
   if (readQ()) setTimeout(send, 0);
 }
 
-// ── 화면 ──
-const KIND_TEXT = { 분유: '시간 · 양', 체온: '숫자 · 도', 체중: '숫자 · kg', 특이사항: '글' };
-const kindText = (b) => (b.base && KIND_TEXT[b.id]) || (b.kind === 'time' ? '시간' : b.kind === 'once' ? '한 번' : b.kind === 'value' ? `숫자 · ${b.unit || ''}` : '글');
+// ── 화면: 홈처럼 네 칸씩. 끌어서 자리를 옮기고, 누르면 켜고 끔 ──
+const COLS = 4;
 const isAdmin = () => store.state.me?.role === '관리자';
 
 let root = null, unsub = null, dirty = false, dragging = false;
 
-function row(b, admin) {
-  const sw = h('button', { type: 'button', class: 'sw2 tap' + (b.on ? ' on' : ''), role: 'switch', 'aria-checked': String(b.on), 'aria-label': `${b.name} 보이기`, disabled: !admin,
-    onclick: () => { const list = allButtons(); const x = list.find((y) => y.id === b.id); x.on = !x.on; saveButtons(list); } });
-  return h('div', { class: 'row' + (b.on ? '' : ' off'), 'data-btn': b.id },
-    admin ? h('span', { class: 'hd', role: 'button', 'aria-label': `${b.name} 순서 바꾸기`, html: icon('handle', 2) }) : null,
-    h('span', { class: 'ri', html: icon(b.icon) }),
-    h('span', { class: 'nmw' }, h('b', {}, b.name, b.base ? null : h('span', { class: 'newtag' }, '추가')), h('small', {}, kindText(b))),
-    sw);
+function tile(b, admin) {
+  return h('button', { type: 'button', class: 'btile' + (b.on ? ' on' : ''), 'data-btn': b.id, role: 'switch', 'aria-checked': String(b.on), 'aria-label': `${b.name} 보이기`, disabled: !admin,
+    onclick: () => { const list = allButtons(); const x = list.find((y) => y.id === b.id); x.on = !x.on; saveButtons(list); } },
+    h('span', { class: 'bi', html: icon(b.icon) }), h('b', {}, b.name), h('span', { class: 'sw2' + (b.on ? ' on' : ''), 'aria-hidden': 'true' }));
 }
 
 function render() {
@@ -101,53 +96,74 @@ function render() {
   if (sheetOpen() || dragging) { dirty = true; return; }
   dirty = false;
   const admin = isAdmin();
-  const list = allButtons();
-  const box = h('div', { class: 'list blist', 'data-group': '버튼' }, list.map((b) => row(b, admin)));
-  if (admin) dragSort(box);
+  const list = allButtons(), left = COLS - (list.length % COLS); // 남는 자리는 [버튼 추가]가 채움
+  const box = h('div', { class: 'bgrid', 'data-group': '버튼' }, list.map((b) => tile(b, admin)),
+    admin ? h('button', { type: 'button', class: 'addb tap' + (left === COLS ? ' bar' : ''), style: `grid-column:span ${left}`, disabled: list.length >= MAX_BUTTONS, html: icon('plus', 2) + (left === 1 ? '추가' : '버튼 추가'), onclick: () => addSheet() }) : null);
+  const note = h('div', { class: 'note2' }, '관리자만 바꿈');
   root.replaceChildren(h('div', { class: 'pg' },
-    h('div', { class: 'top' }, h('div', { class: 'tt' }, h('button', { type: 'button', class: 'lnk back', 'aria-label': '뒤로', html: icon('left', 2), onclick: () => showTab('settings') }), h('h3', {}, '버튼'))),
-    h('div', { class: 'note2' }, admin ? '끌어서 순서 바꾸기 · 끄면 홈에서 숨김' : '관리자만 바꿈'),
-    box,
-    admin ? h('button', { type: 'button', class: 'addb tap', disabled: list.length >= MAX_BUTTONS, html: icon('plus', 2) + '버튼 추가', onclick: () => addSheet() }) : null));
+    h('div', { class: 'top' }, h('div', { class: 'tt' }, h('button', { type: 'button', class: 'lnk back', 'aria-label': '뒤로', html: icon('left', 2), onclick: () => showTab('settings') }), h('h3', {}, '홈 버튼'))),
+    note, box));
+  if (!admin) return;
+  // 한 화면에 다 들어오면 바로 끌고, 길어서 넘겨 봐야 하면 꾹 눌러 끎(넘기기와 헷갈리지 않게)
+  const long = document.documentElement.scrollHeight > innerHeight + 4;
+  box.classList.toggle('long', long);
+  note.textContent = `눌러서 켜고 끄기 · ${long ? '꾹 눌러 끌면' : '끌어서'} 자리 바꾸기`;
+  dragSort(box, long);
 }
 const schedule = () => queueMicrotask(render);
 
-/** 손잡이를 끌어 줄 순서 바꾸기(손가락·마우스 모두 pointer). 놓으면 바뀐 순서로 저장 */
-function dragSort(box) {
+/** 칸을 끌어 자리 바꾸기(손가락·마우스 모두 pointer). 놓으면 바뀐 순서로 저장. long = 꾹 누른 뒤에만 */
+function dragSort(box, long) {
+  const tiles = () => [...box.querySelectorAll('[data-btn]')];
+  const ids = () => tiles().map((t) => t.dataset.btn);
+  box.addEventListener('touchmove', (e) => { if (dragging) e.preventDefault(); }, { passive: false });
+  box.addEventListener('contextmenu', (e) => e.preventDefault());
   box.addEventListener('pointerdown', (e) => {
-    const hd = e.target.closest('.hd');
-    if (!hd || e.button > 0) return;
-    e.preventDefault();
-    const el = hd.closest('.row');
-    const before = [...box.children].map((r) => r.dataset.btn);
-    const y0 = e.clientY, top0 = el.offsetTop;
-    dragging = true;
-    el.classList.add('lift');
-    hd.setPointerCapture(e.pointerId);
-    const move = (ev) => {
-      const y = ev.clientY;
-      // 손가락이 이웃 줄의 가운데를 넘으면 그 자리로
-      const rows = [...box.children].filter((r) => r !== el);
-      let at = rows.findIndex((r) => { const q = r.getBoundingClientRect(); return y < q.top + q.height / 2; });
-      if (at < 0) at = rows.length;
-      const cur = [...box.children].indexOf(el);
-      if (at !== cur) {
-        if (at >= rows.length) box.append(el); else box.insertBefore(el, rows[at]);
-        navigator.vibrate?.(3);
-      }
-      el.style.transform = `translateY(${y - y0 - (el.offsetTop - top0)}px)`;
+    const el = e.target.closest('[data-btn]');
+    if (!el || e.button > 0 || dragging) return;
+    const before = ids(), touch = e.pointerType !== 'mouse';
+    const x0 = e.clientX, y0 = e.clientY, l0 = el.offsetLeft, t0 = el.offsetTop;
+    let on = false, hold = 0;
+    const lift = () => { on = dragging = true; el.classList.add('lift'); try { el.setPointerCapture(e.pointerId); } catch { /* 이미 뗌 */ } navigator.vibrate?.(8); };
+    const swap = (x, y) => {
+      const others = tiles().filter((t) => t !== el), b = box.getBoundingClientRect();
+      const to = others.find((t) => x > b.left + t.offsetLeft && x < b.left + t.offsetLeft + t.offsetWidth && y > b.top + t.offsetTop && y < b.top + t.offsetTop + t.offsetHeight);
+      if (!to) return;
+      const was = new Map(others.map((t) => [t, [t.offsetLeft, t.offsetTop]]));
+      const all = tiles();
+      if (all.indexOf(to) > all.indexOf(el)) to.after(el); else to.before(el);
+      for (const [t, [l, p]] of was) if (t.offsetLeft !== l || t.offsetTop !== p) t.animate?.([{ transform: `translate(${l - t.offsetLeft}px,${p - t.offsetTop}px)` }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.32,.72,0,1)' });
+      navigator.vibrate?.(3);
     };
-    const up = () => {
-      hd.removeEventListener('pointermove', move); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up);
+    const move = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      const dx = ev.clientX - x0, dy = ev.clientY - y0;
+      if (!on) {
+        if (Math.hypot(dx, dy) < 8) return;
+        if (long && touch) return end(); // 넘겨 보는 중
+        lift();
+      }
+      swap(ev.clientX, ev.clientY);
+      el.style.transform = `translate(${dx - (el.offsetLeft - l0)}px,${dy - (el.offsetTop - t0)}px) scale(1.05)`;
+    };
+    const end = () => {
+      clearTimeout(hold);
+      removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+      if (!on) return;
+      // 끌고 놓은 것이 누르기(켜고 끄기)로 이어지지 않게
+      const eat = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+      box.addEventListener('click', eat, { capture: true, once: true });
+      setTimeout(() => box.removeEventListener('click', eat, true), 60);
       el.classList.remove('lift'); el.style.transform = '';
       dragging = false;
-      const after = [...box.children].map((r) => r.dataset.btn);
+      const after = ids();
       if (after.join() !== before.join()) {
         const list = allButtons();
         saveButtons(after.map((id) => list.find((b) => b.id === id)).filter(Boolean));
       } else if (dirty) schedule();
     };
-    hd.addEventListener('pointermove', move); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+    if (long && touch) hold = setTimeout(lift, 280);
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
   });
 }
 

@@ -3,6 +3,7 @@ import { getKey } from './api.js';
 import * as store from './store.js';
 import { h } from './ui/dom.js';
 import { icon, appIcon } from './ui/icons.js';
+import { startBack, syncBack } from './back.js';
 
 const TABS = [['home', '홈', 'home'], ['today', '오늘', 'today'], ['stats', '통계', 'stats'], ['settings', '설정', 'gear']];
 const screens = new Map();
@@ -55,6 +56,7 @@ function render(name, params = {}) {
   else if (name === 'login') el.append(loginPlaceholder());
   else el.append(h('div', { class: 'pg empty', 'data-empty': '' }, h('div', { class: 'top' }, h('h3', {}, (TABS.find((t) => t[0] === name) || [])[1] || VIEW_TITLES[name] || ''))));
   playScreen();
+  syncBack();
 }
 
 // Task 10이 진짜 로그인 화면으로 바꿈
@@ -84,6 +86,14 @@ export function showView(name, params = {}) {
   window.scrollTo(0, 0);
 }
 
+// 뒤로가기의 겹: 홈이 아닌 탭 하나, 탭 안에서 연 화면 하나. 로그인 전에는 새 기록 화면만
+const inView = () => !!shown && !TABS.some((t) => t[0] === shown.name);
+const back = {
+  depth: () => (getKey() ? (active === 'home' ? 0 : 1) + (inView() ? 1 : 0) : shown?.name === 'setup' ? 1 : 0),
+  pop: () => (getKey() ? showTab(inView() ? active : 'home') : showView('login')),
+  home: () => !!getKey(),
+};
+
 /** 처음 시작하거나, 로그인 직후 다시 불러서 화면을 정함. 주소 뒤 연결 정보(#)는 건드리지 않음. */
 export function start() {
   const loggedIn = !!getKey();
@@ -92,4 +102,5 @@ export function start() {
   const nav = document.getElementById('tabbar');
   nav.hidden = !loggedIn;
   if (loggedIn) { drawTabs(); render(active); } else { active = 'home'; nav.replaceChildren(); render('login'); }
+  startBack(back);
 }

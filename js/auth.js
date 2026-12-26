@@ -5,6 +5,7 @@ import * as store from './store.js';
 import * as sync from './sync.js';
 import * as outbox from './outbox.js';
 import * as shell from './shell.js';
+import { setUrl } from './back.js';
 
 const PENDING = 'bl.pending';
 const ENDPOINT = 'bl.endpoint';
@@ -98,7 +99,7 @@ export async function afterLogin(res, how) {
   if (stopSync) stopSync();
   stopSync = sync.start();
   outbox.flush();
-  location.hash = '#s=' + encodeURIComponent(exec);
+  setUrl('#s=' + encodeURIComponent(exec)); // 방문 기록에 새 자리를 만들지 않음(뒤로가기 자리 수가 어긋나지 않게)
   shell.start();
   for (const fn of loggedIn) { try { fn(res.me); } catch (e) { console.error(e); } }
   return res.me;
@@ -118,7 +119,7 @@ export function logout({ keepEndpoint = true } = {}) {
   store.reset();
   if (!keepEndpoint) {
     setEndpoint('');
-    history.replaceState(null, '', location.pathname + location.search);
+    setUrl(location.pathname + location.search);
   }
   shell.start();
 }

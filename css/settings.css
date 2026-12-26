@@ -15,19 +15,20 @@
 .foot2 .wm em{font-style:normal;font-size:13px;font-weight:600;color:var(--sub);background:var(--card);border-radius:999px;padding:4px 10px}
 .foot2 .lk{display:flex;gap:4px}
 .foot2 .lk a{min-height:44px;padding:0 10px;display:flex;align-items:center;font-size:14px;font-weight:600;color:var(--ink);text-decoration:none}
-/* 가족: 그룹마다 한 칸 */
-.fgrid,.fcol{display:flex;flex-direction:column;gap:14px}
-.fgrid{margin-top:14px}
-.gcard{background:var(--card);border-radius:24px;box-shadow:var(--lift);overflow:hidden}
-.ghead{display:flex;align-items:center;gap:8px;height:56px;padding:0 16px;background:color-mix(in srgb,var(--ink) 7%,var(--card))}
+/* 가족: 그룹마다 제목 한 줄, 사람마다 한 칸 */
+.fgrid{display:flex;flex-direction:column;gap:20px;margin-top:14px}
+.ghead{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 0 0 4px;margin-bottom:8px}
 .ghead b{font-size:18px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ghead small{font-size:14px;font-weight:600;color:var(--sub);flex:none}
-.ghead button{height:40px;min-width:56px;padding:0 14px;margin-left:4px;border-radius:12px;background:var(--card);color:var(--ink);font-size:14px;font-weight:600;flex:none}
-.gps{padding:0 16px}
-.gps .row{width:100%;min-height:58px}
-.gps .row:last-child{border-bottom:0}
-.gps .row .nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.gps .row .v{font-size:14px}
+.ghead button{height:44px;min-width:60px;padding:0 14px;margin-left:auto;box-shadow:var(--lift);border-radius:12px;background:var(--card);color:var(--ink);font-size:14px;font-weight:600;flex:none}
+.gps{display:grid;gap:10px}
+.mcard{display:flex;align-items:center;gap:14px;min-width:0;min-height:76px;padding:12px 16px;border:0;border-radius:20px;background:var(--card);box-shadow:var(--lift);text-align:left;font:inherit;color:var(--ink)}
+.mcard .person{width:48px;height:48px;font-size:19px;flex:none}
+.mcard .mt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mcard .nm{font-size:17px;font-weight:700;letter-spacing:-.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mcard .v{font-size:14px;font-weight:500;color:var(--sub);padding:0;margin:0}
+.mcard .go{color:var(--faint);flex:none}.mcard .go svg{display:block;width:18px;height:18px}
+.gps .ne{grid-column:1/-1;border:1.5px dashed var(--line);border-radius:20px}
 .gps .ne,.rmlist .ne{padding:22px 0;text-align:center;font-size:15px;font-weight:600;color:var(--sub)}
 .fact{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
 .fact button{height:56px;border-radius:16px;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
@@ -61,12 +62,8 @@
 .rrow .rn{font-size:18px;font-weight:700;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
 .sheet.remind .row2{margin-top:20px}
 @media (min-width:768px){.sheet.dlg.remind{width:440px;max-width:440px}}
+@media (min-width:600px){.gps{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.mcard{min-height:88px;padding:14px 20px}.mcard .person{width:54px;height:54px;font-size:21px}.mcard .nm{font-size:18px}}
 @media (min-width:900px){
-.view[data-view=family]>.pg{max-width:1040px}
-.fgrid.twoc{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.fcol{gap:16px}
-.fcol>.gcard:last-child{flex:1}
-.fgrid.solo1 .gps{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
-.fgrid.solo1 .gps .row{border-bottom:0}
+.view[data-view=family]>.pg{max-width:900px}
 .fact{gap:16px}
 }

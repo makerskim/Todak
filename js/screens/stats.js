@@ -1,5 +1,5 @@
-// 통계: 한 화면에 한 항목. 항목 버튼(수유량·수면·기저귀·체온·체중, 새 버튼 기록이 있으면 그 외)으로 바꿈. 그 아래 기간(1주~1년·기간)과 아기.
-// 위에 숫자 판, 아래에 꺾은선 그래프. 계산은 stats-data.js(→ stats.js)가 렌더마다 한 번. 새 카드(예: 그 외)는 CARDS 에 한 줄 더하면 됨.
+// 통계: 한 화면에 한 항목. 항목 버튼(수유량·수면·기저귀·체온·체중, 새 버튼 기록이 있으면 그 외)으로 바꿈. 그 옆(아래)에 기간(1주~1년·기간).
+// 위에 숫자 판, 아래에 꺾은선 그래프(제목·날짜·아기 고르기도 그래프 칸 안). 계산은 stats-data.js(→ stats.js)가 렌더마다 한 번. 새 카드(예: 그 외)는 CARDS 에 한 줄 더하면 됨.
 // 숫자가 세어 올라가는 것은 처음·바꿀 때만. 사본이 다시 와도 값이 같으면 다시 안 그림.
 import { registerScreen, playScreen } from '../shell.js';
 import * as store from '../store.js';
@@ -54,7 +54,7 @@ const deg = (v) => `${v.toFixed(1)}도`;
 // 항목 정의. head = 큰 숫자(아기마다), rows = 그 아래 줄 [이름, 값, 작은 글]. 값이 없으면 null. -1 = 모두 없으면 줄을 뺌
 const avg = (r, sum) => Math.round(r.diaper[0][sum] / r.diaper[0].days);
 const CARDS = [
-  { key: 'feed', ic: 'bottle', title: '수유량', cap: '하루 평균', fmt: 'int', unit: 'ml', pick: (r) => r.feed.map((x) => x.dailyMl), tick: { unit: 1, minSpan: 100, f: (v) => `${Math.round(v)}ml`, s: (v) => `${Math.round(v)}` },
+  { key: 'feed', ic: 'bottle', title: '수유량', chart: '수유량', cap: '하루 평균', fmt: 'int', unit: 'ml', pick: (r) => r.feed.map((x) => x.dailyMl), tick: { unit: 1, minSpan: 100, f: (v) => `${Math.round(v)}ml`, s: (v) => `${Math.round(v)}` },
     rows: [
       ['하루 최대', (r) => `${r.feed[0].maxMl}ml`],
       ['1회 평균', (r) => (r.feed[0].perFeedMl ? `${r.feed[0].perFeedMl}ml` : null)],
@@ -63,7 +63,7 @@ const CARDS = [
       ['모유 시간', (r) => (r.feed[0].breastMinPerDay ? dur(r.feed[0].breastMinPerDay) : null), null, -1],
       ['기간 전체', (r) => `${r.feed[0].mlTotal.toLocaleString('ko-KR')}ml`],
     ] },
-  { key: 'sleep', ic: 'moon', title: '수면', cap: '하루 평균', fmt: 'dur', unit: '', pick: (r) => r.sleep.map((x) => x.dailyMin), tick: { unit: 60, minSpan: 120, f: (v) => (Math.round(v) % 60 === 0 ? `${Math.round(v) / 60}시간` : hmm(Math.round(v))), s: (v) => hmm(Math.round(v)) },
+  { key: 'sleep', ic: 'moon', title: '수면', chart: '수면 시간', cap: '하루 평균', fmt: 'dur', unit: '', pick: (r) => r.sleep.map((x) => x.dailyMin), tick: { unit: 60, minSpan: 120, f: (v) => (Math.round(v) % 60 === 0 ? `${Math.round(v) / 60}시간` : hmm(Math.round(v))), s: (v) => hmm(Math.round(v)) },
     rows: [
       ['하루 최대', (r) => dur(r.sleep[0].maxMin)],
       ['1회 평균', (r) => (r.sleep[0].perSleepMin ? dur(r.sleep[0].perSleepMin) : null)],
@@ -72,7 +72,7 @@ const CARDS = [
       ['낮잠 횟수', (r) => times(r.sleep[0].napCount)],
       ['기간 전체', (r) => `${Math.round(r.sleep[0].totalMin / 60)}시간`],
     ] },
-  { key: 'diaper', ic: 'diaper', title: '기저귀', cap: '하루 평균', fmt: 'int', unit: '회', pick: (r) => r.diaper.map((x) => x.diapersSum / x.days), tick: { unit: 1, minSpan: 3, f: (v) => `${Math.round(v * 10) / 10}회`, s: (v) => `${Math.round(v * 10) / 10}` },
+  { key: 'diaper', ic: 'diaper', title: '기저귀', chart: '기저귀 횟수', cap: '하루 평균', fmt: 'int', unit: '회', pick: (r) => r.diaper.map((x) => x.diapersSum / x.days), tick: { unit: 1, minSpan: 3, f: (v) => `${Math.round(v * 10) / 10}회`, s: (v) => `${Math.round(v * 10) / 10}` },
     rows: [
       ['소변 하루', (r) => times(avg(r, 'peeSum'))],
       ['대변 하루', (r) => times(avg(r, 'pooSum'))],
@@ -80,7 +80,7 @@ const CARDS = [
       ['평균 간격', (r) => (r.diaper[0].gapMin ? dur(r.diaper[0].gapMin) : null)],
       ['기간 전체', (r) => times(r.diaper[0].diapersSum), (r) => `소변 ${r.diaper[0].peeSum} · 대변 ${r.diaper[0].pooSum}`],
     ] },
-  { key: 'temp', ic: 'temp', title: '체온', cap: '최고', chartCap: '날마다 가장 높은 체온', tick: { unit: 0.5, minSpan: 2, line: 38, f: (v) => v.toFixed(1) },
+  { key: 'temp', ic: 'temp', title: '체온', cap: '최고', chart: '하루 최고 체온', tick: { unit: 0.5, minSpan: 2, line: 38, f: (v) => v.toFixed(1) },
     big: (r) => ({ text: r.temp.max.toFixed(1), unit: '도', hot: r.temp.max >= 38 }),
     rows: [
       ['최고 잰 날', (r) => md(r.temp.maxAt)],
@@ -88,7 +88,7 @@ const CARDS = [
       ['마지막', (r) => deg(r.temp.last)],
       ['38도 이상', (r) => (r.temp.fever ? `${r.temp.fever}번` : '없음')],
     ] },
-  { key: 'weight', ic: 'scale', title: '체중', cap: '마지막', chartCap: '기록한 날', tick: { unit: 0.5, minSpan: 1, f: (v) => `${v.toFixed(1)}kg`, s: (v) => v.toFixed(2) },
+  { key: 'weight', ic: 'scale', title: '체중', cap: '마지막', chart: '체중', tick: { unit: 0.5, minSpan: 1, f: (v) => `${v.toFixed(1)}kg`, s: (v) => v.toFixed(2) },
     big: (r) => ({ text: r.weight.last.toFixed(2), unit: 'kg' }),
     rows: [
       ['처음', (r) => kg(r.weight.first)],
@@ -104,11 +104,10 @@ const svgEl = (cls, label) => {
 };
 
 // 숫자 판: 아기마다 아기 색 띠 하나. --r(항목 차례)과 --c(아기 차례)로 자리를 정해, 세로 화면은 띠가 기둥이고 태블릿 가로는 띠가 줄(fit.css). 맨 위가 큰 숫자(평균·최고·마지막)와 지난 기간 대비
-function board(c, model) {
+function board(c, model, cmp) {
   const { rows } = model, el = h('div', { class: 'card board num' + (rows.length > 2 ? ' many' : ''), 'data-card': c.key, style: `--n:${rows.length}` });
-  if (!rows.some((r) => r.has[c.key])) { el.append(none()); return el; }
   rows.forEach((r, i) => el.append(h('i', { class: 'band', style: `${babyVars(r.baby)};--c:${i + 2}` })));
-  el.append(h('div', { class: 'bl bh', style: '--r:1;--c:1' }, c.cap), ...rows.map((r, i) => {
+  el.append(h('div', { class: 'bl bh', style: '--r:1;--c:1' }, c.cap, c.pick && cmp ? h('small', { class: 'pc' }, cmp) : null), ...rows.map((r, i) => {
     const cell = h('div', { class: 'bh', style: `${babyVars(r.baby)};--r:1;--c:${i + 2}`, 'data-baby': r.baby.id }, h('span', { class: 'bn' }, r.baby.name));
     if (!r.has[c.key]) return cell.append(h('span', { class: 'nov' }, '기록 없음')), cell;
     const v = h('b', { class: 'big' });
@@ -131,17 +130,20 @@ function board(c, model) {
 }
 
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
-const UNIT = { day: '날마다 변화', week: '주마다 변화 (하루 평균)', month: '달마다 변화 (하루 평균)' };
+const chartTitle = (c, unit) => (c.big ? c.chart : unit === 'day' ? `하루 ${c.chart}` : `${unit === 'week' ? '주' : '달'}별 하루 평균 ${c.chart}`);
 let dayPick = null; // 그래프에서 고른 날. 없으면 마지막 날
 
-// 그래프: 날마다의 변화를 꺾은선으로. 누르거나 끌면 위에 그 날의 값
+// 그래프 칸 머리: 제목과 기간, 오른쪽에 아기 고르기
+const headOf = (title) => h('div', { class: 'gh' }, h('div', { class: 'gt' }, h('b', {}, title), parts.pline), parts.bbEl);
+
+// 그래프: 날마다의 값을 꺾은선으로. 누르거나 끌면 위에 그 날의 값
 function graph(c, model) {
-  const shown = model.rows.filter((r) => r.has[c.key]);
-  if (!shown.length) return null;
+  const shown = model.rows.filter((r) => r.has[c.key]), unit = c.big ? 'day' : barUnit(model.range);
+  const head = headOf(chartTitle(c, unit));
+  if (!shown.length) return h('div', { class: 'card graph', 'data-card': c.key }, head, none());
   const read = h('div', { class: 'read num' }), svg = svgEl('chart', `${c.title} 그래프`);
   svg.setAttribute('width', '100%');
-  const el = h('div', { class: 'card graph', 'data-card': c.key }, h('div', { class: 'gh' }, h('b', {}, c.chartCap || UNIT[barUnit(model.range)]), read), svg);
-  const unit = c.big ? 'day' : barUnit(model.range);
+  const el = h('div', { class: 'card graph', 'data-card': c.key }, head, read, svg);
   // 오늘은 아직 안 끝나 뚝 떨어져 보이므로 날마다의 선은 어제까지(오늘 기록뿐이면 오늘)
   const full = (pts) => { const p = pts.filter((x) => x.day < today()); return unit === 'day' && p.length ? p : pts; };
   const series = shown.map((r) => ({ id: r.baby.id, vars: babyVars(r.baby), pts: c.big ? r.trend[c.key] : full(r.bars[c.key]) }));
@@ -210,7 +212,7 @@ function build() {
   const pline = h('div', { class: 'pline num' });
   const bbEl = h('div', { class: 'filt bb' });
   const body = h('div', { class: 'sbody' });
-  root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'top' }, pline, bbEl), h('div', { class: 'sbar' }, cats, perEl), body));
+  root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'sbar' }, cats, perEl), body));
   parts = { cats, sg2, pline, bbEl, body };
 }
 
@@ -254,12 +256,13 @@ function render(force = false) {
   const others = customButtons();
   const model = buildStats({ records, babies: shown, period, custom, now, night, customs: others.map((b) => b.name) });
   parts.pline.replaceChildren(h('b', { class: 'pr' }, rangeLabel({ from: model.labelFrom, to: model.range.to }), h('small', {}, `${Math.round((model.range.to - dayStart(model.labelFrom)) / DAY)}일`)),
-    h('span', { class: 'pc' }, model.firstDay > model.labelFrom ? `${md(model.firstDay)}부터 기록` : compareLabel(period, model.range)));
+    ...(model.firstDay > model.labelFrom ? [h('span', { class: 'fd' }, `${md(model.firstDay)}부터 기록`)] : []));
+  const cmp = model.firstDay > model.labelFrom ? null : compareLabel(period, model.range);
   const used = others.filter((b) => model.rows.some((r) => r.custom[b.name].count));
   const now1 = CARDS.find((c) => c.key === cat) || (cat === 'other' && used.length ? null : CARDS[0]); // null = 그 외
   drawCats(now1 ? now1.key : 'other', used.length > 0);
   body.dataset.show = now1 ? now1.key : 'other';
-  body.replaceChildren(...(!now1 ? used.map((b) => otherCard(b, model)) : [board(now1, model), graph(now1, model)].filter(Boolean)));
+  body.replaceChildren(...(!now1 ? [h('div', { class: 'card ghead2' }, headOf('그 외')), ...used.map((b) => otherCard(b, model))] : [model.rows.some((r) => r.has[now1.key]) ? board(now1, model, cmp) : null, graph(now1, model)].filter(Boolean)));
   const boxes = charts.map((c) => c.svg.getBoundingClientRect()); // 모두 잰 뒤에 그림
   charts.forEach((c, i) => c.draw(boxes[i].width, boxes[i].height));
   body.dataset.ready = '0'; // 값 세어 올리기가 끝나면 1(시험이 기다리는 신호)

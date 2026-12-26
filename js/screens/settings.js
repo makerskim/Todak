@@ -9,7 +9,7 @@ import { icon, brand, appIcon } from '../ui/icons.js';
 import { toast } from '../ui/toast.js';
 import { dPlus, hhmmOf } from '../time.js';
 import { ava, babyVars, sheetOpen, setOnSheetClosed } from './home/common.js';
-import { inviteSheet, nameSheet, nightSheet, confirmSheet, openLinkSheet, errText, roleLabel } from './settings/sheets.js';
+import { nameSheet, nightSheet, confirmSheet, openLinkSheet, errText, roleLabel } from './settings/sheets.js';
 import { homeButtons } from './home/buttons.js';
 import './settings/buttons.js';
 import { people } from './settings/family.js';
@@ -121,8 +121,7 @@ function render() {
   const n2 = `${n.start}–${n.end}`, bn = homeButtons().length;
   const groups = [
     ['가족', [
-      tile('green', row('family', icon('fam'), '가족 그룹', `${family.length}명 참여`, '함께 기록하는 사람과 권한', `${family.length}명`, () => showView('family'))),
-      admin ? tile('green', row('invite', icon('invite'), '초대하기', '링크 보내기', '링크를 보내 가족 추가', null, () => inviteSheet())) : null]],
+      tile('green', row('family', icon('fam'), '가족 그룹', `${family.length}명 참여`, admin ? '초대 · 그룹 · 권한' : '함께 기록하는 사람', `${family.length}명`, () => showView('family')))]],
     ['기록', [
       tile('purple', row('reminders', icon('bell'), '할 일 알림', onCount ? `${onCount}개 켜짐` : '꺼짐', '정한 시각에 아기별 할 일 안내', onCount ? `${onCount}개` : '꺼짐', () => showView('reminders'))),
       write ? tile('purple', sleepRow()) : null,
@@ -145,7 +144,7 @@ function render() {
   const acct = (key, ic, label, desc, keep) => (wide ? tile('gray', row(key, icon(ic), label, '', desc, null, () => leave(keep)))
     : h('button', { type: 'button', class: 'tap', 'data-row': key, onclick: () => leave(keep) }, h('i', { html: icon(ic) }), label));
   const out = [acct('logout', 'logout', '로그아웃', '기록은 그대로 보관', true), acct('switch', 'swap', '다른 기록으로 바꾸기', '다른 가족의 기록에 참여', false)];
-  const group = (t, els) => h('section', { class: 'sg', 'data-group': t }, h('h4', {}, t), h('div', { class: 'list' }, els));
+  const group = (t, els) => h('section', { class: 'sg', 'data-group': t, style: `--n:${els.length}` }, h('h4', {}, t), h('div', { class: 'list' }, els));
   const kids = h('div', { class: 'kids', 'data-group': '아기', role: 'group', 'aria-label': '아기' }, babies.map((b) => babyRow(b, now)),
     write ? h('button', { type: 'button', class: 'kadd tap', 'data-row': 'baby-add', 'aria-label': '아기 추가', onclick: () => showView('baby-edit') }, h('span', { html: icon('plus') }), babies.length ? null : '아기 추가') : null);
   root.replaceChildren(h('div', { class: 'pg setp' + (wide ? ' wide' : '') + (babies.length > 2 ? ' many' : '') },
