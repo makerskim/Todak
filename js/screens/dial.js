@@ -63,10 +63,10 @@ export function drawDial(svg, { babies, records, day, now }) {
 // ── 시계를 누르거나 끌면 그 자리의 기록 ──
 const FEED = ['분유', '모유', '유축수유'], NEAR = .3; // 점·막대 끝에서 이만큼(시간)까지는 맞은 것으로
 
-/** 시계 위의 자리(300×300 좌표) → {baby, rec|null, t(시)}. 가운데를 누르면 null. 순수 함수 */
-export function dialHit({ babies, records, day, now }, x, y) {
+/** 시계 위의 자리(300×300 좌표) → {baby, rec|null, t(시)}. 가운데나 고리 바깥 흰 바탕이면 null(loose = 끄는 중: 바깥으로 벗어나도 계속 따라감). 순수 함수 */
+export function dialHit({ babies, records, day, now }, x, y, loose = false) {
   const { step, sw } = geometry(babies.length), dist = Math.hypot(x - C, y - C);
-  if (!babies.length || dist < R0 - step * (babies.length - 1) - sw / 2 - 16) return null;
+  if (!babies.length || dist < R0 - step * (babies.length - 1) - sw / 2 - 16 || (!loose && dist > R0 + sw / 2 + 14)) return null;
   const baby = babies[Math.max(0, Math.min(babies.length - 1, Math.round((R0 - dist) / step)))];
   const t = ((Math.atan2(x - C, C - y) / (2 * Math.PI) + 1) % 1) * 24, hr = (ms) => (ms - day) / 3600e3;
   let best = null, far = Infinity;
@@ -128,5 +128,5 @@ export function summary(babies, records, day, now, picked, onPick) {
     h('div', { class: 'r h' }, h('span', {}, ''), babies.map((b) => h('b', { style: babyVars(b), title: b.name }, b.name))),
     ROWS.map(([label, ic, big, small, side]) => h('button', { type: 'button', class: 'r tap' + (picked === label ? ' on' : ''), 'data-sum': label, 'aria-pressed': String(picked === label), 'aria-label': `${label}만 보기`, onclick: () => onPick(label) },
       h('span', { class: 'lb' }, h('i', { html: icon(ic, 1.9) }), label),
-      sums.map((x, i) => h('span', { class: 'cell', style: babyVars(babies[i]) }, h('b', {}, big(x), side ? h('em', {}, side(x)) : null), small(x).map((t) => (t ? h('small', {}, t) : null)))))));
+      sums.map((x, i) => h('span', { class: 'cell', style: babyVars(babies[i]) }, h('b', {}, big(x), side ? [' ', h('em', {}, side(x))] : null), small(x).map((t) => (t ? h('small', {}, t) : null)))))));
 }
