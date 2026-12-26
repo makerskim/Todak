@@ -58,7 +58,7 @@ function sleepRow() {
 function themeRow() {
   const el = h('div', { role: 'group', 'aria-label': '화면 모드' });
   seg(el, ['자동', '화이트', '블랙'], THEMES.indexOf(getTheme()), (i) => setTheme(THEMES[i]));
-  return h('div', { class: 'row theme', 'data-row': 'theme' }, h('span', { class: 'ri', html: icon('sun') }), h('span', { class: 'nmw' }, '화면 모드', wideQ.matches ? h('small', {}, '이 기기에만 적용') : null), el);
+  return h('div', { class: 'row theme', 'data-row': 'theme' }, h('span', { class: 'ri', html: icon('sun') }), h('span', { class: 'nmw' }, '화면 모드', wideQ.matches ? h('small', {}, '이 기기만') : null), el);
 }
 
 /** 로그인 종류: 서버가 알려 주면 그대로, 아니면 id 앞부분(google: / kakao:) */
@@ -126,7 +126,7 @@ function render() {
     ['기록', [
       tile('purple', row('reminders', icon('bell'), '할 일 알림', onCount ? `${onCount}개 켜짐` : '꺼짐', '정한 시각에 아기별 할 일 안내', onCount ? `${onCount}개` : '꺼짐', () => showView('reminders'))),
       write ? tile('purple', sleepRow()) : null,
-      tile('purple', row('night', icon('moon'), '밤잠 시간', n2, '통계에서 밤잠으로 보는 시간대', n2, admin ? () => nightSheet(night()) : null)),
+      tile('purple', row('night', icon('moon'), '밤잠 시간', n2, '통계의 밤잠 기준', n2, admin ? () => nightSheet(night()) : null)),
       tile('gold', row('buttons', icon('blocks'), '홈 버튼', `${bn}개 표시`, '홈에 보일 버튼과 순서', `${bn}개`, () => showView('buttons')))]],
     ['연결', [
       tile('teal', row('sheet', brand('sheet'), '구글 시트', '기록 원본', '모든 기록이 저장되는 원본', null, null, sheetUrl || null)),
@@ -149,7 +149,6 @@ function render() {
   const kids = h('div', { class: 'kids', 'data-group': '아기', role: 'group', 'aria-label': '아기' }, babies.map((b) => babyRow(b, now)),
     write ? h('button', { type: 'button', class: 'kadd tap', 'data-row': 'baby-add', 'aria-label': '아기 추가', onclick: () => showView('baby-edit') }, h('span', { html: icon('plus') }), babies.length ? null : '아기 추가') : null);
   root.replaceChildren(h('div', { class: 'pg setp' + (wide ? ' wide' : '') + (babies.length > 2 ? ' many' : '') },
-    h('div', { class: 'top' }, h('h3', {}, '설정')),
     meCard(), kids,
     ...(wide ? [h('div', { class: 'cols' },
       h('div', { class: 'col' }, group(...groups[0]), group(...groups[1])),
@@ -159,9 +158,9 @@ function render() {
         h('div', { class: 'list look' }, themeRow()),
         h('div', { class: 'acct', 'data-group': '계정' }, out)]),
     h('footer', { class: 'foot2' },
-      h('div', { class: 'wm' }, h('span', { html: appIcon() }), h('b', {}, 'Todak'), h('em', { class: 'num', 'data-version': APP_VERSION }, `Version ${APP_VERSION}`)),
+      h('div', { class: 'wm' }, h('span', { html: appIcon() }), h('b', {}, 'Todak'), h('em', { class: 'num', 'data-version': APP_VERSION }, `Ver. ${APP_VERSION}`)),
       h('div', { class: 'lk' }, h('a', { href: 'guide/privacy.html', target: '_blank', rel: 'noopener' }, '개인정보 처리방침'), h('a', { href: 'guide/terms.html', target: '_blank', rel: 'noopener' }, '이용 안내')),
-      h('div', { class: 'num' }, '© 2026 MAKERSKIM. All rights reserved.'))));
+      h('div', { class: 'num cr' }, '© 2026 MAKERSKIM. All rights reserved.'))));
 }
 
 function schedule() { queueMicrotask(render); }

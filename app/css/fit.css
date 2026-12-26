@@ -54,9 +54,8 @@
 .view[data-view=stats]>.pg>.top{display:flex;align-items:center;gap:10px;padding:0 0 10px;min-height:0}
 .view[data-view=stats] .top .filt{margin:0 0 0 auto;flex-wrap:nowrap;gap:6px}
 .view[data-view=stats] .top .filt>button{padding:0 12px}
-.view[data-view=stats] .top h3{white-space:nowrap}
 .view[data-view=stats] .pline{margin:0;display:flex;align-items:baseline;gap:8px;font-size:13px;min-width:0}
-@media (max-width:767px){.view[data-view=stats]>.pg>.top{flex-wrap:wrap;row-gap:4px}.view[data-view=stats] .pline{order:3;flex:0 0 100%;justify-content:space-between;padding:0 4px}}
+@media (max-width:767px){.view[data-view=stats] .pline{flex-direction:column;gap:0;line-height:1.4;font-size:12.5px;padding-left:4px}.pline .pr{white-space:nowrap}.pline .pr small{margin-left:6px}}
 .pline b{font-size:14px}.pline .pc{white-space:nowrap}
 .sbar{display:grid;gap:8px;margin-bottom:10px}
 .sbar>*{margin:0!important}
@@ -101,7 +100,7 @@
 .sbody[data-show=other]>.card{flex:0 0 auto}
 .sbody[data-show=other]>.card.lst .r:not(.h){min-height:40px}
 @media (max-width:389px){.cat i{display:none}}
-@media (max-width:767px){.view[data-view=stats] .top h3{font-size:26px}.graph .gh>b{display:none}.graph .read{margin:0;width:100%;justify-content:space-between}.cats[style*="--n: 6"] .cat i,.cats[style*="--n:6"] .cat i{display:none}}
+@media (max-width:767px){.graph .gh>b{display:none}.graph .read{margin:0;width:100%;justify-content:space-between}.cats[style*="--n: 6"] .cat i,.cats[style*="--n:6"] .cat i{display:none}}
 @media (max-width:767px) and (max-height:700px){.board .bh[data-baby]{padding-top:4px}.sbody>.board{grid-auto-rows:minmax(22px,1fr);font-size:14px;padding-block:8px}.board .big{font-size:22px}.sbody>.graph{padding-block:10px;flex-basis:140px;min-height:140px}.sbar{gap:6px;margin-bottom:8px}.view[data-view=stats]>.pg>.top{padding-bottom:6px!important}}
 @media (max-width:360px){.view[data-view=stats] .top .filt>button{padding:0 9px}.board .big{font-size:21px}.sbody>.board{grid-template-columns:66px repeat(var(--n,2),minmax(0,1fr))}}
 
@@ -119,7 +118,7 @@
 .kids .kadd{flex:0 0 48px;min-height:60px;border-radius:18px;background:var(--card);box-shadow:var(--lift);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
 .kids .kadd:only-child{flex:1}
 .kadd svg{display:block;width:20px;height:20px}
-.view[data-view=settings]>.pg>.tgrid{flex:1 1 auto;min-height:232px;max-height:340px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(72px,1fr);gap:10px;margin-bottom:10px}
+.view[data-view=settings]>.pg>.tgrid{flex:1 1 auto;min-height:232px;max-height:396px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(72px,1fr);gap:10px;margin-bottom:10px}
 .tgrid .tile{grid-column:span 2;position:relative;width:auto;min-height:0;min-width:0;padding:8px 4px;border:0;border-radius:18px;background:var(--card);box-shadow:var(--lift);flex-direction:column;justify-content:center;align-items:center;gap:2px;font-size:14px;line-height:1.25;text-align:center;text-decoration:none;color:var(--ink)}
 .tgrid .tile.w3{grid-column:span 3}.tgrid .tile.w6{grid-column:1/-1}
 .tgrid .tile .ri{width:34px;height:34px;margin-bottom:3px}
@@ -131,12 +130,16 @@
 .tgrid .tile .sw2{order:-1;margin:2px 0 5px}
 .setp>.list{margin-bottom:10px;border-radius:18px}
 .setp>.list .row{min-height:52px}
+.setp>.look .row{min-height:60px}
+.setp>.look{padding-right:6px}
 .acct{display:grid;grid-template-columns:1fr 1.45fr;gap:10px}
-.acct button{height:46px;border-radius:16px;background:var(--card);box-shadow:var(--lift);display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap}
+.acct button{height:48px;border-radius:16px;background:var(--card);box-shadow:var(--lift);display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap}
 .acct i,.acct svg{display:block;width:18px;height:18px}
-.setp .foot2{margin-top:auto;padding:8px 0 0;gap:0;font-size:12.5px}
-.setp .foot2 .wm b{font-size:20px}.setp .foot2 .wm :is(span,svg){width:26px;height:26px}
-.setp .foot2 .lk a{font-size:13px}
+.setp .foot2{margin-top:auto;padding:0;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:0 4px;font-size:12px;line-height:1.3}
+.setp .foot2 .wm{gap:6px}.setp .foot2 .wm b{font-size:17px}.setp .foot2 .wm :is(span,svg){width:22px;height:22px}
+.setp .foot2 .wm em{font-size:12px;padding:0;background:none}
+.setp .foot2 .lk{gap:0}.setp .foot2 .lk a{font-size:13px;padding:0 7px;min-height:40px;white-space:nowrap}
+.setp .foot2 .cr{flex:0 0 100%}
 @media (max-width:767px) and (max-height:700px){
 .setp>.mecard{padding:7px 12px;margin-bottom:8px}.setp .person.big{width:42px;height:42px;font-size:18px}
 .kids,.setp>.list,.view[data-view=settings]>.pg>.tgrid{margin-bottom:8px}
@@ -144,12 +147,9 @@
 .view[data-view=settings]>.pg>.tgrid{gap:8px;min-height:220px;grid-auto-rows:minmax(68px,1fr)}
 .tgrid .tile{padding:4px}.tgrid .tile .sw2{margin:-7px 0 -5px}.tgrid .tile .ri{width:28px;height:28px;margin-bottom:1px}.tgrid .tile .ri svg{width:16px;height:16px}
 .setp>.list .row{min-height:46px}.acct button{height:44px}
-.setp .foot2{flex-direction:row;flex-wrap:wrap;justify-content:center;padding-top:2px;column-gap:6px}
-.setp .foot2 .wm b{font-size:16px}.setp .foot2 .wm span{display:none}
+.setp .foot2 .cr{display:none}
 }
 .view[data-view=settings]>.pg{overflow-y:auto;scrollbar-width:none}
-
-@media (max-width:767px) and (max-height:780px){.setp>.top{min-height:44px;padding-block:0 6px}}
 
 @media (max-width:350px){.setp .look .ri,.kids .row .ava{display:none}.kids .row{grid-template-columns:minmax(0,1fr);padding-inline:12px}}
 
@@ -172,7 +172,7 @@
 .lcard .gapt{background:var(--well);box-shadow:none}
 .lcard .filt>.allb{margin-left:auto}.lcard .filt>.allb+.addp{margin-left:0}.lcard .fcnt{font-size:16px;font-weight:700}
 .view[data-view=stats]>.pg>.top{gap:16px;padding-bottom:12px}
-.view[data-view=stats] .pline{gap:10px;font-size:14px;padding-top:6px}.pline b{font-size:16px}
+.view[data-view=stats] .pline{gap:10px;font-size:14px;padding-left:6px}.pline b{font-size:17px}
 .view[data-view=stats] .top .filt{gap:8px}.view[data-view=stats] .top .filt>button{height:44px;padding:0 18px;font-size:15px}
 .sbar{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
 .cat,.sbar .seg>*{height:44px;min-height:44px;font-size:15px}
@@ -186,7 +186,7 @@
 .graph .gh{font-size:15px;margin-bottom:16px}.graph .gh>b{font-size:17px}.graph .read{gap:2px 16px}
 .sbody[data-show=other]{display:grid!important;align-content:start;grid-template-rows:none!important;grid-template-columns:repeat(2,minmax(0,1fr))}
 /* 설정: 위에 나와 아기, 아래 두 단 목록(가족·기록 / 연결·화면·계정), 맨 끝에 앱 이름 */
-.setp.wide{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto auto 1fr;gap:0 16px}
+.setp.wide{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:0 16px}
 .setp.wide>.top,.setp.wide>.cols,.setp.wide>.foot2{grid-column:1/-1}
 .setp.wide.many>:is(.mecard,.kids){grid-column:1/-1}
 .setp.wide>.mecard{padding:14px 18px;margin:0 0 14px;min-height:88px;border-radius:24px}
@@ -199,16 +199,15 @@
 .cols .col{display:grid;gap:14px}
 .sg h4{font-size:14px;font-weight:600;color:var(--sub);margin:0 0 6px 6px;letter-spacing:0}
 .setp .sg .list{margin:0;border-radius:24px;padding:4px 16px}
-.setp .sg .row{min-height:clamp(54px,8dvh,94px);width:100%;gap:12px;font-size:16px;font-weight:600;text-decoration:none;color:var(--ink)}
+.setp .sg .row{min-height:clamp(54px,calc((100dvh - var(--tabh) - 266px)/6),var(--rh,84px));width:100%;gap:12px;font-size:16px;font-weight:600;text-decoration:none;color:var(--ink)}
 .sg .row .ri{width:40px;height:40px;border-radius:12px}.sg .row .ri svg{width:21px;height:21px}
 .sg .row .nmw{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;text-align:left}
 .sg .row .nmw small{font-size:13.5px;font-weight:500;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sg .row .v{font-size:15px;padding-left:4px;white-space:nowrap}
 [data-tone=gray] .ri{background:var(--well);color:var(--ink)}
-.setp.wide .foot2{align-self:end;flex-direction:row;justify-content:center;flex-wrap:wrap;gap:0 14px;padding-top:10px}
-.setp.wide .foot2 .wm b{font-size:18px}
+.setp.wide .foot2{margin-top:14px;gap:0 12px;font-size:13px}.setp.wide .foot2 .wm b{font-size:18px}.setp.wide .foot2 .wm em{font-size:13px}.setp.wide .foot2 .cr{flex:none}
 }
-@media (min-width:768px) and (orientation:portrait){.view[data-view=today] .sum:not(.many) .cell{padding:4px}.tbody.two .sum .cell b{font-size:21px}.sg .row .v .num{font-size:14px}}
+@media (min-width:768px) and (orientation:portrait){.setp.wide{--rh:94px}.view[data-view=today] .sum:not(.many) .cell{padding:4px}.tbody.two .sum .cell b{font-size:21px}.sg .row .v .num{font-size:14px}}
 @media (min-width:768px) and (orientation:landscape){
 .tbody.two{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .tbody.two>.tcol[data-col=dial]{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
@@ -217,3 +216,12 @@
 .view[data-view=stats]>.pg>.sbody{flex-direction:row}
 .sbody>.board{flex:1 1 0;font-size:19px}.board .bl{font-size:17px}.sbody>.graph{flex:1.5 1 0}
 }
+
+/* 좁은 태블릿: 두 줄기 칸이 넘치지 않게 · 통계 큰 글씨는 칸 너비에 맞춤 */
+@media (min-width:768px){
+.setp.wide .cols>*,.sg,.sg .list{min-width:0}
+.setp.wide .cols{grid-template-columns:repeat(2,minmax(0,1fr))}
+.board .bv{white-space:nowrap}
+}
+@media (min-width:768px) and (max-width:900px){.sg .row .seg button{padding-inline:9px}.setp.wide .kids .kid{padding-inline:10px}}
+@media (min-width:900px) and (max-width:1160px) and (orientation:landscape){.board .big{font-size:25px}.board .big small{font-size:14px}.sbody>.board{font-size:16px;column-gap:8px;grid-template-columns:80px repeat(var(--n,2),minmax(0,1fr))}.board .bl{font-size:15px;padding-left:4px}.board .bv{margin-inline:4px}}

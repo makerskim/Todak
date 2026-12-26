@@ -10,7 +10,7 @@ import { durText, md, dayStart, hhmmOf } from '../time.js';
 import { visibleBabies, babyVars } from './home/common.js';
 import { PERIODS, rangeLabel, compareLabel, vs, buildStats, barUnit, dot } from './stats-data.js';
 import { countUp, stopCount } from './rings.js';
-import { drawChart, drawBars } from './chart.js';
+import { drawLines } from './chart.js';
 import { openRange } from './stats-range.js';
 import { customButtons } from './home/buttons.js';
 
@@ -54,7 +54,7 @@ const deg = (v) => `${v.toFixed(1)}도`;
 // 항목 정의. head = 큰 숫자(아기마다), rows = 그 아래 줄 [이름, 값, 작은 글]. 값이 없으면 null. -1 = 모두 없으면 줄을 뺌
 const avg = (r, sum) => Math.round(r.diaper[0][sum] / r.diaper[0].days);
 const CARDS = [
-  { key: 'feed', ic: 'bottle', title: '수유량', cap: '하루 평균', fmt: 'int', unit: 'ml', pick: (r) => r.feed.map((x) => x.dailyMl), tick: { unit: 1, f: (v) => `${Math.round(v)}ml`, s: (v) => `${Math.round(v)}` },
+  { key: 'feed', ic: 'bottle', title: '수유량', cap: '하루 평균', fmt: 'int', unit: 'ml', pick: (r) => r.feed.map((x) => x.dailyMl), tick: { unit: 1, minSpan: 100, f: (v) => `${Math.round(v)}ml`, s: (v) => `${Math.round(v)}` },
     rows: [
       ['하루 최대', (r) => `${r.feed[0].maxMl}ml`],
       ['1회 평균', (r) => (r.feed[0].perFeedMl ? `${r.feed[0].perFeedMl}ml` : null)],
@@ -63,7 +63,7 @@ const CARDS = [
       ['모유 시간', (r) => (r.feed[0].breastMinPerDay ? dur(r.feed[0].breastMinPerDay) : null), null, -1],
       ['기간 전체', (r) => `${r.feed[0].mlTotal.toLocaleString('ko-KR')}ml`],
     ] },
-  { key: 'sleep', ic: 'moon', title: '수면', cap: '하루 평균', fmt: 'dur', unit: '', pick: (r) => r.sleep.map((x) => x.dailyMin), tick: { unit: 60, f: (v) => (Math.round(v) % 60 === 0 ? `${Math.round(v) / 60}시간` : hmm(Math.round(v))), s: (v) => hmm(Math.round(v)) },
+  { key: 'sleep', ic: 'moon', title: '수면', cap: '하루 평균', fmt: 'dur', unit: '', pick: (r) => r.sleep.map((x) => x.dailyMin), tick: { unit: 60, minSpan: 120, f: (v) => (Math.round(v) % 60 === 0 ? `${Math.round(v) / 60}시간` : hmm(Math.round(v))), s: (v) => hmm(Math.round(v)) },
     rows: [
       ['하루 최대', (r) => dur(r.sleep[0].maxMin)],
       ['1회 평균', (r) => (r.sleep[0].perSleepMin ? dur(r.sleep[0].perSleepMin) : null)],
@@ -72,7 +72,7 @@ const CARDS = [
       ['낮잠 횟수', (r) => times(r.sleep[0].napCount)],
       ['기간 전체', (r) => `${Math.round(r.sleep[0].totalMin / 60)}시간`],
     ] },
-  { key: 'diaper', ic: 'diaper', title: '기저귀', cap: '하루 평균', fmt: 'int', unit: '회', pick: (r) => r.diaper.map((x) => x.diapersSum / x.days), tick: { unit: 1, f: (v) => `${Math.round(v * 10) / 10}회`, s: (v) => `${Math.round(v * 10) / 10}` },
+  { key: 'diaper', ic: 'diaper', title: '기저귀', cap: '하루 평균', fmt: 'int', unit: '회', pick: (r) => r.diaper.map((x) => x.diapersSum / x.days), tick: { unit: 1, minSpan: 3, f: (v) => `${Math.round(v * 10) / 10}회`, s: (v) => `${Math.round(v * 10) / 10}` },
     rows: [
       ['소변 하루', (r) => times(avg(r, 'peeSum'))],
       ['대변 하루', (r) => times(avg(r, 'pooSum'))],
@@ -88,7 +88,7 @@ const CARDS = [
       ['마지막', (r) => deg(r.temp.last)],
       ['38.0도 이상', (r) => (r.temp.fever ? `${r.temp.fever}번` : '없음')],
     ] },
-  { key: 'weight', ic: 'scale', title: '체중', cap: '마지막', chartCap: '기록한 날', tick: { unit: 0.5, minSpan: 1, f: (v) => `${v.toFixed(1)}kg` },
+  { key: 'weight', ic: 'scale', title: '체중', cap: '마지막', chartCap: '기록한 날', tick: { unit: 0.5, minSpan: 1, f: (v) => `${v.toFixed(1)}kg`, s: (v) => v.toFixed(2) },
     big: (r) => ({ text: r.weight.last.toFixed(2), unit: 'kg' }),
     rows: [
       ['처음', (r) => kg(r.weight.first)],
@@ -131,38 +131,36 @@ function board(c, model) {
 }
 
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
-const UNIT = { day: '날마다', week: '주마다 하루 평균', month: '달마다 하루 평균' };
-let barPick = null; // 고른 막대(날). 없으면 마지막으로 다 찬 날
+const UNIT = { day: '날마다 변화', week: '주마다 변화 (하루 평균)', month: '달마다 변화 (하루 평균)' };
+let dayPick = null; // 그래프에서 고른 날. 없으면 마지막 날
 
-// 그래프: 양이 쌓이는 것(수유·수면·기저귀)은 막대, 재는 것(체온·체중)은 점과 선
+// 그래프: 날마다의 변화를 꺾은선으로. 누르거나 끌면 위에 그 날의 값
 function graph(c, model) {
   const shown = model.rows.filter((r) => r.has[c.key]);
-  const el = h('div', { class: 'card graph', 'data-card': c.key }), read = h('div', { class: 'read num' }), svg = svgEl('chart', `${c.title} 그래프`);
-  svg.setAttribute('width', '100%');
   if (!shown.length) return null;
-  const unit = barUnit(model.range), head = h('b', {}, c.chartCap || UNIT[unit]);
-  el.append(h('div', { class: 'gh' }, head, read), svg);
-  const tag = (r, t) => h('span', { style: babyVars(r.baby) }, h('i'), r.baby.name, t ? h('b', {}, t) : null);
-  if (c.big) {
-    read.append(...shown.map((r) => tag(r)));
-    const days = shown.flatMap((r) => r.trend[c.key].map((p) => p.day));
-    const spec = { unit: c.tick.unit, minSpan: c.tick.minSpan, line: c.tick.line, tick: c.tick.f, names: false, startDay: Math.max(model.chartStart, Math.min(...days)), endDay: model.range.to - DAY };
-    charts.push({ svg, draw: (w, hh) => drawChart(svg, shown.map((r) => ({ id: r.baby.id, name: r.baby.name, vars: babyVars(r.baby), pts: r.trend[c.key] })), spec, w, hh) });
-    return el;
-  }
-  const series = shown.map((r) => ({ id: r.baby.id, vars: babyVars(r.baby), pts: r.bars[c.key] }));
+  const read = h('div', { class: 'read num' }), svg = svgEl('chart', `${c.title} 그래프`);
+  svg.setAttribute('width', '100%');
+  const el = h('div', { class: 'card graph', 'data-card': c.key }, h('div', { class: 'gh' }, h('b', {}, c.chartCap || UNIT[barUnit(model.range)]), read), svg);
+  const unit = c.big ? 'day' : barUnit(model.range);
+  // 오늘은 아직 안 끝나 뚝 떨어져 보이므로 날마다의 선은 어제까지(오늘 기록뿐이면 오늘)
+  const full = (pts) => { const p = pts.filter((x) => x.day < today()); return unit === 'day' && p.length ? p : pts; };
+  const series = shown.map((r) => ({ id: r.baby.id, vars: babyVars(r.baby), pts: c.big ? r.trend[c.key] : full(r.bars[c.key]) }));
   const days = [...new Set(series.flatMap((s) => s.pts.map((p) => p.day)))].sort((a, b) => a - b), last = days.length - 1;
+  const spec = { unit: c.tick.unit, minSpan: c.tick.minSpan, line: c.tick.line, tick: c.tick.f, short: c.tick.s || c.tick.f, label: (d) => (unit === 'month' ? `${Number(dot(d).slice(0, 2))}월` : dot(d)) };
   let size = [0, 0];
   const show = (day) => {
-    const at = days.includes(day) ? day : days[unit === 'day' && last > 0 ? last - 1 : last];
+    const at = days.includes(day) ? day : days[last];
     const name = unit === 'day' ? `${dot(at)} ${WD[new Date(at + 9 * 3600e3).getUTCDay()]}` : unit === 'week' ? `${dot(at)}부터 한 주` : `${Number(dot(at).slice(0, 2))}월`;
-    read.replaceChildren(h('b', {}, name), ...shown.map((r) => { const p = r.bars[c.key].find((x) => x.day === at); return tag(r, p ? (c.fmt === 'dur' ? dur(Math.round(p.value)) : c.tick.f(p.value)) : DASH); }));
-    drawBars(svg, series, { unit: c.tick.unit, tick: c.tick.f, short: c.tick.s, label: (d) => (unit === 'month' ? `${Number(dot(d).slice(0, 2))}월` : dot(d)) }, ...size, at);
+    read.replaceChildren(h('b', {}, name), ...shown.map((r, i) => {
+      const p = series[i].pts.find((x) => x.day === at);
+      return h('span', { style: babyVars(r.baby) }, h('i'), r.baby.name, h('b', {}, p ? (c.fmt === 'dur' ? dur(Math.round(p.value)) : c.key === 'temp' ? deg(p.value) : c.key === 'weight' ? kg(p.value) : c.tick.f(p.value)) : DASH));
+    }));
+    drawLines(svg, series, spec, ...size, at);
   };
-  const touch = (e) => { const b = svg.getBoundingClientRect(); const d = svg._at((e.clientX - b.left) * size[0] / b.width); if (d !== barPick) { barPick = d; show(d); } };
+  const touch = (e) => { const b = svg.getBoundingClientRect(), d = svg._at((e.clientX - b.left) * size[0] / b.width); if (d !== dayPick) { dayPick = d; show(d); } };
   svg.addEventListener('pointerdown', (e) => { touch(e); svg.addEventListener('pointermove', touch); });
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) svg.addEventListener(t, () => svg.removeEventListener('pointermove', touch));
-  charts.push({ svg, draw: (w, hh) => { size = [w, hh]; show(barPick); } });
+  charts.push({ svg, draw: (w, hh) => { size = [w, hh]; show(dayPick); } });
   return el;
 }
 
@@ -212,7 +210,7 @@ function build() {
   const pline = h('div', { class: 'pline num' });
   const bbEl = h('div', { class: 'filt bb' });
   const body = h('div', { class: 'sbody' });
-  root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'top' }, h('h3', {}, '통계'), pline, bbEl), h('div', { class: 'sbar' }, cats, perEl), body));
+  root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'top' }, pline, bbEl), h('div', { class: 'sbar' }, cats, perEl), body));
   parts = { cats, sg2, pline, bbEl, body };
 }
 
