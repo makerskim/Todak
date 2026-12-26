@@ -10,18 +10,27 @@ const r1 = (x) => Math.round(x * 10) / 10;
 const live = (records, babyId) => records.filter((r) => !r.deleted && r.babyId === babyId);
 const inRange = (r, from, to) => r.start >= from && r.start < to;
 const daysIn = (from, to) => Math.max(1, Math.round((dayStart(to - 1) - dayStart(from)) / DAY) + 1);
-export const TOGETHER = 5 * MIN; // 이 안에 함께 적은 소변과 대변은 기저귀 한 번
+export const TOGETHER = 15 * MIN; // 이 안에 적은 소변·대변은 기저귀 한 번
 
-/** 기저귀 간 시각들. 소변 하나와 대변 하나가 5분 안이면 한 번(먼저 적은 시각). 소변끼리·대변끼리는 따로 셈. */
+/** 기저귀 간 시각들. 15분 안에 적은 소변·대변은 몇 개든 한 번(먼저 적은 시각). */
 export function diaperTimes(records, babyId) {
   const out = [];
   for (const r of live(records, babyId).filter((x) => x.item === '소변' || x.item === '대변').sort((a, b) => a.start - b.start)) {
-    const mate = out.find((c) => !c.pair && c.item !== r.item && r.start - c.at <= TOGETHER);
-    if (mate) mate.pair = true; else out.push({ at: r.start, item: r.item, pair: false });
+    if (!out.length || r.start - out[out.length - 1] > TOGETHER) out.push(r.start);
   }
-  return out.map((c) => c.at);
+  return out;
 }
-const diaperCount = (records, babyId, from, to) => diaperTimes(records.filter((r) => r.start >= from - TOGETHER && r.start < to), babyId).filter((t) => t >= from && t < to).length;
+const diaperCount = (records, babyId, from, to) => diaperTimes(records.filter((r) => r.start >= from - DAY && r.start < to), babyId).filter((t) => t >= from && t < to).length;
+
+/** 대변과 함께(같은 시각) 저장된 소변. 소변을 주면 그 짝인 대변. 없으면 null */
+export function diaperMate(records, rec) {
+  const other = { 대변: '소변', 소변: '대변' }[rec.item];
+  return (other && live(records, rec.babyId).find((r) => r.item === other && Math.abs(r.start - rec.start) < 1000)) || null;
+}
+/** 이 시각의 15분 안에 적은 그 항목들 */
+export const nearDiaper = (records, babyId, item, t) => live(records, babyId).filter((r) => r.item === item && Math.abs(r.start - t) <= TOGETHER);
+/** 이 시각 가까이에 대변과 함께 저장된 소변(소변을 또 넣지 않고 이것을 고침) */
+export const pairedPee = (records, babyId, t) => nearDiaper(records, babyId, '대변', t).map((r) => diaperMate(records, r)).find(Boolean) || null;
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
 
 export const MAX_CUSTOM_DAYS = 366;

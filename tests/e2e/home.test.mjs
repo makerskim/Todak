@@ -160,7 +160,7 @@ test('서아 모유 중 수면 → 모유 종료 + 수면 시작, [취소]는 �
   assert.deepEqual(errors, []);
 });
 
-test('소변은 저장 후 양(소·중·대) 창, 대변은 저장 후 양·색·묽기 창([건너뛰기] 가능)', async () => {
+test('소변은 저장 후 양(소·중·대) 창, 대변은 저장 후 양·색·묽기 창(안 골라도 저장)', async () => {
   const { page, errors } = await phone();
   await act(page, '하준', '소변').click();
   const ps = sheet(page);
@@ -172,7 +172,7 @@ test('소변은 저장 후 양(소·중·대) 창, 대변은 저장 후 양·색
   await until(async () => (await recsOf('소변'))[0].poo === '중');
   assert.equal(await done(page, '하준').locator('.lab').textContent(), '소변양 · 중');
   await act(page, '서아', '소변').click();
-  await pill(sheet(page), '건너뛰기').click();
+  await pill(sheet(page), '저장').click();
   await toastIs(page, '서아 소변 저장', '03:12');
   assert.equal(await done(page, '서아').locator('.lab').textContent(), '소변', '양 없으면 항목만');
   await act(page, '하준', '대변').click();
@@ -191,23 +191,23 @@ test('소변은 저장 후 양(소·중·대) 창, 대변은 저장 후 양·색
   await until(async () => (await recsOf('대변'))[0].poo === '대/초록/묽음');
   assert.equal(await done(page, '하준').locator('.val').textContent(), '대 · 초록 · 묽음');
   await act(page, '서아', '대변').click();
-  await pill(sheet(page), '건너뛰기').click();
+  await pill(sheet(page), '저장').click();
   await toastIs(page, '서아 대변 저장', '03:12');
   assert.deepEqual(errors, []);
 });
 
-test('대변을 누르면 같은 시각에 소변도 저장: 양·없음·취소, 이어서 소변을 눌러도 하나', async () => {
+test('대변을 누르면 같은 시각에 소변도 저장: 양·취소, 이어서 소변을 눌러도 하나', async () => {
   const { page, errors } = await phone();
   const all = async () => (await serverRecs(srv, fam.k)).filter((r) => ['소변', '대변'].includes(r.item)).map((r) => `${r.item}:${r.poo || ''}`).sort();
   const is = (want) => until(async () => JSON.stringify(await all()) === JSON.stringify(want));
   await act(page, '하준', '대변').click();
   const pee = () => sheet(page).locator('.chips').nth(3);
-  assert.deepEqual(await pee().locator('button').allInnerTexts(), ['소', '중', '대', '없음']);
+  assert.deepEqual(await pee().locator('button').allInnerTexts(), ['소', '중', '대']);
   await is(['대변:', '소변:']); // 창이 떠 있을 때 이미 둘 다 저장
   await sheet(page).locator('.chips').first().getByRole('button', { name: '소', exact: true }).click();
   await pee().getByRole('button', { name: '대', exact: true }).click();
   await pill(sheet(page), '저장').click();
-  await toastIs(page, '하준 대변·소변 저장', '03:12 · 양 · 소');
+  await toastIs(page, '하준 대변·소변 저장', '03:12 · 양 · 소 · 소변 대');
   await is(['대변:소', '소변:대']);
   assert.equal(await done(page, '하준').locator('.it').textContent(), '대변', '최근 기록은 대변');
   const rs = await serverRecs(srv, fam.k);
@@ -216,20 +216,58 @@ test('대변을 누르면 같은 시각에 소변도 저장: 양·없음·취소
   await act(page, '하준', '소변').click();
   await sheet(page).locator('[data-size="중"]').click();
   await is(['대변:소', '소변:중']);
-  // 없음: 대변만 / 취소: 둘 다 되돌림
+  // 건너뛰어도 둘 다 저장, 취소하면 둘 다 되돌림
   await act(page, '서아', '대변').click();
-  await pee().getByRole('button', { name: '없음' }).click();
   await pill(sheet(page), '저장').click();
-  await toastIs(page, '서아 대변 저장', '03:12');
-  await is(['대변:', '대변:소', '소변:중']);
-  await page.locator('.toast:not(.hide)').getByRole('button', { name: '취소', exact: true }).click();
-  await is(['대변:소', '소변:중']);
-  await act(page, '서아', '대변').click();
-  await pill(sheet(page), '건너뛰기').click();
   await toastIs(page, '서아 대변·소변 저장', '03:12');
   await is(['대변:', '대변:소', '소변:', '소변:중']);
   await page.locator('.toast:not(.hide)').getByRole('button', { name: '취소', exact: true }).click();
   await is(['대변:소', '소변:중']);
+  assert.deepEqual(errors, []);
+});
+
+test('함께 저장된 대변·소변: 시각·아기를 고치면 같이 옮겨지고, 지우면 같이 지워지고, 취소하면 돌아옴', async () => {
+  const { page, errors } = await phone();
+  const all = async () => (await serverRecs(srv, fam.k)).filter((r) => ['소변', '대변'].includes(r.item))
+    .map((r) => `${r.babyId === babies[0].id ? '하준' : '서아'} ${r.item} ${new Date(r.start + 9 * 36e5).toISOString().slice(11, 16)}`).sort();
+  const is = (...want) => until(async () => JSON.stringify(await all()) === JSON.stringify(want));
+  const undo = () => page.locator('.toast:not(.hide)').getByRole('button', { name: '취소', exact: true }).click();
+  const top = () => page.locator('.sheet:not(.closing)').last();
+  const edit = async () => { await page.locator('.baby').first().getByRole('button', { name: '수정', exact: true }).click(); await page.waitForTimeout(400); };
+  await act(page, '하준', '대변').click();
+  assert.deepEqual(await sheet(page).locator('.cta').allInnerTexts(), ['저장'], '버튼은 [저장] 하나');
+  await sheet(page).locator('.chips').nth(3).getByRole('button', { name: '중', exact: true }).click();
+  await page.mouse.click(5, 5); // 창 밖을 눌러 닫아도 고른 것까지 저장
+  await toastIs(page, '하준 대변·소변 저장', '03:12 · 소변 중');
+  await is('하준 대변 03:12', '하준 소변 03:12');
+  // 시각: 1시간 앞으로
+  await edit();
+  await top().locator('.f', { hasText: '시각' }).click();
+  await page.waitForTimeout(500);
+  await top().locator('.wheel .col.h').evaluate((el) => { el.scrollTop = Math.round(el.scrollTop / 40 - 1) * 40; });
+  await page.waitForTimeout(500);
+  await pill(top(), '저장').click();
+  await page.waitForTimeout(500);
+  await pill(top(), '저장').click();
+  await toastIs(page, '하준 대변·소변 수정', '02:12');
+  await is('하준 대변 02:12', '하준 소변 02:12');
+  await undo();
+  await is('하준 대변 03:12', '하준 소변 03:12');
+  // 아기
+  await edit();
+  await top().locator('.chips.who').getByRole('button', { name: '서아' }).click();
+  await pill(top(), '저장').click();
+  await is('서아 대변 03:12', '서아 소변 03:12');
+  await undo();
+  await is('하준 대변 03:12', '하준 소변 03:12');
+  // 삭제
+  await edit();
+  await pill(top(), '삭제').click();
+  assert.equal(await top().locator('h4').innerText(), '하준 대변·소변 03:12 삭제?');
+  await pill(top(), '삭제').click();
+  await is();
+  await undo();
+  await is('하준 대변 03:12', '하준 소변 03:12');
   assert.deepEqual(errors, []);
 });
 

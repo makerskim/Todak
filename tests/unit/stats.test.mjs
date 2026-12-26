@@ -203,19 +203,31 @@ test('weightStats: 키몸무게(예전 기록)의 값도 체중으로, 숫자 �
   assert.deepEqual(S.valueDays(r, 'b1', '체중', from, to).map((p) => p.value), [4.5, 4.8]);
 });
 
-test('기저귀: 5분 안의 소변+대변은 1회, 5분 넘거나 같은 종류끼리는 따로, 자정에 걸친 짝은 먼저 적은 날에', () => {
+test('기저귀: 15분 안의 소변·대변은 몇 개든 1회, 15분 넘으면 따로, 자정에 걸친 짝은 먼저 적은 날에', () => {
   const d = K('2026-12-20T00:00'), M = 60e3;
   const r = [
     rec('소변', d + 60 * M), rec('대변', d + 60 * M + 3e3), // 함께 = 1
-    rec('대변', d + 120 * M), rec('소변', d + 125 * M), // 딱 5분 = 1
-    rec('소변', d + 200 * M), rec('대변', d + 206 * M), // 6분 = 2
-    rec('소변', d + 300 * M), rec('소변', d + 301 * M), rec('대변', d + 302 * M), // 소변 둘 + 대변 하나 = 2
+    rec('대변', d + 120 * M), rec('소변', d + 135 * M), // 딱 15분 = 1
+    rec('소변', d + 200 * M), rec('대변', d + 216 * M), // 16분 = 2
+    rec('소변', d + 300 * M), rec('소변', d + 301 * M), rec('대변', d + 302 * M), // 소변 둘 + 대변 하나 = 1
     rec('소변', d + DAY - 2 * M), rec('대변', d + DAY + M), // 자정에 걸침 = 첫날 1
   ];
-  assert.equal(S.daySummary(r, 'b1', d).diapers, 7);
+  assert.equal(S.daySummary(r, 'b1', d).diapers, 6);
   assert.equal(S.daySummary(r, 'b1', d + DAY).diapers, 0);
   assert.equal(S.daySummary(r, 'b1', d + DAY).poo, 1);
   const s = S.diaperStats(r, 'b1', d, d + 2 * DAY);
-  assert.deepEqual([s.diapersSum, s.diapersMax, s.peeSum, s.pooSum], [7, 7, 6, 5]);
-  assert.deepEqual(S.daily(r, 'b1', d, d + 2 * DAY, 'diapers').map((p) => p.value), [7, 0]);
+  assert.deepEqual([s.diapersSum, s.diapersMax, s.peeSum, s.pooSum], [6, 6, 6, 5]);
+  assert.deepEqual(S.daily(r, 'b1', d, d + 2 * DAY, 'diapers').map((p) => p.value), [6, 0]);
+});
+
+test('함께 저장된 대변·소변 찾기: 같은 시각·같은 아기만, 지운 것은 뺌', () => {
+  const t = K('2026-12-20T10:00'), poo = rec('대변', t), pee = rec('소변', t);
+  assert.equal(S.diaperMate([poo, pee], poo), pee);
+  assert.equal(S.diaperMate([poo, pee], pee), poo);
+  assert.equal(S.diaperMate([poo, { ...pee, deleted: true }], poo), null);
+  assert.equal(S.diaperMate([poo, { ...pee, babyId: 'b2' }], poo), null);
+  assert.equal(S.diaperMate([poo, rec('소변', t + 60e3)], poo), null);
+  assert.equal(S.pairedPee([poo, pee], 'b1', t + 15 * 60e3), pee);
+  assert.equal(S.pairedPee([poo, pee], 'b1', t + 16 * 60e3), null);
+  assert.equal(S.nearDiaper([pee], 'b1', '소변', t - 15 * 60e3).length, 1);
 });

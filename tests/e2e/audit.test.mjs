@@ -100,7 +100,7 @@ async function homeViews(page, A, label = '') {
   await card(page, '서아').locator('.acts8').getByRole('button', { name: '대변', exact: true }).click();
   await waitSheet(page, '서아 대변');
   await A.check(page, L('홈 대변'));
-  await btn(top(page), '건너뛰기').click();
+  await btn(top(page), '저장').click();
   await page.locator('.toast:not(.hide) .t', { hasText: '서아 대변·소변 저장' }).waitFor();
   await A.check(page, L('홈 알림'));
   await closeAll(page);
@@ -391,7 +391,7 @@ test('비행기 모드에서 기록 5개 → 다시 연결하면 시트에 정�
     await page.clock.fastForward(MIN);
     await act('하준', '대변').click();
     await waitSheet(page, '하준 대변');
-    await btn(top(page), '건너뛰기').click();
+    await btn(top(page), '저장').click();
     await page.waitForFunction(() => document.querySelectorAll('.sheet:not(.closing)').length === 0);
     await page.clock.fastForward(MIN);
     await card(page, '서아').locator('.acts8').getByRole('button', { name: '특이사항', exact: true }).click();

@@ -80,6 +80,7 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .chips span.sel{background:var(--ink);color:var(--card)}
 .chips i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}.row2 .cta{margin:0}
+.cta.save1{margin-top:20px}
 .cta.off{opacity:.35;pointer-events:none}
 .trow .dlt.bad,.trow .dlt.bad .dv{color:var(--del-ink);background:color-mix(in srgb,var(--del) 10%,var(--card))}
 .memo-in{margin-top:16px;width:100%;box-sizing:border-box;border:0;border-radius:16px;background:var(--well);color:var(--ink);font:500 16px/1.5 inherit;font-family:inherit;padding:12px 14px;resize:none;outline:none}

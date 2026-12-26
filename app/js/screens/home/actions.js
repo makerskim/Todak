@@ -3,7 +3,7 @@
 import * as sync from '../../sync.js';
 import { toast } from '../../ui/toast.js';
 import { hm, rangeText } from '../../time.js';
-import { TOGETHER } from '../../stats.js';
+import { nearDiaper, pairedPee } from '../../stats.js';
 import { wheelSheet, mlSheet, pooSheet, peeSheet } from './sheets.js';
 import { FEEDS, autoSleepOn } from '../../autosleep.js';
 import { mine, otherBaby, recById, liveOf, lastMl, hasMl, avg7, pooText } from './common.js';
@@ -37,10 +37,8 @@ export function tapItem(baby, btn) {
     return saved(baby, rec, `${baby.name} ${item} 저장`, hm(now));
   }
   if (item === '소변') {
-    // 방금 대변과 함께 저장된 소변이 있으면 새로 만들지 않고 그 소변의 양을 고침(기저귀 하나에 소변이 둘 생기지 않게)
-    const near = mine(baby.id).filter((r) => now - r.start >= 0 && now - r.start <= TOGETHER);
-    const poo = near.find((r) => r.item === '대변');
-    const had = poo && near.find((r) => r.item === '소변' && Math.abs(r.start - poo.start) < 1000);
+    // 방금 대변과 함께 저장된 소변이 있으면 새로 만들지 않고 그 소변의 양을 고침
+    const had = pairedPee(mine(baby.id), baby.id, now);
     const rec = had || sync.addRecord({ babyId: baby.id, item, start: now }), before = had ? had.poo : null;
     return peeSheet(baby, rec.start, (size) => {
       if (size) sync.updateRecord(rec.id, { poo: size });
@@ -48,16 +46,15 @@ export function tapItem(baby, btn) {
     });
   }
   if (item === '대변') {
-    // 대변을 누면 소변도 함께: 같은 시각으로 소변도 저장. 방금(5분 안) 적은 소변이 있으면 그것을 짝으로 봄
-    const wet = mine(baby.id).some((r) => r.item === '소변' && now - r.start >= 0 && now - r.start <= TOGETHER);
+    // 대변을 누면 소변도 함께: 같은 시각으로 소변도 저장. 15분 안에 적은 소변이 있으면 그것을 짝으로 봄
+    const wet = nearDiaper(mine(baby.id), baby.id, '소변', now).length > 0;
     const rec = sync.addRecord({ babyId: baby.id, item, start: now });
     const pee = wet ? null : sync.addRecord({ babyId: baby.id, item: '소변', start: now });
     return pooSheet(baby, now, (poo, size) => {
       if (poo) sync.updateRecord(rec.id, { poo });
-      const dry = pee && size === '없음';
-      if (dry) sync.deleteRecord(pee.id); else if (pee && size) sync.updateRecord(pee.id, { poo: size });
-      const both = pee && !dry, what = both ? '대변·소변' : '대변';
-      toast(`${baby.name} ${what} 저장`, { sub: poo ? `${hm(now)} · ${pooText(poo)}` : hm(now), actions: [undo(() => { sync.deleteRecord(rec.id); if (both) sync.deleteRecord(pee.id); toast(`${baby.name} ${what} 취소`); })] });
+      if (pee && size) sync.updateRecord(pee.id, { poo: size });
+      const what = pee ? '대변·소변' : '대변';
+      toast(`${baby.name} ${what} 저장`, { sub: [hm(now), poo && pooText(poo), pee && size && `소변 ${size}`].filter(Boolean).join(' · '), actions: [undo(() => { sync.deleteRecord(rec.id); if (pee) sync.deleteRecord(pee.id); toast(`${baby.name} ${what} 취소`); })] });
     }, { pee: !!pee });
   }
   const open = liveOf(baby.id).find((r) => r.item === item);

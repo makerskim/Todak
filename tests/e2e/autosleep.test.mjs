@@ -271,7 +271,7 @@ test('작은 휴대폰: 기록 창의 [저장]은 굴리지 않아도 늘 보이
     for (const [width, height] of [[320, 568], [375, 667], [390, 844]]) {
       const { page, ctx } = await openPhone(browser, srv, { k: fam.k, clock: T0, width, height });
       await page.locator('.baby').first().locator('.acts8').getByRole('button', { name: '소변', exact: true }).click();
-      await page.locator('.sheet:not(.closing)').getByRole('button', { name: '건너뛰기', exact: true }).click();
+      await page.locator('.sheet:not(.closing)').getByRole('button', { name: '저장', exact: true }).click();
       await page.waitForTimeout(700);
       const [t, second] = await page.evaluate(() => [document.querySelector('.toast').getBoundingClientRect().bottom, document.querySelectorAll('.baby')[1].getBoundingClientRect().top]);
       assert.ok(t < second, `${width}: 알림 ${t} < 두 번째 카드 ${second}`);

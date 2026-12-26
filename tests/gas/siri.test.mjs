@@ -49,20 +49,32 @@ test('parseSay: 숨긴 아기 제외, 이름이 서로 앞부분이면 긴 이�
 test('시리: 일반 글자로 대답한다(JSON 아님)', () => {
   const { say } = setup();
   const r = say('하준 대변');
-  assert.equal(r.text, '하준 대변 저장');
+  assert.equal(r.text, '하준 대변, 소변 저장');
   assert.notEqual(r.mime, 'JSON');
 });
 
 test('시리: 소변·대변은 한 번 기록, 기록한사람은 이름(시리), 바뀐시각 찍힘', () => {
   const { say, recs, admin, gas } = setup();
   assert.equal(say(' 하준 소변 ').text, '하준 소변 저장');
-  assert.equal(say('하준대변').text, '하준 대변 저장');
+  assert.equal(say('하준대변').text, '하준 대변 저장', '방금 적은 소변이 있으면 대변만');
   const r = recs();
   assert.equal(r.length, 2);
   assert.deepEqual(r.map((x) => x['기록한사람']), ['엄마(시리)', '엄마(시리)']);
   assert.equal(r[0]['시작'], T0); assert.equal(r[0]['종료'], T0); assert.equal(r[0]['바뀐시각'], T0);
   const pull = post(gas, { a: 'pull', k: admin.key, since: T0 - 1000 }).json;
   assert.equal(pull.records.length, 2);
+});
+
+test('시리: 대변에는 소변도 같은 시각에, 소변을 또 말해도 하나, "삭제해 줘"는 둘 다', () => {
+  const { say, recs } = setup();
+  const live = () => recs().filter((r) => !r['삭제됨']).map((r) => [r['항목'], r['시작']]);
+  assert.equal(say('하준 대변').text, '하준 대변, 소변 저장');
+  assert.deepEqual(live(), [['대변', T0], ['소변', T0]]);
+  assert.equal(say('하준 소변').text, '하준 소변 이미 저장됨');
+  assert.equal(live().length, 2);
+  assert.equal(say('서아 소변').text, '서아 소변 저장', '다른 아기는 따로');
+  assert.equal(say('하준 삭제해 줘').text, '하준 대변 취소');
+  assert.deepEqual(live(), [['소변', T0]]);
 });
 
 test('시리: 수면 시작 → 종료(걸린 시간), 모유와 자동 종료', () => {

@@ -2,6 +2,7 @@
 
 const SIRI_ITEMS = ['분유', '모유', '수면', '소변', '대변'];
 const SIRI_ONCE = ['소변', '대변'];
+const SIRI_TOGETHER = 15 * 60000; // 이 안에 적은 소변·대변은 기저귀 한 번
 
 function stripSpace_(s) {
   return String(s === undefined || s === null ? '' : s).replace(/[\s.,!?~。·]/g, ''); // 말로 받아 적은 글의 마침표·쉼표도 뺌
@@ -207,10 +208,18 @@ function siriDo_(member, say, now, hit) {
     if (hit.verb === '종료' && !open) return name + ' ' + item + ' 진행 중 아님';
   }
   if (SIRI_ONCE.indexOf(item) >= 0 || hit.kind === 'once') {
-    saveRec_({
-      id: 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), babyId: babyId, item: item, start: now, end: now,
-      ml: null, poo: null, value: null, memo: '', by: by, created: now, updated: now, deleted: false,
-    });
+    const put = function (it) {
+      saveRec_({
+        id: 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), babyId: babyId, item: it, start: now, end: now,
+        ml: null, poo: null, value: null, memo: '', by: by, created: now, updated: now, deleted: false,
+      });
+    };
+    // 기저귀: 대변에는 소변도 함께. 15분 안에 적은 소변이 있으면 대변만, 함께 저장된 소변이 있으면 소변은 또 적지 않음
+    const near = allRecs_().filter(function (r) { return !r.deleted && r.babyId === babyId && SIRI_ONCE.indexOf(r.item) >= 0 && Math.abs(now - r.start) <= SIRI_TOGETHER; });
+    const pees = near.filter(function (r) { return r.item === '소변'; });
+    if (item === '소변' && pees.some(function (p) { return near.some(function (r) { return r.item === '대변' && Math.abs(r.start - p.start) < 1000; }); })) return name + ' 소변 이미 저장됨';
+    put(item);
+    if (item === '대변' && !pees.length) { put('소변'); return name + ' 대변, 소변 저장'; }
     return name + ' ' + item + ' 저장';
   }
   if (item === '분유') {

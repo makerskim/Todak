@@ -739,3 +739,43 @@ test('모양: 375 그래프·목록, 밝은·어두운 화면 사진', async () 
     assert.deepEqual(errors, []);
   }
 });
+
+test('지난 대변을 넣으면 소변도 같은 시각에: 양 고르기, 이어서 소변을 넣어도 하나, 취소는 둘 다', async () => {
+  const { page, errors } = await phone();
+  const got = async () => (await serverRecs(srv, fam.k)).map((r) => `${r.item}:${r.poo || ''}:${r.start}`).sort();
+  const n = (k) => until(async () => (await got()).length === k);
+  await goToday(page);
+  await btn(page, '목록').click();
+  await btn(page, '지난 기록 추가').click();
+  await btn(top(page), '대변').click();
+  assert.deepEqual(await top(page).locator('.sl').allInnerTexts(), ['대변 양', '색', '묽기', '소변 양 · 함께 저장']);
+  const pee = () => top(page).locator('.chips').last();
+  await btn(pee(), '대').click();
+  assert.equal(await btn(pee(), '대').getAttribute('aria-pressed'), 'true');
+  await btn(top(page), '저장').click();
+  await toast(page).locator('.t').filter({ hasText: '하준 대변·소변 저장' }).waitFor();
+  await n(2);
+  const [a, b] = await got();
+  assert.equal(a.split(':')[2], b.split(':')[2], '같은 시각');
+  assert.match(b, /^소변:대:/);
+  // 버릇대로 소변을 또 넣어도 새로 생기지 않음
+  await btn(page, '지난 기록 추가').click();
+  await btn(top(page), '소변').click();
+  await btn(top(page), '소').click();
+  await btn(top(page), '저장').click();
+  await until(async () => (await got()).some((x) => x.startsWith('소변:소:')));
+  assert.equal((await got()).length, 2);
+  // 가까이에 소변이 있으면 대변만
+  await btn(page, '지난 기록 추가').click();
+  await btn(top(page), '대변').click();
+  assert.deepEqual(await top(page).locator('.sl').allInnerTexts(), ['양', '색', '묽기']);
+  // 다른 아기는 다시 함께, 취소하면 둘 다 사라짐
+  await btn(top(page).locator('.chips.who'), '서아').click();
+  assert.equal(await top(page).locator('.sl').count(), 4);
+  await btn(top(page), '저장').click();
+  await toast(page).locator('.t').filter({ hasText: '서아 대변·소변 저장' }).waitFor();
+  await n(4);
+  await btn(toast(page), '취소').click();
+  await n(2);
+  assert.deepEqual(errors, []);
+});
