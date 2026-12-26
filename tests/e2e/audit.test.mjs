@@ -178,7 +178,8 @@ async function statsViews(page, A, label = '') {
   const periods = (await page.locator('.six.seg button').allInnerTexts()).map((t) => t.trim()).filter((t) => t !== '기간');
   assert.ok(periods.length >= 4, `기간 ${periods}`);
   for (const mode of ['그래프', '목록']) {
-    await page.locator('[data-view="stats"] .seg button', { hasText: mode }).click();
+    const pickMode = page.locator('[data-view="stats"] .prow .seg button', { hasText: mode });
+    if (await pickMode.isVisible()) await pickMode.click(); else if (mode === '목록') continue; // 태블릿은 그래프와 표를 함께
     for (const c of await page.locator('.cats .cat').all()) { const n = await c.innerText(); await c.click(); await settle(page); await A.check(page, `${label}통계 ${mode} ${n}`); }
     await page.locator('.cats .cat').first().click();
     for (const p of periods) {

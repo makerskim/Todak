@@ -332,6 +332,8 @@ async function layoutInPage() {
     }
   }
 
+  // 안에서 넘기는 칸(목록) 밖으로 나간 부분은 보이지 않으므로 그 칸까지만 잼
+  const inView = (el, rc) => { let t = rc.top, b = rc.bottom; for (let a = el; a && a !== document.body; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowY)) { const x = a.getBoundingClientRect(); t = Math.max(t, x.top); b = Math.min(b, x.bottom); } return { left: rc.left, right: rc.right, width: rc.width, top: t, bottom: b, height: b - t }; };
   // 2) 겹침: 보이는 글자 줄 상자끼리(같은 범위 안에서만). 위아래 2px·좌우 1px은 여유
   const boxes = [];
   roots.forEach((r, ri) => {
@@ -341,7 +343,7 @@ async function layoutInPage() {
       const p = n.parentElement;
       if (!p || !n.textContent.trim() || skip(p) || p.closest('svg') || !visible(p)) continue;
       const rg = document.createRange(); rg.selectNodeContents(n);
-      for (const rc of rg.getClientRects()) if (rc.width > 1 && rc.height > 1) boxes.push({ ri, el: p, n, l: rc.left + 1, r: rc.right - 1, t: rc.top + 2, b: rc.bottom - 2 });
+      for (const r0 of rg.getClientRects()) { const rc = inView(p, r0); if (rc.width > 1 && rc.height > 1) boxes.push({ ri, el: p, n, l: rc.left + 1, r: rc.right - 1, t: rc.top + 2, b: rc.bottom - 2 }); }
     }
     for (const t of r.querySelectorAll('svg text')) {
       if (!visible(t) || !t.textContent.trim()) continue;
@@ -366,7 +368,7 @@ async function layoutInPage() {
   roots.forEach((r, ri) => {
     for (const b of r.querySelectorAll('button, [role=button]')) {
       if (skip(b) || !visible(b) || b.closest('svg')) continue;
-      const br = b.getBoundingClientRect();
+      const br = inView(b, b.getBoundingClientRect());
       for (const x of boxes) {
         if (x.ri !== ri || b.contains(x.el) || x.el.contains(b)) continue;
         if (!b.closest('.redit .foot') !== !x.el.closest('.redit .foot')) continue; // 창 아래 고정된 [저장] 밑으로 줄이 밀려 들어감(뒤가 안 비침)

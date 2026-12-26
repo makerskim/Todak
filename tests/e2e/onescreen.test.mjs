@@ -18,7 +18,7 @@ before(async () => {
 after(async () => { await browser?.close(); await srv?.close(); });
 const tab = (page, t) => page.locator('.tabbar button', { hasText: t }).click();
 
-for (const [name, width, height] of [['휴대폰', 390, 844], ['작은 갤럭시', 360, 740], ['작은 아이폰', 375, 667], ['세로 태블릿', 820, 1180], ['가로 태블릿', 1180, 820], ['낮은 가로 태블릿', 1024, 700]]) {
+for (const [name, width, height] of [['휴대폰', 390, 844], ['작은 갤럭시', 360, 740], ['작은 아이폰', 375, 667], ['세로 태블릿', 820, 1180], ['작은 세로 태블릿', 768, 1024], ['가로 태블릿', 1180, 820], ['낮은 가로 태블릿', 1024, 700]]) {
   test(`${name} ${width}×${height}: 오늘·통계 항목마다·설정이 한 화면에(목록만 그 안에서 넘김)`, async () => {
     const { page, ctx, errors } = await openPhone(browser, srv, { k: fam.k, clock: NOW, width, height });
     const fits = async (what) => {

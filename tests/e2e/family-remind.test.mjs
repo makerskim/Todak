@@ -160,7 +160,7 @@ test('오늘 합계 표: 아기마다 전체와 1회 평균, 누르면 목록이
   const cell = (name) => p.locator(`[data-sum="${name}"] .cell`).first().innerText();
   assert.match(await cell('수유'), /^140ml\s+1회 평균 70ml$/);
   assert.match(await cell('수면'), /^3시간\s+1회 평균 1시간 30분$/);
-  assert.match(await cell('기저귀'), /^2회\s+평균 간격 3시간\s+소변 2 · 대변 1$/);
+  assert.match(await cell('기저귀'), /^2회\s+소변 2 · 대변 1\s+평균 간격 3시간$/);
   const items = (pg) => pg.locator('.tl .it .in').allInnerTexts();
   assert.equal((await items(p)).length, 9);
   await p.locator('[data-sum="수유"]').click();
