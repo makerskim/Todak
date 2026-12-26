@@ -195,5 +195,6 @@
 .sbody>.card{padding:14px 20px}
 .sbody .ringrow.sm{grid-template-columns:104px minmax(0,1fr);margin:8px 0 12px}
 .sbody .ringrow.sm svg{width:104px;height:104px}
-.sbody>.card.lst .r:not(.h){flex-basis:31px;min-height:31px}
+.sbody>.card.lst .r:not(.h){flex-basis:30px;min-height:30px}
+.sbody>.card.lst>.pnote{display:none}
 }
