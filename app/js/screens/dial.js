@@ -3,6 +3,7 @@
 import { h } from '../ui/dom.js';
 import { hm, md, dateTitle, dayStart, durText } from '../time.js';
 import { dialArcs, daySummary } from '../stats.js';
+import { icon } from '../ui/icons.js';
 import { babyVars } from './home/common.js';
 
 const FONT = 'font-family="Pretendard, sans-serif"';
@@ -65,14 +66,19 @@ export const legend = (babies) => h('div', { class: 'legend' },
 
 export const sleepText = (min) => (min ? durText(min) : '0분');
 
-/** 합계 표: 수유 ml, 수면 시간, 기저귀 횟수(소변·대변 따로도). 아기마다 한 칸 */
-export function summary(babies, records, day, now) {
+// 합계 표 줄: [이름, 아이콘, 전체, 아래 작은 글들]
+const ROWS = [
+  ['수유', 'bottle', (x) => `${x.feedMl}ml`, (x) => [x.perFeedMl === null ? null : `1회 평균 ${x.perFeedMl}ml`]],
+  ['수면', 'moon', (x) => sleepText(x.sleepMin), (x) => [x.perSleepMin === null ? null : `1회 평균 ${durText(x.perSleepMin)}`]],
+  ['기저귀', 'diaper', (x) => `${x.diapers}회`, (x) => [x.diaperGapMin === null ? null : `평균 간격 ${durText(x.diaperGapMin)}`, [h('i', {}, `소변 ${x.pee}`), ' ', h('i', {}, `· 대변 ${x.poo}`)]]],
+];
+
+/** 합계 표: 아기마다 한 칸에 전체(크게)와 1회 평균(작게). 줄을 누르면 onPick(항목): 목록이 그 항목만 보임. picked = 지금 고른 항목 */
+export function summary(babies, records, day, now, picked, onPick) {
   const sums = babies.map((b) => daySummary(records, b.id, day, now));
-  const cols = babies.length > 2 ? `grid-template-columns:72px repeat(${babies.length},minmax(0,1fr))` : null;
-  const row = (label, f, cls) => h('div', { class: 'r' + (cls ? ' ' + cls : ''), style: cols }, h('span', {}, label), sums.map((x, i) => f(x, babies[i])));
-  return h('div', { class: 'sum num' + (babies.length > 2 ? ' many' : '') },
-    row('', (x, b) => h('b', { style: babyVars(b) + ';color:var(--cink)', title: b.name }, b.name), 'h'),
-    row('수유', (x) => h('b', {}, `${x.feedMl}`, h('wbr'), 'ml')),
-    row('수면', (x) => h('b', {}, sleepText(x.sleepMin))),
-    row('기저귀', (x) => h('b', { class: 'dp' }, `${x.diapers}회`, babies.length > 2 ? h('small', { class: 'ln2' }, h('span', {}, `소변 ${x.pee}`), h('span', {}, `대변 ${x.poo}`)) : h('small', {}, `소변 ${x.pee} · 대변 ${x.poo}`)))); // 기저귀 = 소변 + 대변
+  return h('div', { class: 'sum num' + (babies.length > 2 ? ' many' : ''), style: `--n:${babies.length}` },
+    h('div', { class: 'r h' }, h('span', {}, ''), babies.map((b) => h('b', { style: babyVars(b), title: b.name }, b.name))),
+    ROWS.map(([label, ic, big, small]) => h('button', { type: 'button', class: 'r tap' + (picked === label ? ' on' : ''), 'data-sum': label, 'aria-pressed': String(picked === label), 'aria-label': `${label}만 보기`, onclick: () => onPick(label) },
+      h('span', { class: 'lb' }, h('i', { html: icon(ic, 1.9) }), label),
+      sums.map((x, i) => h('span', { class: 'cell', style: babyVars(babies[i]) }, h('b', {}, big(x)), small(x).map((t) => (t ? h('small', {}, t) : null)))))));
 }

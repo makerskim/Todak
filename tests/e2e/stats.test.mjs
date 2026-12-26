@@ -15,6 +15,7 @@ const BIRTH = Date.UTC(2026, 10, 1, 15);
 const DAY = 86400e3;
 const pad = (n) => String(n).padStart(2, '0');
 const dotS = (ms) => { const p = kstParts(ms); return `${p.m}.${p.d}`; };
+const prText = (page) => page.locator('.pline .pr').evaluate((e) => e.firstChild.textContent);
 const label = (from, to) => `${dotS(from)} – ${dotS(to - 1)}`;
 
 let browser, srv, fam, babies, recs, empty;
@@ -99,7 +100,7 @@ test('그래프 1개월: 카드 5장, 링·추세선만(숫자 표 없음), 값�
   assert.deepEqual(await page.locator('.filt.bb button').allInnerTexts(), ['비교', '하준', '서아']);
   assert.deepEqual(await page.locator('[data-card] .ch').evaluateAll((es) => es.map((e) => e.childNodes[1].textContent)), TITLES);
   const r = rng('1m');
-  assert.equal(await page.locator('.pline .pr').innerText(), label(r.from, r.to));
+  assert.equal(await prText(page), label(r.from, r.to));
   assert.equal(await page.locator('.pline .pc').innerText(), '지난 1개월 대비');
   const [A, B] = babies.map((b) => expected(b.id, '1m'));
   await until(async () => (await cnt(page, 'feed').innerText()) === String(A.feed[0].dailyMl));
@@ -117,7 +118,9 @@ test('그래프 1개월: 카드 5장, 링·추세선만(숫자 표 없음), 값�
   }
   // 기저귀: 큰 숫자 = 기저귀 하루 평균(정수), 표 = 기저귀·소변·대변 평균·전체, 추세선은 기저귀만
   assert.equal(await cnt(page, 'diaper').innerText(), String(Math.round(A.diaper[0].diapersSum / A.diaper[0].days)));
-  assert.deepEqual(await card(page, 'diaper').locator('.tbl.parts .r[data-part] > span').allInnerTexts(), ['기저귀', '소변', '대변']);
+  assert.deepEqual(await card(page, 'diaper').locator('.tbl.parts .r[data-part] > span').allInnerTexts(), ['기저귀', '소변', '대변', '평균 간격']);
+  assert.deepEqual(await card(page, 'feed').locator('.tbl .r:not(.h) > span').allInnerTexts(), ['1회 평균', '하루 횟수', '평균 간격', '전체']);
+  assert.deepEqual(await card(page, 'sleep').locator('.tbl .r:not(.h) > span').allInnerTexts(), ['1회 평균', '하루 횟수', '밤잠 최장', '전체']);
   assert.deepEqual((await card(page, 'diaper').locator('.tbl.parts .r[data-part="소변"] > b').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')), [`전체 ${A.diaper[0].peeSum}회 하루 약 ${Math.round(A.diaper[0].peeSum / A.diaper[0].days)}회`, `전체 ${B.diaper[0].peeSum}회 하루 약 ${Math.round(B.diaper[0].peeSum / B.diaper[0].days)}회`]);
 
   assert.ok(await card(page, 'feed').locator('svg.rings path.ov').count() >= 2, '넘친 만큼 진한 색');
@@ -184,7 +187,8 @@ test('기간 칸: 1주·3개월(태어난 날부터)·6개월·1년(주별), 머
   await goStats(page);
   await period(page, '1주');
   const w = rng('1w');
-  await until(async () => (await page.locator('.pline .pr').innerText()) === label(w.from, w.to));
+  await until(async () => (await prText(page)) === label(w.from, w.to));
+  assert.equal(await page.locator('.pline .pr small').innerText(), '7일', '1주는 7일');
   assert.equal(await page.locator('.pline .pc').innerText(), '지난 1주 대비');
   const A1 = expected(babies[0].id, '1w');
   await until(async () => (await cnt(page, 'feed').innerText()) === String(A1.feed[0].dailyMl));
@@ -198,7 +202,7 @@ test('기간 칸: 1주·3개월(태어난 날부터)·6개월·1년(주별), 머
   const e3 = expected(babies[0].id, '3m');
   await until(async () => (await cnt(page, 'feed').innerText()) === String(e3.feed[0].dailyMl));
   assert.equal(e3.feed[1].dailyMl, 0);
-  assert.equal(await page.locator('.pline .pr').innerText(), `11.2 – 12.20`, '태어난 날부터');
+  assert.equal(await prText(page), `11.2 – 12.20`, '태어난 날부터');
   assert.equal(await rv(page, 'feed', 0).locator('em').count(), 0, '이전이 0이면 %를 안 보임');
   assert.equal(await card(page, 'feed').locator('svg.chart polyline').first().evaluate((e) => e.getAttribute('points').trim().split(/\s+/).length), 49);
   await period(page, '6개월');
@@ -207,7 +211,7 @@ test('기간 칸: 1주·3개월(태어난 날부터)·6개월·1년(주별), 머
   assert.equal(await card(page, 'feed').locator('svg.chart polyline').first().evaluate((e) => e.getAttribute('points').trim().split(/\s+/).length), 7, '태어난 49일 → 주 7점');
   await period(page, '1년');
   const y = rng('1y');
-  assert.equal(await page.locator('.pline .pr').innerText(), `11.2 – 12.20`);
+  assert.equal(await prText(page), `11.2 – 12.20`);
   assert.equal(await page.locator('.pline .pc').innerText(), '지난 1년 대비');
   assert.equal(await card(page, 'feed').locator('.cap').innerText(), '추세 · 주 평균');
   for (const key of ['feed', 'sleep', 'diaper']) { const n = await card(page, key).locator('svg.chart polyline').first().evaluate((e) => e.getAttribute('points').trim().split(/\s+/).length); assert.ok(n <= 53 && n > 1, `${key} ${n}`); }
@@ -244,7 +248,7 @@ test('기간 선택 창: 시작·끝 고르면 머리 "12.1 – 12.20"·"앞 20�
   assert.equal(await page.locator('.rangesheet .rsum').innerText(), '20일 · 앞 20일과 비교');
   await page.locator('.rangesheet .cta').click();
   await page.waitForSelector('.sheet', { state: 'detached' });
-  assert.equal(await page.locator('.pline .pr').innerText(), '12.1 – 12.20');
+  assert.equal(await prText(page), '12.1 – 12.20');
   assert.equal(await page.locator('.pline .pc').innerText(), '앞 20일 대비');
   assert.equal((await view(page).locator('.six.seg button.sel').innerText()).trim(), '기간');
   const r = periodRange('custom', NOW, { from: K('2026-12-01T00:00'), to: K('2026-12-20T00:00') });
@@ -265,7 +269,7 @@ test('기간 선택 창: 시작·끝 고르면 머리 "12.1 – 12.20"·"앞 20�
   await page.waitForSelector('[data-view="home"] :is(.baby,.tcard)');
   await goStats(page);
   assert.equal((await view(page).locator('.six.seg button.sel').innerText()).trim(), '기간');
-  assert.equal(await page.locator('.pline .pr').innerText(), '12.1 – 12.20');
+  assert.equal(await prText(page), '12.1 – 12.20');
   assert.deepEqual(errors, []);
 });
 

@@ -47,21 +47,29 @@ const kg = (v) => `${v.toFixed(2)}kg`;
 const gram = (g) => `${g > 0 ? '+' : g < 0 ? '−' : ''}${Math.abs(g)}g`;
 const deg = (v) => `${v.toFixed(1)}도`;
 
+// 그래프 카드의 표(줄 = 1회 평균·횟수·간격…, 칸 = 아기). 값이 없으면 null
+const LINES = {
+  feed: [['1회 평균', (x) => (x.perFeedMl ? `${x.perFeedMl}ml` : null)], ['하루 횟수', (x) => times(x.perDay)], ['평균 간격', (x) => (x.gapMin ? dur(x.gapMin) : null)], ['전체', (x) => `${x.mlTotal.toLocaleString('ko-KR')}ml`]],
+  sleep: [['1회 평균', (x) => (x.perSleepMin ? dur(x.perSleepMin) : null)], ['하루 횟수', (x) => times(x.perDay)], ['밤잠 최장', (x) => (x.nightMaxMin ? dur(x.nightMaxMin) : null)], ['전체', (x) => `${Math.round(x.totalMin / 60)}시간`]],
+};
+
 // 카드 한 장의 정의. kind 'ring' = 링 + 추세선, 'value' = 큰 숫자 + 추세선. rows = 목록 표 줄(값이 없으면 null).
 const CARDS = [
-  { key: 'feed', kind: 'ring', ic: 'bottle', title: '수유량', cap: '하루 평균', fmt: 'int', unit: 'ml', pick: (r) => r.feed.map((x) => x.dailyMl), tick: { unit: 1, minSpan: 100, f: (v) => `${Math.round(v)}ml` },
+  { key: 'feed', kind: 'ring', ic: 'bottle', title: '수유량', cap: '하루 평균', fmt: 'int', unit: 'ml', lines: LINES.feed, pick: (r) => r.feed.map((x) => x.dailyMl), tick: { unit: 1, minSpan: 100, f: (v) => `${Math.round(v)}ml` },
     rows: [
       ['하루 평균', (r) => `${r.feed[0].dailyMl}ml`, 0],
       ['하루 최대', (r) => `${r.feed[0].maxMl}ml`],
       ['1회 평균', (r) => (r.feed[0].perFeedMl ? `${r.feed[0].perFeedMl}ml` : null)],
       ['하루 횟수', (r) => times(r.feed[0].perDay)],
-      ['수유 간격', (r) => (r.feed[0].gapMin ? dur(r.feed[0].gapMin) : null)],
+      ['평균 간격', (r) => (r.feed[0].gapMin ? dur(r.feed[0].gapMin) : null)],
       ['모유 시간', (r) => (r.feed[0].breastMinPerDay ? dur(r.feed[0].breastMinPerDay) : null), -1],
     ] },
-  { key: 'sleep', kind: 'ring', ic: 'moon', title: '수면', cap: '하루 평균', fmt: 'dur', unit: '', pick: (r) => r.sleep.map((x) => x.dailyMin), tick: { unit: 60, minSpan: 120, f: (v) => (Math.round(v) % 60 === 0 ? `${Math.round(v) / 60}시간` : hmm(Math.round(v))) },
+  { key: 'sleep', kind: 'ring', ic: 'moon', title: '수면', cap: '하루 평균', fmt: 'dur', unit: '', lines: LINES.sleep, pick: (r) => r.sleep.map((x) => x.dailyMin), tick: { unit: 60, minSpan: 120, f: (v) => (Math.round(v) % 60 === 0 ? `${Math.round(v) / 60}시간` : hmm(Math.round(v))) },
     rows: [
       ['하루 평균', (r) => dur(r.sleep[0].dailyMin), 0],
       ['하루 최대', (r) => dur(r.sleep[0].maxMin)],
+      ['1회 평균', (r) => (r.sleep[0].perSleepMin ? dur(r.sleep[0].perSleepMin) : null)],
+      ['하루 횟수', (r) => times(r.sleep[0].perDay)],
       ['밤잠 최장', (r) => (r.sleep[0].nightMaxMin ? dur(r.sleep[0].nightMaxMin) : null)],
       ['낮잠 하루', (r) => times(r.sleep[0].napCount)],
     ] },
@@ -73,6 +81,7 @@ const CARDS = [
       ['소변 전체', (r) => times(r.diaper[0].peeSum)], ['소변 하루', (r) => times(Math.round(r.diaper[0].peeSum / r.diaper[0].days))],
       ['대변 전체', (r) => times(r.diaper[0].pooSum)], ['대변 하루', (r) => times(Math.round(r.diaper[0].pooSum / r.diaper[0].days))],
       ['하루 최대', (r) => times(r.diaper[0].diapersMax)],
+      ['평균 간격', (r) => (r.diaper[0].gapMin ? dur(r.diaper[0].gapMin) : null)],
     ] },
   { key: 'temp', kind: 'value', ic: 'temp', title: '체온', cap: '기간 최고', chartCap: '날마다 가장 높은 체온', tick: { unit: 0.5, minSpan: 2, line: 38, f: (v) => v.toFixed(1) },
     big: (r) => ({ text: r.temp.max.toFixed(1), unit: '도', hot: r.temp.max >= 38 }),
@@ -120,18 +129,19 @@ function chartOf(c, model, shown, el, cap) {
   return charts[charts.push({ svg: ch, series: shown.map((r) => ({ id: r.baby.id, name: r.baby.name, vars: babyVars(r.baby), pts: r.trend[c.key] })), spec: { unit: c.tick.unit, minSpan: c.tick.minSpan, line: c.tick.line, tick: c.tick.f, names: model.rows.length > 1, startDay, endDay: model.range.to - DAY } }) - 1];
 }
 
-/** "하루 평균"은 첫 기록부터의 날수로 나눈 값: 그 날수를 붙여 보여 줌(예: 7일 하루 평균). 아기마다 날수가 다르면 안 붙임 */
-function capText(c, model) {
-  if (c.cap !== '하루 평균') return c.cap;
-  const days = new Set(model.rows.filter((r) => r.has[c.key]).map((r) => r.days[c.key]));
-  const [n] = days;
-  return days.size === 1 && n > 1 ? `${n}일 하루 평균` : c.cap;
+// 카드 수에 맞춰 넓힐 카드를 정함: 태블릿에서 줄 끝에 빈칸이 남지 않게(2칸·3칸 모두)
+function fillRows(cards) {
+  const n = cards.length;
+  if (n > 1 && n % 2) cards[2].classList.add('w2');
+  const wide = n % 3 === 2 ? 2 : n % 3 === 1 && n > 3 ? 4 : 0;
+  if (wide) cards.slice(-wide).forEach((c) => c.classList.add('w3'));
+  return cards;
 }
 
 function graphCard(c, model) {
   const { rows } = model;
   const el = h('div', { class: 'card', 'data-card': c.key });
-  el.append(h('div', { class: 'ch' }, h('span', { class: 'ci', html: icon(c.ic) }), c.title, h('small', {}, capText(c, model))));
+  el.append(h('div', { class: 'ch' }, h('span', { class: 'ci', html: icon(c.ic) }), c.title, h('small', {}, c.cap)));
   const shown = rows.filter((r) => r.has[c.key]);
   if (!shown.length) { el.append(none()); return el; }
   if (c.kind === 'value') {
@@ -160,16 +170,23 @@ function graphCard(c, model) {
   const svg = svgEl('rings', `${c.title} 고리`); svg.setAttribute('viewBox', '0 0 128 128');
   drawRings(svg, items);
   el.append(h('div', { class: 'ringrow sm' }, svg, rv));
-  if (!c.parts) { chartOf(c, model, shown, el, isWeekly(model.range) ? '추세 · 주 평균' : '추세 · 7일 평균'); return el; }
   // 나눠 보기 표: 줄 = 기저귀·소변·대변, 칸 = 아기마다 전체(굵게)와 하루 평균(정수, 작게)
   const tbl = h('div', { class: 'tbl num parts' + (rows.length > 2 ? ' many' : ''), style: `--cols:${rows.length}` });
   if (rows.length > 1) tbl.append(h('div', { class: 'r h' }, h('span'), rows.map((r) => h('b', { style: babyVars(r.baby), class: 'bn', 'data-baby': r.baby.id }, r.baby.name))));
-  for (const [label, avg, sum] of c.parts) {
+  for (const [label, fn] of c.lines || []) {
+    tbl.append(h('div', { class: 'r', 'data-part': label }, h('span', {}, label), rows.map((row) => {
+      const v = row.has[c.key] ? fn(row[c.key][0]) : null;
+      return h('b', { class: v ? '' : 'dash' }, v || DASH);
+    })));
+  }
+  for (const [label, , sum] of c.parts || []) {
     tbl.append(h('div', { class: 'r', 'data-part': label }, h('span', {}, label), rows.map((row) => (row.has[c.key]
       ? h('b', {}, `전체 ${row.diaper[0][sum]}회`, h('small', {}, `하루 약 ${Math.round(row.diaper[0][sum] / row.diaper[0].days)}회`))
       : h('b', { class: 'dash' }, DASH)))));
   }
-  el.append(tbl, h('div', { class: 'pnote' }, TOGETHER));
+  if (c.parts) tbl.append(h('div', { class: 'r', 'data-part': '평균 간격' }, h('span', {}, '평균 간격'), rows.map((row) => { const m = row.has[c.key] && row.diaper[0].gapMin; return h('b', { class: m ? '' : 'dash' }, m ? dur(m) : DASH); })));
+  el.append(tbl);
+  if (c.parts) el.append(h('div', { class: 'pnote' }, TOGETHER));
   // 추세선은 기저귀(소변+대변)만 대표로
   chartOf(c, model, shown, el, isWeekly(model.range) ? '추세 · 주 평균' : '추세 · 7일 평균');
   return el;
@@ -290,9 +307,10 @@ function render(force = false) {
   if (!shown.length) { parts.pline.replaceChildren(); body.replaceChildren(h('div', { class: 'card' }, none())); return; }
   const others = customButtons();
   const model = buildStats({ records, babies: shown, period, custom, now, night, customs: others.map((b) => b.name) });
-  parts.pline.replaceChildren(h('b', { class: 'pr' }, rangeLabel({ from: model.labelFrom, to: model.range.to })), h('span', { class: 'pc' }, compareLabel(period, model.range)));
-  body.replaceChildren(...CARDS.map((c) => (mode === 0 ? graphCard(c, model) : listCard(c, model))),
-    ...others.filter((b) => model.rows.some((r) => r.custom[b.name].count)).map((b) => otherCard(b, model)));
+  parts.pline.replaceChildren(h('b', { class: 'pr' }, rangeLabel({ from: model.labelFrom, to: model.range.to }), h('small', {}, `${Math.round((model.range.to - dayStart(model.labelFrom)) / DAY)}일`)),
+    h('span', { class: 'pc' }, model.firstDay > model.labelFrom ? `${md(model.firstDay)}부터 기록` : compareLabel(period, model.range)));
+  body.replaceChildren(...fillRows([...CARDS.map((c) => (mode === 0 ? graphCard(c, model) : listCard(c, model))),
+    ...others.filter((b) => model.rows.some((r) => r.custom[b.name].count)).map((b) => otherCard(b, model))]));
   const grid = getComputedStyle(body).display === 'grid';
   const boxes = charts.map((c) => c.svg.getBoundingClientRect()); // 모두 잰 뒤에 그림
   charts.forEach((c, i) => drawChart(c.svg, c.series, c.spec, boxes[i].width, grid ? boxes[i].height : 0));

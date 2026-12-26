@@ -4,7 +4,7 @@ const TIMED = ['분유', '모유', '수면'];
 const AUTO_END = { '모유': '수면', '수면': '모유' };
 const DUP_WINDOW_MS = 120000; // 같은 아기·항목을 다른 사람이 이 안에 이미 시작했으면 그대로 돌려준다
 const OP_CACHE_SEC = 21600;   // 처리한 opId를 6시간 기억
-const PULL_OVERLAP_MS = 5000; // 시트 시각 반올림 대비 겹침
+const PULL_OVERLAP_MS = 60000; // 바뀐시각을 찍고 시트에 실제로 쓰일 때까지 걸리는 시간만큼 겹쳐 줌(그 사이 받아 간 기기가 놓치지 않게)
 const PATCH_FIELDS = ['start', 'end', 'ml', 'poo', 'value', 'memo', 'babyId'];
 
 const REC_COLS = {
@@ -69,6 +69,7 @@ function settingsFromRows(rows) {
     buttons: buttonsParse_(m['버튼']),
     address: m['주소'] ? String(m['주소']) : '',
     autoSleep: String(m['수유뒤수면']) === 'true', // 가족 모두 같음: 수유 끝나면 수면 자동 시작
+    groups: groupsParse_(m['가족그룹']), reminders: remindersParse_(m['할일알림']), reminderDone: doneParse_(m['할일완료']),
     sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
   };
 }
@@ -245,6 +246,11 @@ function opAdd_(member, op, now) {
   const dup = findRec_(src.id);
   if (dup) return { ok: true, rec: dup, ended: [] };
   if (typeof src.end === 'number' && src.end < src.start) return { ok: false, err: 'bad_time' };
+  // 다른 기기가 이미 시작한 같은 항목이 있으면 하나 더 만들지 않음(수면이 두 개 떠 있지 않게)
+  if (typeof src.end !== 'number' && isTimedItem_(src.item)) {
+    const open = allRecs_().filter(function (r) { return isOpen_(r, String(src.babyId), src.item); })[0];
+    if (open) return { ok: true, rec: open, ended: [] };
+  }
   const rec = saveRec_({
     id: String(src.id), babyId: String(src.babyId), item: src.item, start: src.start,
     end: typeof src.end === 'number' ? src.end : null,
@@ -310,6 +316,7 @@ function applyOps(member, ops) {
       if (out.ok && op.opId) cache.put(cacheKey, JSON.stringify(out), OP_CACHE_SEC);
       return out;
     });
+    SpreadsheetApp.flush(); // 잠금을 풀기 전에 시트에 다 씀
     return { ok: true, now: now, results: results };
   } finally {
     lock.releaseLock();

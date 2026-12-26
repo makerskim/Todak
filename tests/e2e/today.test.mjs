@@ -108,16 +108,16 @@ test('그래프: 날짜 넘기기(오늘 너머 못 감), 시계 고리·점, �
   assert.match(await page.locator('#dial').textContent(), /21:40/);
   assert.deepEqual(await page.locator('.legend span').allInnerTexts(), ['하준', '서아', '수면', '수유']);
   // 합계 표: 수유 ml, 수면 시간, 기저귀(아래 작게 소변·대변)
-  const sum = await page.locator('.sum .r').evaluateAll((es) => es.map((e) => [...e.children].map((c) => c.textContent)));
-  assert.deepEqual(sum, [['', '하준', '서아'], ['수유', '240ml', '110ml'], ['수면', '1시간 36분', '3시간 36분'], ['기저귀', '1회소변 1 · 대변 0', '1회소변 0 · 대변 1']]);
+  const sum = await sumTable(page);
+  assert.deepEqual(sum, [['수유', '240ml|1회 평균 120ml', '110ml|1회 평균 110ml'], ['수면', '1시간 36분|1회 평균 1시간 36분', '3시간 36분|1회 평균 1시간 36분'], ['기저귀', '1회|평균 간격 33시간 5분|소변 1 · 대변 0', '1회|소변 0 · 대변 1']]);
   // 어제로: 서아의 22:00~24:00
   await btn(page, '이전 날').click();
   assert.equal(await title(page), '12월 19일 토요일');
   assert.equal(await btn(page, '다음 날').isDisabled(), false);
   assert.deepEqual(await arcs(babies[1].id), [[22, 24]]);
   assert.equal(await page.locator('#dial path.dr').count(), 1);
-  const sum2 = await page.locator('.sum .r').evaluateAll((es) => es.map((e) => [...e.children].map((c) => c.textContent)));
-  assert.deepEqual(sum2.slice(1), [['수유', '0ml', '0ml'], ['수면', '0분', '2시간'], ['기저귀', '1회소변 1 · 대변 0', '0회소변 0 · 대변 0']]);
+  const sum2 = await sumTable(page);
+  assert.deepEqual(sum2, [['수유', '0ml', '0ml'], ['수면', '0분', '2시간|1회 평균 4시간'], ['기저귀', '1회|소변 1 · 대변 0', '0회|소변 0 · 대변 0']]);
   await btn(page, '다음 날').click();
   assert.equal(await title(page), '12월 20일 일요일');
   assert.deepEqual(errors, []);
@@ -224,6 +224,7 @@ test('목록 내용 칸: 진행 중, 38.0도 이상 경고색, 체온·체중·�
   assert.deepEqual(errors, []);
 });
 
+const sumTable = (page) => page.locator('.sum [data-sum]').evaluateAll((es) => es.map((e) => [e.dataset.sum, ...[...e.querySelectorAll('.cell')].map((c) => [...c.children].map((x) => x.textContent).join('|'))]));
 const gapTable = (page) => page.locator('.gapt .gr').evaluateAll((es) => es.map((e) => [...e.children].map((c) => c.textContent)));
 test('목록: 항목 고르기는 버튼과 같은 폭으로 이어져 펼쳐지고, 맨 위는 지금 고른 것·아래는 나머지("전체" 하나), 고르면 간격 표', async () => {
   await seed();
@@ -239,8 +240,8 @@ test('목록: 항목 고르기는 버튼과 같은 폭으로 이어져 펼쳐지
   const box = await menu.boundingBox();
   assert.deepEqual([box.x, box.y, box.width].map(Math.round), [was.x, was.y, was.width].map(Math.round), '버튼 자리에서 같은 폭으로');
   const menuTexts = () => page.locator('.imenu button').allInnerTexts().then((a) => a.map((t) => t.trim()));
-  assert.deepEqual(await menuTexts(), ['전체', '분유', '모유', '수면', '소변', '대변']);
-  assert.equal(await page.locator('.imenu .ii svg').count(), 6, '줄마다 아이콘');
+  assert.deepEqual(await menuTexts(), ['전체', '수유', '분유', '모유', '수면', '기저귀', '소변', '대변']);
+  assert.equal(await page.locator('.imenu .ii svg').count(), 8, '줄마다 아이콘');
   // 바깥 누르기·Esc·윗줄로 닫힘
   await page.mouse.click(30, 500); await menu.waitFor({ state: 'detached' });
   await pick(page).click(); await page.keyboard.press('Escape'); await menu.waitFor({ state: 'detached' });
@@ -254,7 +255,7 @@ test('목록: 항목 고르기는 버튼과 같은 폭으로 이어져 펼쳐지
   assert.deepEqual(await gapTable(page), [['', '횟수', '평균 간격', '마지막'], ['하준', '2회', '3시간 48분', '1시간 4분 전'], ['서아', '1회', '–', '1시간 16분 전']]);
   await noHScroll(page);
   await pick(page).click();
-  assert.deepEqual(await menuTexts(), ['분유', '전체', '모유', '수면', '소변', '대변']);
+  assert.deepEqual(await menuTexts(), ['분유', '전체', '수유', '모유', '수면', '기저귀', '소변', '대변']);
   await page.locator('.imenu .mi', { hasText: '소변' }).click();
   await menu.waitFor({ state: 'detached' });
   // 소변: 어제 12:00 다음이라 33시간 5분. 내용이 없는 항목은 칸 이름이 "간격"
@@ -285,6 +286,7 @@ test('목록 시뮬레이션: 아기 × 항목 모든 조합(아기 먼저·항�
   for (const t of ['2026-12-19T09:07', '2026-12-20T09:11']) recs.push({ babyId: babies[0].id, item: '모유', start: K(t), end: K(t) + 12 * 60e3 });
   await addRecs(srv, fam.k, recs);
   const { page, errors } = await phone();
+  await page.clock.setFixedTime(T1); // 오래 걸려도 '몇 분 전'이 안 바뀌게
   await goToday(page);
   await btn(page, '목록').click();
   const dur = (ms) => { const t = Math.max(1, Math.round(ms / 60e3)), h = Math.floor(t / 60), m = t % 60; return !h ? `${m}분` : m ? `${h}시간 ${m}분` : `${h}시간`; };

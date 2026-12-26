@@ -1,6 +1,6 @@
 // 설정 · 버튼(설계 14.6, 시안 9판 phone-buttons · phone-add-button): 끌어서 순서 바꾸기, 끄고 켜기(홈에서 숨김), [+ 버튼 추가].
 // 가족 모두 같음(시트 설정 탭 "버튼"), 관리자만 바꿈 — 다른 권한은 읽기만. 저장은 사본에 먼저(바로 홈에 보임) → settings.save,
-// 인터넷이 없으면 기기에 두었다가 다시 보냄. 받아온 옛 값이 보내는 중인 값을 덮지 않음(store.setSettingsFilter).
+// 인터넷이 없으면 기기에 두었다가 다시 보냄. 받아온 옛 값이 보내는 중인 값을 덮지 않음(store.addSettingsFilter).
 // 새 버튼 이름은 만든 뒤 바꾸지 않음(기록 항목 = 이름이라, 바꾸려면 숨기고 새로 추가).
 import { registerScreen, showTab } from '../../shell.js';
 import * as store from '../../store.js';
@@ -19,7 +19,7 @@ const KEY = 'bl.buttonsq'; // 못 보낸 버튼 목록(로그아웃하면 auth.j
 const ls = () => (typeof localStorage !== 'undefined' ? localStorage : null);
 let timer = null, sending = false, tries = 0, inflight = null;
 const readQ = () => { try { return JSON.parse(ls()?.getItem(KEY) || 'null'); } catch { return null; } };
-store.setSettingsFilter((s) => { const q = readQ(); return q ? { ...s, buttons: q } : s; });
+store.addSettingsFilter((s) => { const q = readQ(); return q ? { ...s, buttons: q } : s; });
 
 const plain = (b) => {
   const o = { id: b.id, name: b.name, icon: b.icon, kind: b.kind };

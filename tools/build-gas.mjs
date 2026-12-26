@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ORDER = ['table', 'records', 'auth', 'babies', 'siri', 'main'];
+const ORDER = ['table', 'records', 'auth', 'reminders', 'babies', 'siri', 'main'];
 export const OUT = path.join(ROOT, 'gas/dist/코드.gs');
 export const APP_CODE = path.join(ROOT, 'app/server/code.gs.txt');
 export const APP_VERSION = path.join(ROOT, 'app/js/server-version.js');

@@ -12,6 +12,7 @@ import './screens/stats.js';
 import './screens/settings.js';
 import './screens/baby-edit.js';
 import './screens/siri.js';
+import './screens/reminder-popup.js';
 import * as outbox from './outbox.js';
 import { toast } from './ui/toast.js';
 

@@ -32,6 +32,7 @@ const sheet = (page) => page.locator('.sheet:not(.closing)');
 const toast = (page) => page.locator('.toast:not(.hide)');
 const btn = (loc, name) => loc.getByRole('button', { name, exact: true });
 const lsGet = (page, k) => page.evaluate((x) => localStorage.getItem(x), k);
+const gotoFamily = async (page) => { await gotoSettings(page); await page.locator('[data-row=family]').click(); await page.waitForSelector('[data-view="family"] .gcard'); };
 const member = (page, name) => page.locator('[data-member]', { hasText: name });
 const babyRow = (page, name) => page.locator('[data-baby-row]', { hasText: name });
 const pull = (k) => api(srv, 'pull', { k, since: 0 });
@@ -59,9 +60,11 @@ test('설정 화면: 맨 위 내 정보 카드(이름·권한·로그인), 그�
   await joinAs(srv, fam.k, '보기', { id: 1003, nickname: '할머니' });
   const { page, errors } = await phone(fam.k);
   await gotoSettings(page);
-  const labels = await page.locator('[data-view=settings] .gl').evaluateAll((els) => els.map((e) => e.firstChild.textContent.trim()));
-  assert.deepEqual(labels, ['아기', '가족', '기록', '화면', '기기', '계정']);
-  assert.match(await page.locator('[data-view="settings"] .pg > :last-child').innerText(), /^토닥 버전 \d+\.\d+\s+\d{4}\.\d\d\.\d\d 업데이트$/); // 맨 아래 버전
+  const labels = await page.locator('[data-view=settings] [data-group]').evaluateAll((els) => els.map((e) => e.dataset.group));
+  assert.deepEqual(labels, ['내 정보', '아기', '가족', '알림 · 수면', '연결', '화면', '계정']);
+  assert.match(await page.locator('[data-version]').innerText(), /^Version \d+\.\d+$/); // 맨 아래 버전
+  assert.match(await page.locator('[data-view="settings"] .pg > :last-child').innerText(), /Todak[\s\S]*개인정보 처리방침[\s\S]*이용 안내[\s\S]*© 2026 MAKERSKIM\. All rights reserved\.$/);
+  for (const n of ['privacy', 'terms']) assert.equal((await fetch(srv.url + '/guide/' + n + '.html')).status, 200);
   // 맨 위 내 정보 카드: 설정 제목 바로 아래
   assert.equal(await page.locator('[data-view=settings] .top + .mecard[data-row=name]').count(), 1);
   assert.equal(await page.locator('.mecard .mi small').innerText(), '관리 · 카카오로 로그인');
@@ -70,9 +73,7 @@ test('설정 화면: 맨 위 내 정보 카드(이름·권한·로그인), 그�
   assert.equal(await babyRow(page, '하준').locator('.v').innerText(), '남아 · D+49');
   assert.equal(await babyRow(page, '서아').locator('.v').innerText(), '여아 · D+49');
   assert.equal(await babyRow(page, '하준').locator('.ph0').count(), 1, '사진 자리는 빈 그림');
-  assert.deepEqual(await page.locator('[data-member]').evaluateAll((els) => els.map((e) => [e.querySelector('.nm').textContent, e.querySelector('.tag').textContent, e.querySelector('.person').firstChild.textContent, !!e.querySelector('.mk svg')])),
-    [['엄마', '관리', '엄', true], ['아빠', '기록', '아', true], ['할머니', '보기', '할', true]]);
-  assert.equal(await page.locator('.tag.own').count(), 1);
+  assert.match(await page.locator('[data-row=family] .v').innerText(), /3명$/);
   assert.equal(await page.locator('[data-row=night] .v').innerText(), '19:00–07:00');
   const sheetLink = page.locator('[data-row=sheet]');
   const url = (await pull(fam.k)).settings.sheetUrl;
@@ -81,7 +82,7 @@ test('설정 화면: 맨 위 내 정보 카드(이름·권한·로그인), 그�
   assert.equal(await sheetLink.getAttribute('target'), '_blank');
   assert.equal(await sheetLink.locator('.v').innerText(), '열기');
   assert.equal(await page.locator('[data-row=siri] .v').innerText(), '설정');
-  assert.deepEqual(await page.locator('[data-group="기기"] .row').evaluateAll((els) => els.map((e) => e.textContent.trim())), ['홈 화면 앱 연결 코드만들기', 'QR로 열기']);
+  assert.deepEqual(await page.locator('[data-group="연결"] .row').evaluateAll((els) => els.map((e) => e.dataset.row)), ['sheet', 'siri', 'open', 'code'], '서버가 최신이면 서버 줄 없음');
   assert.deepEqual(await page.locator('[data-group="계정"] .row').evaluateAll((els) => els.map((e) => [[...e.childNodes].find((n) => n.nodeType === 3).textContent, !!e.querySelector('.ri svg')])), [['로그아웃', true], ['다른 기록으로 바꾸기', true]]);
   assert.equal(await page.locator('[data-row=name] .v').innerText(), '엄마');
   void dad;
@@ -231,13 +232,13 @@ test('권한 바꾸기: 관리자가 할머니를 보기로 → 할머니 홈 �
   await g.page.locator('[data-view="today"] .seg button', { hasText: '목록' }).click();
   await g.page.locator('.addp').waitFor();
   // 관리자: 할머니 줄 → 보기
-  await gotoSettings(admin.page);
+  await gotoFamily(admin.page);
   await member(admin.page, '할머니').click();
   await btn(sheet(admin.page), '보기').click();
   // 고르기만으로는 안 바뀜 → [확인]을 눌러야 바뀜
   assert.equal((await pull(fam.k)).family.find((m) => m.name === '할머니').role, '기록');
   await btn(sheet(admin.page), '확인').click();
-  await member(admin.page, '할머니').locator('.tag', { hasText: '보기' }).waitFor();
+  await member(admin.page, '할머니').locator('.v', { hasText: '보기' }).waitFor();
   assert.equal((await pull(fam.k)).family.find((m) => m.name === '할머니').role, '보기');
   await sheet(admin.page).waitFor({ state: 'detached' });
   // 할머니: 연결이 돌아오면 forbidden → 로그아웃 아님, 못 보낸 것 버림, 권한 새로 고침
@@ -255,7 +256,7 @@ test('권한 바꾸기: 관리자가 할머니를 보기로 → 할머니 홈 �
   // 설정에서도 편집 버튼 없음
   await gotoSettings(g.page);
   assert.equal(await g.page.locator('[data-view=settings] .gl button').count(), 0);
-  assert.equal(await g.page.locator('[data-member] , [data-baby-row]').evaluateAll((els) => els.every((e) => e.tagName === 'DIV')), true);
+  assert.equal(await g.page.locator('[data-baby-row]').evaluateAll((els) => els.every((e) => e.tagName === 'DIV')), true);
   assert.equal(await g.page.locator('[data-row=night]').evaluate((e) => e.tagName), 'DIV');
   assert.equal(await g.page.locator('[data-row=siri]').count(), 0);
   assert.equal(await g.page.locator('[data-row=name]').count(), 1, '내 이름은 보기도 바꿈');
@@ -266,7 +267,7 @@ test('내보내기: 확인 → 할머니는 다음 받아오기에서 로그인 
   const gma = await joinAs(srv, fam.k, '보기', { id: 1003, nickname: '할머니' });
   const admin = await phone(fam.k);
   const g = await phone(gma.k);
-  await gotoSettings(admin.page);
+  await gotoFamily(admin.page);
   await member(admin.page, '할머니').click();
   await btn(sheet(admin.page), '내보내기').click();
   await sheet(admin.page).locator('h4', { hasText: '할머니 내보내기' }).waitFor();
@@ -292,14 +293,14 @@ test('내보내기: 확인 → 할머니는 다음 받아오기에서 로그인 
 test('기록을 만든 사람(내 줄)은 늘 관리: 눌러도 권한 창 없음, 화살표 없음', async () => {
   const { fam } = await boot();
   const { page } = await phone(fam.k);
-  await gotoSettings(page);
+  await gotoFamily(page);
   const row = member(page, '엄마');
   assert.equal(await row.evaluate((e) => e.tagName), 'DIV');
-  assert.equal(await row.locator('svg').count() - await row.locator('.mk svg').count(), 0);
+  assert.equal(await row.locator('svg').count(), 0);
   await row.click();
   await page.waitForTimeout(400);
   assert.equal(await page.locator('[data-member-sheet]').count(), 0);
-  assert.equal(await row.locator('.tag').innerText(), '관리');
+  assert.equal(await row.locator('.v').innerText(), '관리');
   assert.equal((await pull(fam.k)).me.role, '관리자');
 });
 
@@ -308,21 +309,22 @@ test('가족이 아닌 권한: 기록은 가족 메뉴·초대·밤잠 편집 �
   const dad = await joinAs(srv, fam.k, '기록', { id: 1002, nickname: '아빠' });
   const { page } = await phone(dad.k);
   await gotoSettings(page);
-  assert.equal(await btn(page.locator('[data-view=settings]'), '초대').count(), 0);
+  assert.equal(await page.locator('[data-row=invite]').count(), 0);
   assert.equal(await btn(page.locator('[data-view=settings]'), '추가').count(), 1);
-  assert.equal(await page.locator('[data-member]').evaluateAll((els) => els.every((e) => e.tagName === 'DIV')), true);
-  await page.locator('[data-member]', { hasText: '엄마' }).click({ force: true });
-  assert.equal(await sheet(page).count(), 0);
   assert.equal(await page.locator('[data-row=night]').evaluate((e) => e.tagName), 'DIV');
   assert.equal(await page.locator('[data-row=night] .v').innerText(), '19:00–07:00');
   assert.equal(await babyRow(page, '하준').evaluate((e) => e.tagName), 'BUTTON');
+  await gotoFamily(page);
+  assert.equal(await page.locator('[data-member]').evaluateAll((els) => els.length === 2 && els.every((e) => e.tagName === 'DIV')), true);
+  await member(page, '엄마').click({ force: true });
+  assert.equal(await sheet(page).count(), 0);
 });
 
 test('초대: 권한 고르고 링크 만들기 → 공유(없으면 복사), 7일 뒤 만료, 링크 모양', async () => {
   const { fam } = await boot();
   const a = await phone(fam.k, { init: () => { window.__shared = []; navigator.share = async (d) => { window.__shared.push(d); }; } });
   await gotoSettings(a.page);
-  await btn(a.page.locator('[data-view=settings]'), '초대').click();
+  await a.page.locator('[data-row=invite]').click();
   assert.equal(await btn(sheet(a.page), '기록').getAttribute('aria-pressed'), 'true', '처음은 기록');
   await btn(sheet(a.page), '보기').click();
   await btn(sheet(a.page), '링크 만들기').click();
@@ -347,7 +349,7 @@ test('초대: 권한 고르고 링크 만들기 → 공유(없으면 복사), 7�
   const b = await phone(fam.k, { init: () => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); } });
   await b.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: srv.url });
   await gotoSettings(b.page);
-  await btn(b.page.locator('[data-view=settings]'), '초대').click();
+  await b.page.locator('[data-row=invite]').click();
   await btn(sheet(b.page), '링크 만들기').click();
   const link2 = await sheet(b.page).locator('[data-invite-link]').innerText();
   await noNull(b.page);
@@ -388,7 +390,9 @@ test('내 이름: 바뀌고 가족 줄에도, 옛 기록의 기록한 사람은 
   await btn(sheet(page), '저장').dblclick();
   await sheet(page).waitFor({ state: 'detached' });
   assert.equal(await page.locator('[data-row=name] .v').innerText(), '아빠2');
+  await page.locator('[data-row=family]').click();
   await member(page, '아빠2').waitFor();
+  await gotoSettings(page);
   const p = await pull(fam.k);
   assert.deepEqual(p.family.map((m) => m.name), ['엄마', '아빠2']);
   assert.equal(p.records.find((r) => r.babyId === babies[0].id).by, '아빠');

@@ -5,7 +5,7 @@
 // 코드를 바꾼 뒤에는 배포 관리 → 수정 → 새 버전을 눌러야 주소가 그대로 유지됩니다.
 const KAKAO_REST_KEY = '';
 const KAKAO_CLIENT_SECRET = '';
-const SERVER_VERSION = '9c9ab2c3fe';
+const SERVER_VERSION = '99b3d24deb';
 
 // ---- table.gs ----
 // 구글 시트를 표처럼 다루는 도구. 앱스 스크립트(V8)에서 그대로 돌아간다: 모듈 문법 없음.
@@ -185,7 +185,7 @@ const TIMED = ['분유', '모유', '수면'];
 const AUTO_END = { '모유': '수면', '수면': '모유' };
 const DUP_WINDOW_MS = 120000; // 같은 아기·항목을 다른 사람이 이 안에 이미 시작했으면 그대로 돌려준다
 const OP_CACHE_SEC = 21600;   // 처리한 opId를 6시간 기억
-const PULL_OVERLAP_MS = 5000; // 시트 시각 반올림 대비 겹침
+const PULL_OVERLAP_MS = 60000; // 바뀐시각을 찍고 시트에 실제로 쓰일 때까지 걸리는 시간만큼 겹쳐 줌(그 사이 받아 간 기기가 놓치지 않게)
 const PATCH_FIELDS = ['start', 'end', 'ml', 'poo', 'value', 'memo', 'babyId'];
 
 const REC_COLS = {
@@ -250,6 +250,7 @@ function settingsFromRows(rows) {
     buttons: buttonsParse_(m['버튼']),
     address: m['주소'] ? String(m['주소']) : '',
     autoSleep: String(m['수유뒤수면']) === 'true', // 가족 모두 같음: 수유 끝나면 수면 자동 시작
+    groups: groupsParse_(m['가족그룹']), reminders: remindersParse_(m['할일알림']), reminderDone: doneParse_(m['할일완료']),
     sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
   };
 }
@@ -426,6 +427,11 @@ function opAdd_(member, op, now) {
   const dup = findRec_(src.id);
   if (dup) return { ok: true, rec: dup, ended: [] };
   if (typeof src.end === 'number' && src.end < src.start) return { ok: false, err: 'bad_time' };
+  // 다른 기기가 이미 시작한 같은 항목이 있으면 하나 더 만들지 않음(수면이 두 개 떠 있지 않게)
+  if (typeof src.end !== 'number' && isTimedItem_(src.item)) {
+    const open = allRecs_().filter(function (r) { return isOpen_(r, String(src.babyId), src.item); })[0];
+    if (open) return { ok: true, rec: open, ended: [] };
+  }
   const rec = saveRec_({
     id: String(src.id), babyId: String(src.babyId), item: src.item, start: src.start,
     end: typeof src.end === 'number' ? src.end : null,
@@ -491,6 +497,7 @@ function applyOps(member, ops) {
       if (out.ok && op.opId) cache.put(cacheKey, JSON.stringify(out), OP_CACHE_SEC);
       return out;
     });
+    SpreadsheetApp.flush(); // 잠금을 풀기 전에 시트에 다 씀
     return { ok: true, now: now, results: results };
   } finally {
     lock.releaseLock();
@@ -596,7 +603,9 @@ function withLock_(fn) {
     return { ok: false, err: 'busy' };
   }
   try {
-    return fn();
+    const out = fn();
+    SpreadsheetApp.flush(); // 잠금을 풀기 전에 시트에 다 씀
+    return out;
   } finally {
     lock.releaseLock();
   }
@@ -693,6 +702,7 @@ function familyUpdate(member, body) {
     if (body.role !== undefined) patch['권한'] = body.role;
     if (body.removed !== undefined) patch['내보냄'] = body.removed === true;
     if (remove) {
+      groupsDrop_(target.id); // 다시 초대되면 "그룹 없음"부터
       patch['시리열쇠'] = null;
       readAll('기기').forEach(function (d) {
         if (String(d['가족id']) === target.id) upsert('기기', { 열쇠: d['열쇠'], 가족id: null }, '열쇠');
@@ -743,7 +753,13 @@ function settingsSave(member, body) {
   if (s.buttons !== undefined && !Array.isArray(s.buttons)) return { ok: false, err: 'bad_request' };
   if (s.autoSleep !== undefined && typeof s.autoSleep !== 'boolean') return { ok: false, err: 'bad_request' };
   if (s.address !== undefined && (typeof s.address !== 'string' || !EXEC_RE.test(s.address))) return { ok: false, err: 'bad_request' };
+  const group = s.group === undefined ? null : groupOf_(s.group);
+  const reminder = s.reminder === undefined ? null : reminderOf_(s.reminder);
+  if ((s.group !== undefined && !group) || (s.reminder !== undefined && !reminder)) return { ok: false, err: 'bad_request' };
   return withLock_(function () {
+    let groups = null, reminders = null;
+    if (group && !(groups = groupsPut_(group))) return { ok: false, err: 'bad_request' };
+    if (reminder && !(reminders = remindersPut_(reminder))) return { ok: false, err: 'bad_request' };
     let buttons = null;
     if (s.buttons !== undefined) { // 저장된 것과 합친 뒤 검사(잠금 안에서 읽어야 두 관리자가 겹쳐도 안전)
       buttons = buttonsValid_(buttonsMerge_(s.buttons, savedButtons_()));
@@ -753,6 +769,8 @@ function settingsSave(member, body) {
       if (s[k] !== undefined) upsert('설정', { 이름: SETTING_KEYS[k], 값: String(s[k]) }, '이름');
     });
     if (buttons) upsert('설정', { 이름: '버튼', 값: JSON.stringify(buttons) }, '이름');
+    if (groups) upsert('설정', { 이름: '가족그룹', 값: JSON.stringify(groups) }, '이름');
+    if (reminders) upsert('설정', { 이름: '할일알림', 값: JSON.stringify(reminders) }, '이름');
     return { ok: true, settings: settingsFromRows(readAll('설정')) };
   });
 }
@@ -896,6 +914,113 @@ function fillAddress_() {
   const row = readAll('설정').filter(function (r) { return r['이름'] === '주소'; })[0];
   if (row && row['값']) return;
   withLock_(function () { upsert('설정', { 이름: '주소', 값: url }, '이름'); return { ok: true }; });
+}
+
+// ---- reminders.gs ----
+// 가족 그룹과 할 일 알림. 둘 다 설정 탭에 JSON 한 칸으로 저장하고, 하나씩 더하고 고치고 지움(두 관리자가 겹쳐도 서로 지우지 않게).
+// 가족그룹 = [{id,name,members:[가족id]}] : 한 사람은 한 그룹에만. 권한과는 상관없는 정리용.
+// 할일알림 = [{id,text,time:'HH:mm',babies:[아기id],on,since}] : since(ms) 뒤에 오는 시각부터 알림.
+// 할일완료 = {'yyyy-MM-dd': {알림id: ['아기id/할 일']}} : 가족 휴대폰끼리 같은 체크. 최근 3일만 둠.
+
+const MAX_GROUPS = 12, MAX_REMINDERS = 30, DONE_DAYS = 3;
+const SHORT_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+
+function jsonOf_(v, fallback) {
+  try {
+    const x = JSON.parse(String(v === undefined || v === null || v === '' ? 'null' : v));
+    return x && Array.isArray(x) === Array.isArray(fallback) && typeof x === 'object' ? x : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+function groupsParse_(v) { return jsonOf_(v, []); }
+function remindersParse_(v) { return jsonOf_(v, []); }
+function doneParse_(v) { return jsonOf_(v, {}); }
+
+function settingValue_(name) {
+  const row = readAll('설정').filter(function (r) { return r['이름'] === name; })[0];
+  return row ? row['값'] : null;
+}
+
+function idsOf_(list) {
+  if (!Array.isArray(list) || list.length > 60) return null;
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    if (typeof list[i] !== 'string' || !list[i] || list[i].length > 100) return null;
+    if (out.indexOf(list[i]) < 0) out.push(list[i]);
+  }
+  return out;
+}
+
+// 받은 그룹 하나 검사: {id, removed:true} 또는 {id, name, members}
+function groupOf_(g) {
+  if (!g || typeof g !== 'object' || !SHORT_ID_RE.test(String(g.id || ''))) return null;
+  if (g.removed === true) return { id: g.id, removed: true };
+  const name = typeof g.name === 'string' ? g.name.trim() : '';
+  const members = idsOf_(g.members);
+  if (!name || Array.from(name).length > 10 || !members) return null;
+  return { id: g.id, name: name, members: members };
+}
+
+function groupsPut_(g) {
+  const list = groupsParse_(settingValue_('가족그룹'));
+  if (g.removed) return list.filter(function (x) { return x.id !== g.id; });
+  if (list.some(function (x) { return x.id !== g.id && x.name === g.name; })) return null; // 같은 이름
+  const out = list.map(function (x) {
+    if (x.id === g.id) return g;
+    return { id: x.id, name: x.name, members: (x.members || []).filter(function (m) { return g.members.indexOf(m) < 0; }) };
+  });
+  if (!out.some(function (x) { return x.id === g.id; })) out.push(g);
+  return out.length > MAX_GROUPS ? null : out;
+}
+
+function groupsDrop_(memberId) {
+  const list = groupsParse_(settingValue_('가족그룹'));
+  if (!list.some(function (g) { return (g.members || []).indexOf(memberId) >= 0; })) return;
+  upsert('설정', { 이름: '가족그룹', 값: JSON.stringify(list.map(function (g) {
+    return { id: g.id, name: g.name, members: (g.members || []).filter(function (m) { return m !== memberId; }) };
+  })) }, '이름');
+}
+
+// 받은 알림 하나 검사: {id, removed:true} 또는 {id, text, time, babies, on}
+function reminderOf_(r) {
+  if (!r || typeof r !== 'object' || !SHORT_ID_RE.test(String(r.id || ''))) return null;
+  if (r.removed === true) return { id: r.id, removed: true };
+  const text = typeof r.text === 'string' ? r.text.trim() : '';
+  const babies = idsOf_(r.babies);
+  if (!text || Array.from(text).length > 40 || !babies || !babies.length) return null;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time) || typeof r.on !== 'boolean') return null;
+  return { id: r.id, text: text, time: r.time, babies: babies, on: r.on };
+}
+
+function remindersPut_(r) {
+  const list = remindersParse_(settingValue_('할일알림'));
+  if (r.removed) return list.filter(function (x) { return x.id !== r.id; });
+  const old = list.filter(function (x) { return x.id === r.id; })[0];
+  // 새로 만들거나, 고치거나, 다시 켜면 그때부터(이미 지난 시각이 바로 뜨지 않게)
+  const same = old && old.on && r.on && old.time === r.time && old.text === r.text && String(old.babies) === String(r.babies);
+  r.since = same ? old.since : nowMs();
+  const out = old ? list.map(function (x) { return x.id === r.id ? r : x; }) : list.concat([r]);
+  return out.length > MAX_REMINDERS ? null : out;
+}
+
+// 팝업의 체크: {day:'yyyy-MM-dd', id, keys:['아기id/할 일'], on}. 기록 권한이면 됨
+function reminderCheck(body) {
+  const keys = idsOf_(body.keys);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.day || '')) || !SHORT_ID_RE.test(String(body.id || '')) || !keys || !keys.length || typeof body.on !== 'boolean') {
+    return { ok: false, err: 'bad_request' };
+  }
+  return withLock_(function () {
+    const all = doneParse_(settingValue_('할일완료'));
+    const day = all[body.day] || {};
+    const cur = (day[body.id] || []).filter(function (k) { return keys.indexOf(k) < 0; });
+    day[body.id] = body.on ? cur.concat(keys) : cur;
+    all[body.day] = day;
+    const out = {};
+    Object.keys(all).sort().slice(-DONE_DAYS).forEach(function (d) { out[d] = all[d]; });
+    upsert('설정', { 이름: '할일완료', 값: JSON.stringify(out) }, '이름');
+    return { ok: true, settings: settingsFromRows(readAll('설정')) };
+  });
 }
 
 // ---- babies.gs ----
@@ -1321,6 +1446,7 @@ const ACTIONS = {
   'baby.save': '기록',
   'siri.key': '기록',
   'settings.save': '관리자',
+  'reminder.check': '기록',
   'family.update': '관리자',
   'invite.create': '관리자',
   'connect.create': '보기',
@@ -1348,6 +1474,7 @@ function route_(body) {
   if (a === 'baby.save') return saveBaby(member, body.baby, body.photo);
   if (a === 'siri.key') return siriKeyNew(member);
   if (a === 'settings.save') return settingsSave(member, body);
+  if (a === 'reminder.check') return reminderCheck(body);
   if (a === 'family.update') return familyUpdate(member, body);
   if (a === 'connect.create') return connectCreate(member);
   if (a === 'me.rename') return meRename(member, body);

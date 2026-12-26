@@ -194,7 +194,7 @@ test('창(아래에서 올라옴)은 폭 560px 이하로 가운데', async () =>
   } finally { await srv.close(); }
 });
 
-test('오늘: 가로는 시계·합계 왼쪽 + 목록 오른쪽(함께), 세로는 휴대폰처럼 가운데 한 칸; 돌리면 다시 맞춤', async () => {
+test('오늘: 가로는 시계·합계 왼쪽 + 목록 오른쪽, 세로는 시계·합계 나란히 + 목록 아래; 돌리면 다시 맞춤', async () => {
   const { srv, fam } = await boot(2, { days: 3 });
   try {
     for (const scheme of ['light', 'dark']) {
@@ -213,14 +213,15 @@ test('오늘: 가로는 시계·합계 왼쪽 + 목록 오른쪽(함께), 세로
         await noHScroll(page);
         assert.deepEqual(await fails(page, `오늘 가로 ${scheme}`), []);
         if (scheme === 'light') await shot(page, 'tab-today-landscape.png');
-        // 세로로 돌리면 한 칸(시계 또는 목록)
+        // 세로로 돌리면 시계와 합계가 나란히, 목록은 아래(여전히 함께)
         await page.setViewportSize({ width: 820, height: 1180 });
-        await page.waitForFunction(() => document.querySelectorAll('.tl').length === 0 && document.querySelector('#dial'));
+        await page.waitForTimeout(500);
+        await settle(page);
         const p = await page.evaluate(() => { const b = document.querySelector('[data-view="today"] .pg').getBoundingClientRect(); return { l: b.left, r: b.right, w: innerWidth }; });
         assert.ok(Math.abs(p.l - (p.w - p.r)) < 2, '세로는 가운데');
-        await page.locator('[data-view="today"] .seg button', { hasText: '목록' }).click();
-        await page.waitForSelector('.tl .it');
-        assert.equal(await page.locator('#dial').count(), 0);
+        const v = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return { dial: r('.dialcard'), sum: r('.sum'), list: r('.lcard') }; });
+        assert.ok(v.dial.right < v.sum.left && Math.abs(v.dial.top - v.sum.top) < 1.5 && Math.abs(v.dial.bottom - v.sum.bottom) < 1.5, '나란히, 위아래 같은 선');
+        assert.ok(v.list.top >= v.sum.bottom && Math.abs(v.list.left - v.dial.left) < 1.5 && Math.abs(v.list.right - v.sum.right) < 1.5, '목록은 아래 전체 폭');
         assert.deepEqual(await fails(page, `오늘 세로 목록 ${scheme}`), []);
         assert.deepEqual(errors, []);
       } finally { await ctx.close(); }
@@ -240,7 +241,10 @@ test('통계: 카드가 2칸 이상 격자(가로 3칸), 좌우 스크롤 없음
           await settle(page);
           const cols = await page.evaluate(() => [...new Set([...document.querySelectorAll('.sbody>.card[data-card]')].map((e) => Math.round(e.getBoundingClientRect().left)))].length);
           assert.ok(cols >= 2, `${name} ${scheme}: ${cols}칸`);
-          if (w >= 1100) assert.equal(cols, 3);
+          if (w >= 1100) assert.ok(cols >= 3); // 윗줄 3칸, 아랫줄 넓은 2칸
+          // 빈칸 없음: 줄마다 카드가 오른쪽 끝까지
+          const holes = await page.evaluate(() => { const c = [...document.querySelectorAll('.sbody>.card[data-card]')].map((e) => e.getBoundingClientRect()); const R = Math.max(...c.map((r) => r.right)), rows = {}; for (const r of c) (rows[Math.round(r.top)] ||= []).push(r.right); return Object.values(rows).filter((x) => Math.abs(Math.max(...x) - R) > 2).length; });
+          assert.equal(holes, 0, `통계 빈칸 ${name}`);
           await noHScroll(page);
           assert.deepEqual(await fails(page, `통계 ${name} ${scheme}`), []);
           await page.locator('[data-view="stats"] .seg button', { hasText: '목록' }).click();
@@ -254,7 +258,7 @@ test('통계: 카드가 2칸 이상 격자(가로 3칸), 좌우 스크롤 없음
   } finally { await srv.close(); }
 });
 
-test('설정·아기 수정·시리: 내용 폭 640px 이하로 가운데, 탭 막대 가운데', async () => {
+test('설정·아기 수정·시리: 가운데, 넓으면 설정은 두 칸(1040px 이하)·나머지 640px 이하, 탭 막대 가운데', async () => {
   const { srv, fam } = await boot(2);
   try {
     for (const scheme of ['light', 'dark']) {
@@ -265,11 +269,15 @@ test('설정·아기 수정·시리: 내용 폭 640px 이하로 가운데, 탭 �
           await page.waitForSelector('[data-view="settings"] .list');
           await settle(page);
           const g = await page.evaluate(() => {
-            const b = document.querySelector('[data-view="settings"] .list').getBoundingClientRect();
+            const b = document.querySelector('[data-view="settings"] .mecard').getBoundingClientRect();
             const tb = [...document.querySelectorAll('#tabbar button')].map((e) => e.getBoundingClientRect());
             return { l: b.left, r: b.right, w: innerWidth, tl: tb[0].left, tr: tb[tb.length - 1].right };
           });
-          assert.ok(g.r - g.l <= 640, `폭 ${g.r - g.l}`);
+          assert.ok(g.r - g.l <= (w >= 900 ? 1040 : 640), `폭 ${g.r - g.l}`);
+          if (w >= 900) { // 두 칸: 나란한 칸은 위아래가 같은 선
+            const m = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-group] .list')].map((e) => { const r = e.getBoundingClientRect(); return [e.closest('[data-group]').dataset.group, [Math.round(r.top), Math.round(r.bottom)]]; })));
+            for (const [a, b] of [['아기', '가족'], ['알림 · 수면', '연결'], ['화면', '계정']]) assert.deepEqual(m[a], m[b], `${a}|${b}`);
+          }
           assert.ok(Math.abs(g.l - (g.w - g.r)) < 2, '가운데');
           assert.ok(Math.abs(g.tl - (g.w - g.tr)) < 2, '탭 막대 가운데');
           await noHScroll(page);
@@ -312,13 +320,12 @@ test('로그인·처음 만들기: 내용 폭 640px 이하로 가운데', async 
   } finally { await srv.close(); }
 });
 
-test('오늘 목록: 체온 줄은 온도계 그림(특이사항 그림 아님), 세로는 640px 이하 가운데', async () => {
+test('오늘 목록: 체온 줄은 온도계 그림(특이사항 그림 아님), 세로도 가운데', async () => {
   const { srv, fam } = await boot(2, { days: 1 });
   try {
     const { ctx, page } = await tablet(srv, fam, 820, 1180);
     try {
       await page.locator('#tabbar [data-tab="today"]').click();
-      await page.locator('[data-view="today"] .seg button', { hasText: '목록' }).click();
       await page.waitForSelector('.tl .it');
       const r = await page.evaluate(async () => {
         const { icon } = await import('/js/ui/icons.js');
@@ -329,7 +336,7 @@ test('오늘 목록: 체온 줄은 온도계 그림(특이사항 그림 아님),
       assert.equal(r.row, r.temp);
       assert.notEqual(r.row, r.note);
       const p = await page.evaluate(() => { const b = document.querySelector('[data-view="today"] .pg').getBoundingClientRect(); return { w: b.width, l: b.left, r: innerWidth - b.right }; });
-      assert.ok(p.w <= 640.5 && Math.abs(p.l - p.r) < 2, JSON.stringify(p));
+      assert.ok(Math.abs(p.l - p.r) < 2, JSON.stringify(p));
     } finally { await ctx.close(); }
   } finally { await srv.close(); }
 });

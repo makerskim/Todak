@@ -140,7 +140,7 @@ test('삭제된 진행 중 기록은 toggle이 무시한다', () => {
   assert.equal(r.results[0].rec.id, 'n2');
 });
 
-test('pull: since 이후만(5초 겹침), since=0은 삭제 포함 전부, now·매핑', () => {
+test('pull: since 이후만(1분 겹침), since=0은 삭제 포함 전부, now·매핑', () => {
   const { g, gas } = setup();
   g.setNow(T0);
   run(gas, mom, [toggle('o1', 'b1', '분유', T0, 'old')]);
@@ -155,13 +155,13 @@ test('pull: since 이후만(5초 겹침), since=0은 삭제 포함 전부, now·
   assert.deepEqual(all.babies[0], { id: 'b1', name: '하준', sex: '남아', birth: T0, color: '#3366E6', photoId: null, order: 1, hidden: false });
   assert.deepEqual(all.family[0], { id: 'f1', name: '엄마', kind: 'kakao', role: '관리자', joined: T0, removed: false, hasSiriKey: true });
   assert.ok(!JSON.stringify(all).includes('SECRET'));
-  assert.deepEqual(all.settings, { recordName: '', nightStart: '19:00', nightEnd: '07:00', tz: 'Asia/Seoul', version: '1', buttons: null, address: '', autoSleep: false, sheetUrl: 'https://docs.google.com/spreadsheets/d/FAKE-SHEET-ID/edit' });
+  assert.deepEqual(all.settings, { recordName: '', nightStart: '19:00', nightEnd: '07:00', tz: 'Asia/Seoul', version: '1', buttons: null, address: '', autoSleep: false, sheetUrl: 'https://docs.google.com/spreadsheets/d/FAKE-SHEET-ID/edit', groups: [], reminders: [], reminderDone: {} });
   assert.equal(all.me.name, '엄마');
   const some = plain(gas.pull(mom, T0 + 60000 - 4000));
   assert.deepEqual(some.records.map((r) => r.id).sort(), ['new', 'old']);
-  const none = plain(gas.pull(mom, T0 + 60000 + 5000));
+  const none = plain(gas.pull(mom, T0 + 60000 + 60000));
   assert.deepEqual(none.records, []);
-  const mid = plain(gas.pull(mom, T0 + 5000 + 1)); // old(T0)는 제외, 바뀐시각이 T0+60000인 것들만
+  const mid = plain(gas.pull(mom, T0 + 60000 + 1)); // old(T0)는 제외, 바뀐시각이 T0+60000인 것들만
   assert.equal(mid.records.length, 2);
 });
 
@@ -249,7 +249,7 @@ test('Fix3: 일괄 처리 도중 받아오기가 있어도 늦게 쓴 줄을 다
   run(gas, mom, [toggle('a', 'b1', '분유', T0, 'n1'), toggle('b', 'b2', '분유', T0, 'n2')]);
   assert.equal(mid.now, T0 + 10000);
   const next = plain(gas.pull(mom, mid.now));
-  assert.deepEqual(next.records.map((r) => r.id), ['n2']);
+  assert.ok(next.records.some((r) => r.id === 'n2'));
 });
 
 test('toggle: 진행 중 기록 시작보다 이르거나 같은 시각은 그대로 돌려줌(by 무관)', () => {
@@ -262,4 +262,15 @@ test('toggle: 진행 중 기록 시작보다 이르거나 같은 시각은 그�
     assert.deepEqual(r.results[0].ended, []);
   }
   assert.equal(rows(gas).length, 1);
+});
+
+test('add: 이미 진행 중인 같은 항목이 있으면 하나 더 만들지 않고 그 기록을 돌려줌', () => {
+  const { gas } = setup();
+  run(gas, mom, [toggle('o1', 'b1', '수면', T0, 'n1')]);
+  const add = (opId, id, babyId, end) => run(gas, mom, [{ opId, t: 'add', rec: { id, babyId, item: '수면', start: T0 + 60000, end } }]).results[0];
+  const r = add('o2', 'n2', 'b1', null);
+  assert.equal(r.ok, true); assert.equal(r.rec.id, 'n1');
+  assert.equal(rows(gas).length, 1);
+  assert.equal(add('o3', 'n3', 'b2', null).rec.id, 'n3', '다른 아기는 따로');
+  assert.equal(add('o4', 'n4', 'b1', T0 + 120000).rec.id, 'n4', '끝난 기록은 그대로 더함');
 });

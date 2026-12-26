@@ -4,11 +4,12 @@ import { h } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { swipeRow } from '../ui/swipe.js';
 import { hm, durText } from '../time.js';
+import { TOGETHER } from '../stats.js';
 import { isTimedItem, unitOf, buttonOf } from './home/buttons.js';
 import { babyVars, pooText } from './home/common.js';
 
 const MIN = 60e3, DAY = 24 * 3600e3;
-export const ICON = { 분유: 'bottle', 모유: 'breast', 수면: 'moon', 소변: 'drop', 대변: 'poo', 유축수유: 'bottle', 유축: 'breast', 체온: 'temp', 체중: 'scale', 키: 'ruler', 키몸무게: 'scale', 약: 'pill', 특이사항: 'note' };
+export const ICON = { 수유: 'bottle', 기저귀: 'diaper', 분유: 'bottle', 모유: 'breast', 수면: 'moon', 소변: 'drop', 대변: 'poo', 유축수유: 'bottle', 유축: 'breast', 체온: 'temp', 체중: 'scale', 키: 'ruler', 키몸무게: 'scale', 약: 'pill', 특이사항: 'note' };
 
 /** 그 날(day 0시~24시)에 걸치는 기록, 시작이 늦은 것부터 */
 export function dayRecords(records, ids, day, now) {
@@ -87,11 +88,18 @@ export function timeline(recs, babyOf, now, on, swiped, gaps) {
   return box;
 }
 
-/** 항목 하나만 볼 때: 기록마다 같은 아기의 바로 앞 기록 시작부터 이 기록 시작까지(ms). 앞 기록이 없거나 3일 넘게 비면 없음 */
+// 한꺼번에 보는 묶음(합계 표의 줄). 같은 이름의 새 버튼이 있으면 그 버튼이 먼저
+const GROUPS = { 수유: ['분유', '모유', '유축수유'], 기저귀: ['소변', '대변'] };
+export const itemsOf = (item) => (!buttonOf(item) && GROUPS[item]) || [item];
+export const groupNames = Object.keys(GROUPS);
+
+/** 고른 항목만 볼 때: 기록마다 같은 아기의 바로 앞 기록 시작부터 이 기록 시작까지(ms). 앞 기록이 없거나 3일 넘게 비면 없음. 기저귀는 함께 간 소변·대변이 한 번(out.joined = 앞엣것에 합쳐진 기록) */
 export function itemGaps(records, item) {
-  const out = new Map(), last = new Map();
-  for (const r of records.filter((x) => !x.deleted && x.item === item).sort((a, b) => a.start - b.start)) {
+  const out = new Map(), last = new Map(), names = itemsOf(item), diaper = item === '기저귀' && names.length > 1;
+  out.joined = new Set();
+  for (const r of records.filter((x) => !x.deleted && names.includes(x.item)).sort((a, b) => a.start - b.start)) {
     const p = last.get(r.babyId);
+    if (diaper && p !== undefined && r.start - p <= TOGETHER) { out.joined.add(r.id); continue; }
     if (p !== undefined && r.start - p <= 3 * DAY) out.set(r.id, r.start - p);
     last.set(r.babyId, r.start);
   }
@@ -100,7 +108,8 @@ export function itemGaps(records, item) {
 
 /** 그 날 그 항목: 횟수, 평균·최대 간격(ms, 없으면 null), 마지막 시작 */
 export function itemDay(records, babyId, item, day, gaps) {
-  const rs = records.filter((r) => !r.deleted && r.babyId === babyId && r.item === item && r.start >= day && r.start < day + DAY);
+  const names = itemsOf(item);
+  const rs = records.filter((r) => !r.deleted && r.babyId === babyId && names.includes(r.item) && !gaps.joined?.has(r.id) && r.start >= day && r.start < day + DAY);
   const g = rs.map((r) => gaps.get(r.id)).filter((x) => x !== undefined);
   return { n: rs.length, avg: g.length ? g.reduce((a, b) => a + b, 0) / g.length : null, max: g.length ? Math.max(...g) : null, last: rs.length ? Math.max(...rs.map((r) => r.start)) : null };
 }

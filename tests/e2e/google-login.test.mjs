@@ -127,8 +127,10 @@ test('구글로 초대받은 가족: 초대 링크 → 구글로 시작 → 홈,
     assert.deepEqual([st.me.id, st.me.role, st.me.kind], ['google:g-aunt', '보기', '구글']);
     await page.locator('.sheet.namedlg').waitFor().then(() => page.keyboard.press('Escape')).catch(() => {});
     await page.locator('#tabbar [data-tab="settings"]').click();
-    await page.locator('[data-member="google:g-aunt"] [data-kind=google]').waitFor();
-    await page.locator(`[data-member="${admin.me.id}"] [data-kind]`).waitFor(); // 주인은 구글로도 이어졌으면 구글로 보임
+    await page.locator('.mecard [data-kind=google]').waitFor();
+    await page.locator('[data-row=family]').click();
+    await page.locator('[data-member="google:g-aunt"]').waitFor();
+    await page.locator(`[data-member="${admin.me.id}"]`).waitFor();
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });

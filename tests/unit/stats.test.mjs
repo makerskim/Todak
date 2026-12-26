@@ -37,7 +37,7 @@ test('daySummary 합산, 삭제 무시, 다른 아기 무시', () => {
     rec('소변', K('2026-12-20T09:00')), rec('대변', K('2026-12-20T09:30')),
     rec('수면', K('2026-12-20T13:00'), K('2026-12-20T14:30')),
   ];
-  assert.deepEqual(S.daySummary(r, 'b1', d), { feedMl: 180, sleepMin: 90, pee: 1, poo: 1, diapers: 2 });
+  assert.deepEqual(S.daySummary(r, 'b1', d), { feeds: 3, perFeedMl: 90, perSleepMin: 90, diaperGapMin: 30, feedMl: 180, sleepMin: 90, pee: 1, poo: 1, diapers: 2 });
   assert.deepEqual(S.dialArcs(r, 'b1', d).feeds, [8, 10, 12]);
 });
 
@@ -53,7 +53,7 @@ test('feedStats: 30일 하루 분유 6번 x 120ml', () => {
   const from = K('2026-11-21T00:00'), to = from + 30 * DAY;
   const r = [];
   for (let d = 0; d < 30; d++) for (let i = 0; i < 6; i++) r.push(rec('분유', from + d * DAY + (2 + 4 * i) * 3600e3, from + d * DAY + (2 + 4 * i) * 3600e3 + 20 * 60e3, { ml: 120 }));
-  assert.deepEqual(S.feedStats(r, 'b1', from, to), { maxMl: 720, dailyMl: 720, perFeedMl: 120, perDay: 6, gapMin: 240, breastMinPerDay: 0 });
+  assert.deepEqual(S.feedStats(r, 'b1', from, to), { maxMl: 720, mlTotal: 21600, dailyMl: 720, perFeedMl: 120, perDay: 6, gapMin: 240, breastMinPerDay: 0 });
 });
 
 test('feedStats: 모유는 시간만, 유축은 수유 아님', () => {
@@ -96,7 +96,7 @@ test('sleepStats: 낮 시작은 밤잠 아님, 02:00 시작은 밤잠', () => {
 test('diaperStats 하루 평균 소수 1자리', () => {
   const from = K('2026-12-20T00:00'), to = from + 2 * DAY;
   const r = [rec('소변', from + 3600e3), rec('소변', from + 7200e3), rec('소변', from + DAY + 3600e3), rec('대변', from + 5e3)];
-  assert.deepEqual(S.diaperStats(r, 'b1', from, to), { pee: 1.5, poo: 0.5, peeMax: 2, pooMax: 1, diapers: 2, diapersMax: 3, diapersSum: 4, peeSum: 3, pooSum: 1, days: 2 }); // 기저귀 = 소변 + 대변
+  assert.deepEqual(S.diaperStats(r, 'b1', from, to), { pee: 1.5, poo: 0.5, peeMax: 2, pooMax: 1, diapers: 2, diapersMax: 3, diapersSum: 4, gapMin: 500, peeSum: 3, pooSum: 1, days: 2 }); // 기저귀 = 소변 + 대변
 });
 
 test('daily / movingAvg / bucketWeekly', () => {
@@ -230,4 +230,15 @@ test('함께 저장된 대변·소변 찾기: 같은 시각·같은 아기만, �
   assert.equal(S.pairedPee([poo, pee], 'b1', t + 15 * 60e3), pee);
   assert.equal(S.pairedPee([poo, pee], 'b1', t + 16 * 60e3), null);
   assert.equal(S.nearDiaper([pee], 'b1', '소변', t - 15 * 60e3).length, 1);
+});
+
+test('1회 평균: 수면은 끝난 것만, 없으면 null · 기저귀 간격은 15분 안을 한 번으로', () => {
+  const d = K('2026-12-20T00:00');
+  const r = [rec('수면', K('2026-12-20T01:00'), K('2026-12-20T03:00')), rec('수면', K('2026-12-20T05:00'), K('2026-12-20T06:00')), rec('수면', K('2026-12-20T08:00'), null),
+    rec('소변', K('2026-12-20T02:00')), rec('대변', K('2026-12-20T02:10')), rec('소변', K('2026-12-20T05:00'))];
+  const x = S.daySummary(r, 'b1', d, K('2026-12-20T09:00'));
+  assert.equal(x.perSleepMin, 90); assert.equal(x.sleepMin, 240); assert.equal(x.diaperGapMin, 180); assert.equal(x.perFeedMl, null);
+  const st = S.sleepStats(r, 'b1', d, d + DAY, {});
+  assert.equal(st.perSleepMin, 90); assert.equal(st.perDay, 2);
+  assert.equal(S.daySummary([], 'b1', d, d).diaperGapMin, null);
 });

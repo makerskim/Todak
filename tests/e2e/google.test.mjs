@@ -200,7 +200,8 @@ test('설정 → 서버: 최신이면 "최신", 아니면 [업데이트] → 새
     try {
       await mockGoogle(ctx);
       const { page, errors } = await adminPhone(ctx, fam, execUrl);
-      await page.locator('[data-row=server]', { hasText: '최신' }).waitFor();
+      await page.waitForTimeout(800);
+      assert.equal(await page.locator('[data-row=server]').count(), 0, '최신이면 줄 없음');
       assert.deepEqual(errors, []);
     } finally { await ctx.close(); }
   }
@@ -219,7 +220,7 @@ test('설정 → 서버: 최신이면 "최신", 아니면 [업데이트] → 새
     await row.scrollIntoViewIfNeeded();
     await shot(page, 'google-settings-update.png');
     await row.click();
-    await row.filter({ hasText: '최신' }).waitFor();
+    await row.waitFor({ state: 'detached' });
     assert.deepEqual(calls.map((c) => c.key), [`PUT ${SCRIPT}/script-test-id-0123456789/content`, `POST ${SCRIPT}/script-test-id-0123456789/versions`, `PUT ${SCRIPT}/script-test-id-0123456789/deployments/dep-fam`]);
     assert.deepEqual(calls[2].body, { deploymentConfig: { scriptId: 'script-test-id-0123456789', versionNumber: 9, manifestFileName: 'appsscript', description: '토닥' } });
     const files = calls[0].body.files;

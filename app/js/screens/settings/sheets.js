@@ -12,11 +12,12 @@ import * as auth from '../../auth.js';
 const pad = (n) => String(n).padStart(2, '0');
 export const ERR = {
   last_admin: '마지막 관리자', owner: '만든 사람은 늘 관리', forbidden: '권한 없음', network: '연결 필요', bad_name: '이름 확인 필요',
+  old_server: '서버 업데이트 필요', bad_request: '입력 확인',
   busy: '잠시 뒤 다시', not_found: '찾을 수 없음', bad_key: '다시 로그인',
 };
 export const errText = (e) => ERR[e && e.err] || '오류';
 
-const head = (title, sub) => h('div', {}, h('h4', { style: 'font-size:20px;font-weight:700;line-height:1.25' }, title), sub ? h('small', { class: 'num', style: 'display:block;font-size:13px;color:var(--sub);font-weight:500;margin-top:2px' }, sub) : null);
+export const head = (title, sub) => h('div', {}, h('h4', { style: 'font-size:20px;font-weight:700;line-height:1.25' }, title), sub ? h('small', { class: 'num', style: 'display:block;font-size:13px;color:var(--sub);font-weight:500;margin-top:2px' }, sub) : null);
 
 /** 한 번 묻기: [확인(ok)] [취소]. 확인은 한 번만 */
 export function confirmSheet({ title, sub, ok, danger = true, onOk }) {
@@ -99,7 +100,7 @@ export function openLinkSheet() {
     sending = false;
   };
   const copy = async () => { toast((await copyText(url)) ? '링크 복사' : '복사 안 됨'); };
-  const s = sheet(null, h('div', { class: 'olink' }, head('QR로 열기', '다른 기기 카메라로 찍기 → 구글로 시작'),
+  const s = sheet(null, h('div', { class: 'olink' }, head('다른 기기에서 열기', '다른 기기 카메라로 찍기 → 구글로 시작'),
     h('div', { class: 'qr', 'data-qr': '', html: qrSvg(url, { label: '다른 기기에서 열기 QR 코드' }) }),
     h('div', { class: 'inv-link num', 'data-open-link': '' }, url),
     h('div', { class: 'row2' },
@@ -112,29 +113,13 @@ export function openLinkSheet() {
 /** 권한 이름(보이는 글자): 저장 값 "관리자"는 화면에 "관리"로 */
 export const roleLabel = (r) => (r === '관리자' ? '관리' : r);
 
-/** 가족 한 명: 제목 "권한", [관리|기록|보기] → [확인]을 눌러야 바뀜. 아래 [확인](왼쪽)·[내보내기](오른쪽), 내 줄은 [확인]만. */
-export function memberSheet(m, { self, onRemove }) {
-  const ROLES = ['관리자', '기록', '보기'];
-  const cur = ROLES.indexOf(m.role);
-  let pick = cur, busy = false;
-  const segEl = h('div', {});
-  const slot = h('div', { class: 'msgline', role: 'alert' });
-  const ok = async () => {
-    if (busy) return;
-    if (pick === cur) { s.close(); return; }
-    busy = true; slot.textContent = '';
-    try {
-      const r = await call('family.update', { id: m.id, role: ROLES[pick] });
-      if (s.close(true)) applyMember(r.member);
-    } catch (e) { slot.textContent = errText(e); }
-    busy = false;
-  };
-  const row = h('div', { class: 'row2' + (self ? ' one' : '') },
-    button('cta ink tap', '확인', ok),
-    self ? null : button('cta del tap', '내보내기', () => { if (s.close(true)) onRemove(); }));
-  const s = sheet(null, h('div', { 'data-member-sheet': m.id }, head('권한'), segEl, slot, row));
-  seg(segEl, ROLES.map(roleLabel), cur, (i) => { pick = i; slot.textContent = ''; });
-  return s;
+/** 가족 그룹·할 일 알림 하나 저장(서버가 하나씩 합침). 이 기능을 모르는 옛 서버면 old_server */
+export async function saveSetting(patch) {
+  if (store.state.settings.reminders === undefined) throw { err: 'old_server' };
+  const r = await call('settings.save', { settings: patch });
+  if (r.settings.reminders === undefined) throw { err: 'old_server' };
+  store.state.settings = r.settings;
+  store.changed();
 }
 
 export function applyMember(member) {

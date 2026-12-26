@@ -145,7 +145,7 @@ export function makeGoogle({ now, kakao = {}, google = {}, owner = 'owner@gmail.
 
   const stats = { getValues: 0, setValues: 0 };
   const ss = new FakeSpreadsheet(stats);
-  const SpreadsheetApp = { getActiveSpreadsheet: () => ss };
+  const SpreadsheetApp = { getActiveSpreadsheet: () => ss, flush: () => {} };
 
   const lock = { waits: 0, releases: 0, held: false };
   const LockService = {

@@ -203,7 +203,7 @@ test('다른 기기에서 열기: 설정의 링크를 새 기기에서 열고 �
     await pc.ctx.addInitScript(([k, e]) => { if (!localStorage.getItem('bl.key')) { localStorage.setItem('bl.key', k); localStorage.setItem('bl.endpoint', e); } }, [shared.key, srv.execUrl]);
     await pc.page.goto(srv.url + '/');
     await pc.page.locator('#tabbar [data-tab="settings"]').click();
-    await pc.page.locator('[data-group="기기"] [data-row=open]').click();
+    await pc.page.locator('[data-row=open]').click();
     await pc.page.locator('.sheet [data-qr] svg').waitFor();
     link = await pc.page.locator('[data-open-link]').innerText();
     assert.equal(link, `${srv.url}/#s=${encodeURIComponent(srv.execUrl)}`);

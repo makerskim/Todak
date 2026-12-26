@@ -83,7 +83,9 @@ function withLock_(fn) {
     return { ok: false, err: 'busy' };
   }
   try {
-    return fn();
+    const out = fn();
+    SpreadsheetApp.flush(); // 잠금을 풀기 전에 시트에 다 씀
+    return out;
   } finally {
     lock.releaseLock();
   }
@@ -180,6 +182,7 @@ function familyUpdate(member, body) {
     if (body.role !== undefined) patch['권한'] = body.role;
     if (body.removed !== undefined) patch['내보냄'] = body.removed === true;
     if (remove) {
+      groupsDrop_(target.id); // 다시 초대되면 "그룹 없음"부터
       patch['시리열쇠'] = null;
       readAll('기기').forEach(function (d) {
         if (String(d['가족id']) === target.id) upsert('기기', { 열쇠: d['열쇠'], 가족id: null }, '열쇠');
@@ -230,7 +233,13 @@ function settingsSave(member, body) {
   if (s.buttons !== undefined && !Array.isArray(s.buttons)) return { ok: false, err: 'bad_request' };
   if (s.autoSleep !== undefined && typeof s.autoSleep !== 'boolean') return { ok: false, err: 'bad_request' };
   if (s.address !== undefined && (typeof s.address !== 'string' || !EXEC_RE.test(s.address))) return { ok: false, err: 'bad_request' };
+  const group = s.group === undefined ? null : groupOf_(s.group);
+  const reminder = s.reminder === undefined ? null : reminderOf_(s.reminder);
+  if ((s.group !== undefined && !group) || (s.reminder !== undefined && !reminder)) return { ok: false, err: 'bad_request' };
   return withLock_(function () {
+    let groups = null, reminders = null;
+    if (group && !(groups = groupsPut_(group))) return { ok: false, err: 'bad_request' };
+    if (reminder && !(reminders = remindersPut_(reminder))) return { ok: false, err: 'bad_request' };
     let buttons = null;
     if (s.buttons !== undefined) { // 저장된 것과 합친 뒤 검사(잠금 안에서 읽어야 두 관리자가 겹쳐도 안전)
       buttons = buttonsValid_(buttonsMerge_(s.buttons, savedButtons_()));
@@ -240,6 +249,8 @@ function settingsSave(member, body) {
       if (s[k] !== undefined) upsert('설정', { 이름: SETTING_KEYS[k], 값: String(s[k]) }, '이름');
     });
     if (buttons) upsert('설정', { 이름: '버튼', 값: JSON.stringify(buttons) }, '이름');
+    if (groups) upsert('설정', { 이름: '가족그룹', 값: JSON.stringify(groups) }, '이름');
+    if (reminders) upsert('설정', { 이름: '할일알림', 값: JSON.stringify(reminders) }, '이름');
     return { ok: true, settings: settingsFromRows(readAll('설정')) };
   });
 }

@@ -32,6 +32,7 @@ const ACTIONS = {
   'baby.save': '기록',
   'siri.key': '기록',
   'settings.save': '관리자',
+  'reminder.check': '기록',
   'family.update': '관리자',
   'invite.create': '관리자',
   'connect.create': '보기',
@@ -59,6 +60,7 @@ function route_(body) {
   if (a === 'baby.save') return saveBaby(member, body.baby, body.photo);
   if (a === 'siri.key') return siriKeyNew(member);
   if (a === 'settings.save') return settingsSave(member, body);
+  if (a === 'reminder.check') return reminderCheck(body);
   if (a === 'family.update') return familyUpdate(member, body);
   if (a === 'connect.create') return connectCreate(member);
   if (a === 'me.rename') return meRename(member, body);

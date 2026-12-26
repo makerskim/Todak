@@ -432,3 +432,48 @@ test('bad_item 거절이라도 못 보낸 버튼 목록이 있으면 되돌리�
     assert.ok(!STORE.state.records.has(u.rec.id));
   } finally { OUTBOX.setHeld(null); }
 });
+
+// ── 수면이 두 개 떠 있던 일 ──
+const srvRec = (id, o) => ({ id, babyId: 'b1', item: '수면', start: 1, end: null, ml: null, poo: null, value: null, memo: '', by: '엄마', created: 1, updated: 1, deleted: false, ...o });
+const openSleeps = () => STORE.list().filter((r) => r.item === '수면' && r.end === null).map((r) => r.id);
+
+test('수유를 보내는 중에 받아온 옛 답이 함께 끝낸 수면을 되살리지 않음', async () => {
+  server.recs.set('s1', srvRec('s1'));
+  await SYNC.pull();
+  STORE.state.settings = { ...STORE.state.settings, autoSleep: true };
+  opsDown = true;
+  SYNC.toggle('b1', '분유');
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(openSleeps(), [], '수유를 누르면 수면은 끝남');
+  STORE.merge({ now: server.now, records: [srvRec('s1')] }, OUTBOX.touches); // 보내기 전에 떠난 옛 답
+  assert.deepEqual(openSleeps(), []);
+});
+
+test('이미 두 개 떠 있는 휴대폰: 다음 받아오기에서 전부 다시 받아 하나로 맞춤(놓친 끝남, 서버에 없는 것 모두)', async () => {
+  const D = 86400e3;
+  server.now = 100 * D;
+  server.recs.set('old', srvRec('old', { start: 90 * D, end: 90 * D + 1000, updated: 90 * D }));
+  server.recs.set('cur', srvRec('cur', { start: 99.9 * D, updated: 99.9 * D }));
+  STORE.merge({ now: server.now, records: [
+    srvRec('old', { start: 90 * D, updated: 89 * D }),   // 끝난 것을 놓침
+    srvRec('ghost', { start: 95 * D, updated: 95 * D }), // 서버에 아예 없음
+    srvRec('cur', { start: 99.9 * D, updated: 99.9 * D }),
+  ] });
+  assert.equal(openSleeps().length, 3);
+  const real = Date.now;
+  Date.now = () => real() + 3600e3; // 앞 시험의 "방금 전부 받음"과 겹치지 않게
+  try { await SYNC.pull(); } finally { Date.now = real; }
+  assert.deepEqual(openSleeps(), ['cur']);
+  assert.ok(STORE.state.records.has('old'));
+  assert.ok(!STORE.state.records.has('ghost'));
+});
+
+test('다시 맞출 때 아직 못 보낸 기록은 지우지 않음', async () => {
+  server.now = Date.now() + 10 * 60e3;
+  server.recs.set('x', srvRec('x', { item: '소변', updated: 5 }));
+  opsDown = true;
+  const t = SYNC.toggle('b1', '수면');
+  await new Promise((r) => setImmediate(r));
+  await SYNC.pull();
+  assert.ok(STORE.state.records.has(t.rec.id));
+});
