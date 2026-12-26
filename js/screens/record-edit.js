@@ -9,6 +9,7 @@ import { hm, md, durText, rangeText, dayStart, kstParts, dayLabel } from '../tim
 import { pickWheel } from '../ui/wheel.js';
 import { validRange, clash } from '../rules.js';
 import { FEEDS, autoSleepOn } from '../autosleep.js';
+import { diaperMate, nearDiaper, pairedPee } from '../stats.js';
 import { isTimedItem, customButtons, unitOf } from './home/buttons.js';
 import { wheelSheet, mlSheet, COLORS, KINDS } from './home/sheets.js';
 import { ICON } from './timeline.js';
@@ -58,9 +59,11 @@ export function askClash(baby, next, onOk, fits = false) {
 export function confirmDelete(rec, parent) {
   const baby = babyById(rec.babyId);
   const when = rec.end != null ? rangeText(rec.start, rec.end) : hm(rec.start);
+  const mateOf = (r) => (r.item === '대변' ? diaperMate(store.list(), r) : null); // 대변을 지우면 함께 저장된 소변도
+  const what = mateOf(rec) ? '대변·소변' : rec.item;
   const s = sheet(baby, h('div', { class: 'dlgin' },
     h('div', { class: 'di', html: icon(ICON[rec.item] || customButtons().find((b) => b.name === rec.item)?.icon || 'note') }),
-    h('h4', {}, `${baby.name} ${rec.item} ${hm(rec.start)} 삭제?`),
+    h('h4', {}, `${baby.name} ${what} ${hm(rec.start)} 삭제?`),
     h('p', { class: 'num' }, when),
     h('div', { class: 'row2' },
       button('cta soft tap', '취소', () => { s.close(); }),
@@ -68,9 +71,11 @@ export function confirmDelete(rec, parent) {
         if (!s.close(true)) return;
         parent?.close(true);
         const cur = { ...(store.state.records.get(rec.id) || rec) }; // 창이 떠 있는 동안 바뀌었을 수 있음
+        const pee = mateOf(cur), gone = pee ? '대변·소변' : rec.item;
         sync.deleteRecord(rec.id);
+        if (pee) sync.deleteRecord(pee.id);
         const zz = sync.sleepAfterDelete(cur);
-        toast(`${baby.name} ${rec.item} 삭제`, { sub: hm(rec.start) + (zz ? zz.text : ''), actions: [{ label: '취소', fn: () => { zz?.undo(); sync.restoreRecord(rec.id); toast(`${baby.name} ${rec.item} 삭제 취소`); } }] });
+        toast(`${baby.name} ${gone} 삭제`, { sub: hm(rec.start) + (zz ? zz.text : ''), actions: [{ label: '취소', fn: () => { zz?.undo(); sync.restoreRecord(rec.id); if (pee) sync.restoreRecord(pee.id); toast(`${baby.name} ${gone} 삭제 취소`); } }] });
       }))));
   s.el.classList.add('dlg');
   return s;
@@ -151,20 +156,26 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     type: 'button', class: 'tap' + (it === d.item ? ' sel' : ''), 'aria-pressed': String(it === d.item),
     onclick: () => {
       if (it === d.item) return;
-      d.item = it; d.ml = null; d.poo = ''; d.vtext = '';
+      d.item = it; d.ml = null; d.poo = ''; d.pee = ''; d.vtext = '';
       d.end = isTimedItem(it) ? Math.min(d.start + 15 * MIN, Math.max(Date.now(), d.start)) : null;
       paint();
     },
   }, it)));
+  // 지난 대변을 넣으면 소변도 함께. 15분 안에 적은 소변이 이미 있으면 대변만
+  const withPee = () => add && d.item === '대변' && !nearDiaper(store.list(), d.babyId, '소변', d.start).length;
   const pooChips = () => {
     const p = pooParts(d.poo);
     const group = (items, key) => h('div', { class: 'chips' }, items.map(([name, color]) => h('button', {
       type: 'button', class: 'tap' + (p[key] === name ? ' sel' : ''), 'aria-pressed': String(p[key] === name),
       onclick: () => { const q = { ...p, [key]: p[key] === name ? '' : name }; d.poo = [q.size, q.color, q.kind].filter(Boolean).join('/'); paint(); },
     }, color ? h('i', { style: { background: color } }) : null, name)));
-    const sizes = [h('div', { class: 'sl' }, '양'), group(SIZES.map((k) => [k]), 'size')];
+    const both = withPee();
+    const sizes = [h('div', { class: 'sl' }, both ? '대변 양' : '양'), group(SIZES.map((k) => [k]), 'size')];
     if (d.item === '소변') return sizes;
-    return [...sizes, h('div', { class: 'sl' }, '색'), group(COLORS, 'color'), h('div', { class: 'sl' }, '묽기'), group(KINDS.map((k) => [k]), 'kind')];
+    return [...sizes, h('div', { class: 'sl' }, '색'), group(COLORS, 'color'), h('div', { class: 'sl' }, '묽기'), group(KINDS.map((k) => [k]), 'kind'),
+      ...(both ? [h('div', { class: 'sl' }, '소변 양 · 함께 저장'), h('div', { class: 'chips' }, SIZES.map((k) => h('button', {
+        type: 'button', class: 'tap' + (d.pee === k ? ' sel' : ''), 'aria-pressed': String(d.pee === k), onclick: () => { d.pee = d.pee === k ? '' : k; paint(); },
+      }, k)))] : [])];
   };
   const valueRow = () => {
     const [label, unit, ph] = { 체온: ['체온', '도', '36.5'], 체중: ['체중', 'kg', '4.2'], 키: ['키', 'cm', '52'], 키몸무게: ['몸무게', 'kg', '4.2'] }[d.item] || ['값', unitOf(d.item), ''];
@@ -254,12 +265,16 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     const before = Object.fromEntries(Object.keys(patch).map((k) => [k, rec[k] ?? null]));
     const b = baby();
     const old = { ...rec };
+    // 함께 저장된 대변·소변은 시각과 아기를 같이 옮김
+    const mate = 'start' in patch || 'babyId' in patch ? diaperMate(store.list(), old) : null, was = mate && { start: mate.start, babyId: mate.babyId };
     sync.updateRecord(rec.id, patch);
+    if (mate) sync.updateRecord(mate.id, { start: patch.start ?? mate.start, babyId: patch.babyId ?? mate.babyId });
+    const what = mate ? '대변·소변' : rec.item;
     const zz = sync.sleepAfterEdit(old, { ...old, ...patch }); // 수유 뒤 수면이 켜져 있으면 앞뒤 수면·수유도
     const at = patch.start ?? rec.start, en = 'end' in patch ? patch.end : rec.end;
-    toast(`${b.name} ${rec.item} 수정`, {
+    toast(`${b.name} ${what} 수정`, {
       sub: (isTimedItem(rec.item) && en !== null ? rangeText(at, en) : hm(at)) + (zz ? zz.text : ''),
-      actions: [{ label: '취소', fn: () => { zz?.undo(); sync.updateRecord(rec.id, before); toast(`${b.name} ${rec.item} 수정 취소`); } }],
+      actions: [{ label: '취소', fn: () => { zz?.undo(); sync.updateRecord(rec.id, before); if (mate) sync.updateRecord(mate.id, was); toast(`${b.name} ${what} 수정 취소`); } }],
     });
     };
     // 시간이나 아기를 바꿔 다른 기록과 겹치면 한 번 물음. 수면은 자동으로 맞춰 줄 때 묻지 않음
@@ -274,7 +289,16 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
 
   function put() {
     if (!s.close(true)) return;
-    const b = baby(), t = Date.now();
+    const b = baby(), t = Date.now(), at = () => (dayStart(d.start) === dayStart(t) ? hm(d.start) : `${md(d.start)} ${hm(d.start)}`);
+    // 대변과 함께 저장된 소변이 있으면 새로 만들지 않고 그 소변을 고침
+    const had = d.item === '소변' ? pairedPee(store.list(), d.babyId, d.start) : null;
+    if (had) {
+      const p = { ...(d.poo ? { poo: d.poo } : {}), ...(d.memo ? { memo: d.memo } : {}) }, was = { poo: had.poo ?? null, memo: had.memo || '' };
+      if (Object.keys(p).length) sync.updateRecord(had.id, p);
+      toast(`${b.name} 소변 저장`, { sub: at(), actions: [{ label: '취소', fn: () => { sync.updateRecord(had.id, was); toast(`${b.name} 소변 취소`); } }] });
+      return addedHook?.(had);
+    }
+    const both = withPee();
     const r = { id: crypto.randomUUID(), babyId: d.babyId, item: d.item, start: d.start, by: store.state.me?.name || '' };
     if (timed()) r.end = d.end;
     if (ML.includes(d.item)) r.ml = mlNow();
@@ -283,10 +307,12 @@ export function openRecordEdit(rec, { babyId, day } = {}) {
     if (valued(d.item) && v !== null) r.value = v;
     if (d.memo) r.memo = d.memo;
     const full = sync.addRecord(r);
+    const pee = both ? sync.addRecord({ babyId: d.babyId, item: '소변', start: d.start, poo: d.pee || null }) : null;
+    const what = pee ? '대변·소변' : d.item;
     const zz = sync.sleepAfterPast(r.babyId, r.item, r.start, r.end); // 겹친 수면은 나누고, 마지막 수유면 그 끝부터 수면
-    const title = `${b.name} ${d.item}` + (typeof r.ml === 'number' ? ` ${r.ml}ml` : '') + (valued(d.item) && 'value' in r ? ` ${r.value}${unitText(d.item)}` : '') + ' 저장';
+    const title = `${b.name} ${what}` + (typeof r.ml === 'number' ? ` ${r.ml}ml` : '') + (valued(d.item) && 'value' in r ? ` ${r.value}${unitText(d.item)}` : '') + ' 저장';
     const when = timed() && r.end !== null ? rangeText(r.start, r.end) : hm(r.start);
-    toast(title, { sub: (dayStart(r.start) === dayStart(t) ? when : `${md(r.start)} ${when}`) + (zz ? zz.text : ''), actions: [{ label: '취소', fn: () => { zz?.undo(); sync.deleteRecord(full.id); toast(`${b.name} ${d.item} 취소`); } }] });
+    toast(title, { sub: (dayStart(r.start) === dayStart(t) ? when : `${md(r.start)} ${when}`) + (zz ? zz.text : ''), actions: [{ label: '취소', fn: () => { zz?.undo(); sync.deleteRecord(full.id); if (pee) sync.deleteRecord(pee.id); toast(`${b.name} ${what} 취소`); } }] });
     addedHook?.(full);
   }
 
