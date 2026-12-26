@@ -2,15 +2,11 @@
 :root{--tn-green:#177A53;--tn-purple:#6A48C8;--tn-teal:#0F7285;--tn-gold:#8A6200;--tn-mix:11%}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--tn-green:#5CC79A;--tn-purple:#B9A3F5;--tn-teal:#6CC7D8;--tn-gold:#E3BE62;--tn-mix:17%}}
 :root[data-theme=dark]{--tn-green:#5CC79A;--tn-purple:#B9A3F5;--tn-teal:#6CC7D8;--tn-gold:#E3BE62;--tn-mix:17%}
-.sect[data-tone=green]{--tn:var(--tn-green)}
-.sect[data-tone=purple]{--tn:var(--tn-purple)}
-.sect[data-tone=teal]{--tn:var(--tn-teal)}
-.sect[data-tone=gold]{--tn:var(--tn-gold)}
-.sect:not([data-tone=none]) .ri{background:color-mix(in srgb,var(--tn) var(--tn-mix),var(--card));color:var(--tn)}
-.setp .list .row{min-height:58px}
-.sect .gl{height:44px;margin:6px 8px 0}
-.facs{display:flex;padding-left:8px}
-.facs i{width:32px;height:32px;border-radius:50%;background:var(--well);border:2px solid var(--card);margin-left:-8px;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:700;color:var(--sub)}
+[data-tone=green]{--tn:var(--tn-green)}
+[data-tone=purple]{--tn:var(--tn-purple)}
+[data-tone=teal]{--tn:var(--tn-teal)}
+[data-tone=gold]{--tn:var(--tn-gold)}
+[data-tone] .ri{background:color-mix(in srgb,var(--tn) var(--tn-mix),var(--card));color:var(--tn)}
 /* 맨 아래: 앱 이름 · 버전 · 안내 · 저작권 */
 .foot2{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 0 8px;font-size:13px;font-weight:500;color:var(--sub);text-align:center}
 .foot2 .wm{display:flex;align-items:center;gap:10px;color:var(--ink)}
@@ -66,11 +62,7 @@
 .sheet.remind .row2{margin-top:20px}
 @media (min-width:768px){.sheet.dlg.remind{width:440px;max-width:440px}}
 @media (min-width:900px){
-.view[data-view=settings]>.pg,.view[data-view=family]>.pg{max-width:1040px}
-.sects{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
-.sect{display:flex;flex-direction:column}
-.sect>.list{flex:1;display:flex;flex-direction:column}
-.sect>.list>.row{flex:1 0 auto}
+.view[data-view=family]>.pg{max-width:1040px}
 .fgrid.twoc{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .fcol{gap:16px}
 .fcol>.gcard:last-child{flex:1}

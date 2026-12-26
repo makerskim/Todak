@@ -1,6 +1,7 @@
 /* 시안(design/시안.src.html)의 규칙을 실제 화면 기준으로 옮김. .phone 틀·가짜 상태 표시줄·시안 설명 글은 뺌. */
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
+*{touch-action:manipulation} /* 두 번 빨리 눌러도 화면이 확대되지 않게 */
 html{background:var(--bg);color-scheme:light dark}
 body{font-family:var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.01em;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -139,8 +140,7 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .sum .cell small{font-size:13px;font-weight:500;color:var(--sub);word-break:keep-all}
 .sum button.r{cursor:pointer}
 .sum button.r:active{transform:scale(.98)}
-.sum button.r.on{background:var(--ink)}
-.sum button.r.on .lb{color:var(--card)}
+.sum button.r.on{background:var(--well);box-shadow:inset 0 0 0 1.5px var(--line)}
 .sum.many .r{grid-template-columns:44px repeat(var(--n),minmax(0,1fr));gap:4px}
 .sum.many .cell{padding:8px 3px}
 .sum.many .cell b{font-size:14px;white-space:normal;word-break:keep-all}
@@ -897,7 +897,9 @@ a.cta{text-decoration:none}
 .imenu .mh .dn{width:16px;height:16px;transform:rotate(-90deg);flex:none}.imenu .mh .dn svg{width:16px;height:16px;display:block}
 .imenu .mh,.imenu .mi{gap:8px}
 .imenu .mh b{flex:1}
-.imenu .mi span{min-width:0}
+.imenu{max-width:min(240px,calc(100vw - 32px))}
+.imenu b,.imenu .mi span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.filt>.ipick b{white-space:nowrap}
 .ii{flex:none;width:18px;height:18px}.ii svg{width:18px;height:18px;display:block}
 .filt>.ipick .ii{width:18px;height:18px;border-radius:0}
 .imenu .mi .ii{color:var(--sub)}

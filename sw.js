@@ -1,10 +1,10 @@
 // 서비스 워커: 첫 화면(index.html)은 인터넷에서 먼저 받고(안 되면 저장해 둔 것), 나머지 앱 파일과 글꼴은 저장해 둔 것을 먼저 쓴다(없으면 받아서 저장).
 // 다른 출처(앱스 스크립트·구글)와 POST, server/ 는 건드리지 않는다.
 // 앱 파일을 고친 뒤에는 `npm run sw:version`으로 VERSION을 새로 계산해야 휴대폰이 새로 받는다(안 하면 tests/unit/sw-version.test.mjs가 실패).
-const VERSION = 'todak-f5915c9b10';
+const VERSION = 'todak-e492b39ea7';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'fonts/pretendard/pretendard.css',
-  'css/tokens.css', 'css/app.css', 'css/motion.css', 'css/tablet.css', 'css/settings.css',
+  'css/tokens.css', 'css/app.css', 'css/motion.css', 'css/tablet.css', 'css/settings.css', 'css/fit.css',
   'js/main.js', 'js/shell.js', 'js/auth.js', 'js/screens/login.js', 'js/screens/setup.js', 'js/screens/setup-google.js', 'js/config.js', 'js/google-setup.js', 'js/google-token.js', 'js/server-version.js', 'js/screens/home.js', 'js/screens/home/common.js', 'js/screens/home/card.js', 'js/screens/home/actions.js', 'js/screens/home/sheets.js', 'js/screens/home/memo.js', 'js/screens/home/temp.js', 'js/screens/home/buttons.js', 'js/screens/home/layout.js', 'js/screens/home/tablet.js', 'js/screens/home/weight.js', 'js/screens/home/more.js', 'js/screens/home/value.js', 'js/screens/today.js', 'js/screens/dial.js', 'js/screens/stats.js', 'js/screens/stats-data.js', 'js/screens/stats-range.js', 'js/screens/rings.js', 'js/screens/chart.js', 'js/screens/timeline.js', 'js/screens/record-edit.js', 'js/screens/settings.js', 'js/screens/settings/sheets.js', 'js/screens/settings/buttons.js', 'js/screens/settings/server.js', 'js/screens/settings/family.js', 'js/screens/settings/reminders.js', 'js/reminders.js', 'js/screens/reminder-popup.js', 'js/screens/baby-edit.js', 'js/screens/siri.js', 'js/photo.js', 'guide/siri.html', 'guide/privacy.html', 'guide/terms.html', 'guide/start.html', 'guide/google-setup.html', 'guide/guide.css',
   'guide/img/start-1-login.webp', 'guide/img/start-2-google.webp', 'guide/img/start-4-switch.webp', 'guide/img/start-5-allow.webp', 'guide/img/start-6-done.webp', 'guide/img/start-7-kakao.webp', 'guide/img/start-8-baby.webp', 'guide/img/owner-server-update.webp',
   'img/login.jpg', 'js/api.js', 'js/store.js', 'js/records-db.js', 'js/outbox.js', 'js/sync.js', 'js/time.js', 'js/rules.js', 'js/stats.js',

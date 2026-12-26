@@ -7,10 +7,8 @@
 .toast{left:0;right:0;margin-inline:auto;width:min(560px,calc(100% - 24px))}
 
 /* 설정·아기·시리·로그인·처음 만들기: 가운데, 최대 640px */
-.view[data-view=settings]>.pg,.view[data-view=family]>.pg,.view[data-view=reminders]>.pg,.view[data-view=baby-edit]>.pg,.view[data-view=siri]>.pg,.view[data-view=buttons]>.pg{width:100%;max-width:640px;margin-inline:auto}
+.view[data-view=family]>.pg,.view[data-view=reminders]>.pg,.view[data-view=baby-edit]>.pg,.view[data-view=siri]>.pg,.view[data-view=buttons]>.pg{width:100%;max-width:640px;margin-inline:auto}
 .view[data-view=login]>.login,.view[data-view=invite]>.login,.view[data-view=setup]>.login{width:100%;max-width:640px;margin-inline:auto}
-.view[data-view=today]>.pg,.view[data-view=stats]>.pg{width:100%;max-width:640px;margin-inline:auto}
-.view[data-view=stats]>.pg{max-width:1200px}
 
 /* 홈(9판 태블릿): 숫자는 home/layout.js가 정해 CSS 변수로 내려줌. 시안 design/9판.html 의 태블릿 규칙 */
 .view[data-view=home]>.tpg{max-width:none;padding:0;display:flex;flex-direction:column;flex:none;width:100%;overflow:hidden}
@@ -114,67 +112,14 @@
 .strip .pf .ava{flex:none}
 .strip .more{align-self:center;background:var(--well);box-shadow:none;width:40px;height:40px;flex:none}
 
-/* 오늘: 흰 칸 셋(시계 · 합계 · 목록)의 가장자리를 맞춤. 세로 = 위에 시계와 합계, 아래에 목록 */
-.view[data-view=today]>.pg{max-width:1200px}
-.tbody.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.tbody.two>.tcol[data-col=dial]{display:contents}
-.tbody.two>.tcol[data-col=list]{grid-column:1/-1;min-width:0}
-.tbody.two .dialcard{margin:0;display:flex;flex-direction:column;justify-content:center}
-.tbody.two .dialcard svg{max-width:360px}
-.tbody.two .sum .r:not(.h){flex:1 0 auto}
-.lcard{background:var(--card);border-radius:24px;box-shadow:var(--lift);padding:12px;min-width:0}
-.lcard .filt>button:not(.sel):not(.on),.lcard .filt .addp{background:var(--well);box-shadow:none}
-.lcard .gapt{background:var(--well);box-shadow:none}
-.lcard .tl{box-shadow:none;border-radius:16px}
-.tseg.both{display:none}
-/* 가로 = 왼쪽 시계·합계, 오른쪽 목록. 화면 높이에 꼭 맞추고 목록만 안에서 넘김 */
-@media (orientation:landscape){
-  .tbody.two{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}
-  .tbody.two>.tcol[data-col=dial]{display:flex;flex-direction:column;gap:12px;min-width:0}
-  .tbody.two>.tcol[data-col=list]{grid-column:auto}
 }
-@media (orientation:landscape) and (min-height:660px){
-  .view[data-view=today]>.pg{height:calc(100dvh - var(--tabh));flex:none;display:flex;flex-direction:column;padding-bottom:12px;box-sizing:border-box}
-  .tbody.two{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
-  .tbody.two>.tcol{min-height:0}
-  .tbody.two .dialcard{flex:1;min-height:0}
-  .tbody.two .dialcard svg{flex:1;min-height:0;max-width:none}
-  .tbody.two .sum{flex:none}
-  .tbody.two .sum .r:not(.h){flex:none}
-  .lcard{height:100%;box-sizing:border-box;display:flex;flex-direction:column}
-  .lcard>*{flex:none}
-  .lcard .tl{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-}
-
-/* 통계: 2칸(넓으면 3칸). 빈칸이 남지 않게 stats.js가 넓힐 카드에 .w2(2칸짜리 줄에서 한 줄 전부) · .w3(3칸짜리 줄에서 반 줄)을 붙임 */
-.sbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
-.sbody>.card{margin-bottom:0;display:flex;flex-direction:column}
-.sbody>.card>*{flex:none}
-.sbody>.card>.chart{flex:1 1 142px;height:142px;min-height:142px} /* 남는 높이는 그래프가 채움 */
-.sbody>.card:only-child{grid-column:1/-1}
-}
-@media (min-width:768px) and (max-width:1099px){
-.sbody>.card.w2{grid-column:1/-1}
-/* 한 줄 전부 쓰는 고리 카드: 왼쪽 고리·표, 오른쪽 추세선 */
-.sbody>.card.w2:has(.ringrow){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:24px;grid-template-rows:auto auto auto auto 1fr}
-.sbody>.card.w2:has(.ringrow)>*{grid-column:1}
-.sbody>.card.w2:has(.ringrow)>.ch{grid-column:1/-1}
-.sbody>.card.w2:has(.ringrow)>.cap{grid-column:2;grid-row:2;margin-top:12px}
-.sbody>.card.w2:has(.ringrow)>.chart{grid-column:2;grid-row:3/6;height:100%}
-}
-@media (min-width:1100px){
-.sbody{grid-template-columns:repeat(6,minmax(0,1fr))}
-.sbody>.card{grid-column:span 2}
-.sbody>.card.w3{grid-column:span 3}
-}
-
 /* 컴퓨터 화면(크롬, 폭 1200 이상): 휴대폰처럼 아래에 붙은 긴 창 대신 가운데 대화 상자(폭 520, 높이는 화면의 85%까지, 안쪽만 스크롤).
    화면들은 읽기 좋은 폭의 가운데 기둥: 설정·하위 화면 680, 오늘·통계 1200 */
 @media (min-width:1200px){
 .sheet{top:0;bottom:0;height:fit-content;margin-block:auto;max-height:min(85dvh,860px);width:min(520px,calc(100% - 64px));border-radius:24px;padding:24px 28px 28px;box-shadow:0 24px 64px -16px rgba(0,0,0,.4);scrollbar-width:thin}
 .sheet>.grab{display:none}
 .sheet.dlg{width:min(400px,calc(100% - 64px))}
-.view[data-view=settings]>.pg,.view[data-view=baby-edit]>.pg,.view[data-view=siri]>.pg,.view[data-view=buttons]>.pg{max-width:680px}
+.view[data-view=baby-edit]>.pg,.view[data-view=siri]>.pg,.view[data-view=buttons]>.pg{max-width:680px}
 .view[data-view=login]>.login,.view[data-view=invite]>.login,.view[data-view=setup]>.login{max-width:520px}
 }
 .ttop .dhead{gap:14px}
