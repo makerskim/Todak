@@ -179,6 +179,8 @@ async function statsViews(page, A, label = '') {
   assert.ok(periods.length >= 4, `기간 ${periods}`);
   for (const mode of ['그래프', '목록']) {
     await page.locator('[data-view="stats"] .seg button', { hasText: mode }).click();
+    for (const c of await page.locator('.cats .cat').all()) { const n = await c.innerText(); await c.click(); await settle(page); await A.check(page, `${label}통계 ${mode} ${n}`); }
+    await page.locator('.cats .cat').first().click();
     for (const p of periods) {
       await page.locator('.six.seg button', { hasText: new RegExp(`^${p}$`) }).click();
       await settle(page);
@@ -197,20 +199,20 @@ async function statsViews(page, A, label = '') {
 }
 
 async function settingsViews(page, A) {
-  await goTab(page, 'settings', '[data-view="settings"] .gl');
+  await goTab(page, 'settings', '[data-view="settings"] .tgrid');
   await A.check(page, '설정');
   await page.locator('[data-baby-row]', { hasText: '하준' }).click();
   await page.waitForSelector('[data-view="baby-edit"]');
   await A.check(page, '아기 수정');
   await page.getByRole('button', { name: '뒤로' }).click();
-  await page.waitForSelector('[data-view="settings"] .gl');
-  await btn(page.locator('[data-view=settings]'), '추가').click();
+  await page.waitForSelector('[data-view="settings"] .tgrid');
+  await btn(page.locator('[data-view=settings]'), '아기 추가').click();
   await page.waitForSelector('[data-view="baby-edit"]');
   await A.check(page, '아기 추가');
   await page.getByLabel('이름', { exact: true }).fill('아주아주긴아기이름열두자이상');
   await A.check(page, '아기 추가 긴 이름');
   await page.getByRole('button', { name: '뒤로' }).click();
-  await page.waitForSelector('[data-view="settings"] .gl');
+  await page.waitForSelector('[data-view="settings"] .tgrid');
   // 가족 권한 창 + 내보내기 확인
   await page.locator('[data-row=family]').click();
   await page.waitForSelector('[data-view="family"] .gcard');
@@ -240,7 +242,7 @@ async function settingsViews(page, A) {
   await page.waitForFunction(() => !document.querySelector('.sheet'));
   await A.check(page, '할 일 알림');
   await page.getByRole('button', { name: '뒤로' }).click();
-  await page.waitForSelector('[data-view="settings"] .gl');
+  await page.waitForSelector('[data-view="settings"] .tgrid');
   // 초대: 권한 고르기 → 링크
   await page.locator('[data-row=invite]').click();
   await waitSheet(page, '초대');
@@ -269,7 +271,7 @@ async function settingsViews(page, A) {
   await A.check(page, '시리 새 주소 확인');
   await closeAll(page);
   await page.getByRole('button', { name: '뒤로' }).click();
-  await page.waitForSelector('[data-view="settings"] .gl');
+  await page.waitForSelector('[data-view="settings"] .tgrid');
 }
 
 async function loginViews(ctxOpts, srv, fam, A) {
@@ -335,7 +337,7 @@ for (const width of [320, 375]) {
         g.page.setDefaultTimeout(10000);
         await A.check(g.page, '보기 홈');
         await todayViews(g.page, A, false, '보기 ');
-        await goTab(g.page, 'settings', '[data-view="settings"] .gl');
+        await goTab(g.page, 'settings', '[data-view="settings"] .tgrid');
         await A.check(g.page, '보기 설정');
         assert.deepEqual(g.errors, []);
         await loginViews({ width, scheme }, srv, fam, A);

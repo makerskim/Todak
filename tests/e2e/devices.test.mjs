@@ -130,14 +130,14 @@ async function newRecordGoogle(ctx, page, srv, A) {
   await A.check(page, '아기 추가 고른 뒤');
   await btn(page, '저장').click();
   await page.waitForSelector('[data-view="home"] :is(.baby,.tcard)');
-  await goTab(page, 'settings', '[data-view="settings"] .gl');
-  await btn(page.locator('[data-view=settings]'), '추가').click();
+  await goTab(page, 'settings', '[data-view="settings"] .tgrid');
+  await btn(page.locator('[data-view=settings]'), '아기 추가').click();
   await page.waitForSelector('[data-view="baby-edit"]');
   await page.getByLabel('이름', { exact: true }).fill('서아');
   await page.locator('.sex button', { hasText: '여아' }).click();
   await pickBirth(page, null, { m: 11, d: 2, hh: 7, mm: 25 });
   await btn(page, '저장').click();
-  await page.waitForSelector('[data-view="settings"] .gl');
+  await page.waitForSelector('[data-view="settings"] .tgrid');
   // 관계로 고른 이름은 아기 이름을 따라감
   await page.locator('[data-row=name] .v', { hasText: '아빠' }).waitFor();
   return execUrl;
@@ -202,6 +202,8 @@ async function statsViews(page, A) {
   const periods = (await page.locator('.six.seg button').allInnerTexts()).map((t) => t.trim()).filter((t) => t !== '기간');
   for (const mode of ['그래프', '목록']) {
     await page.locator('[data-view="stats"] .seg button', { hasText: mode }).click();
+    for (const c of await page.locator('.cats .cat').all()) { const n = await c.innerText(); await c.click(); await settle(page); await A.check(page, `통계 ${mode} ${n}`); }
+    await page.locator('.cats .cat').first().click();
     for (const p of periods) {
       await page.locator('.six.seg button', { hasText: new RegExp(`^${p}$`) }).click();
       await settle(page);
@@ -215,7 +217,7 @@ async function statsViews(page, A) {
 }
 
 async function settingsViews(page, A) {
-  await goTab(page, 'settings', '[data-view="settings"] .gl');
+  await goTab(page, 'settings', '[data-view="settings"] .tgrid');
   await A.check(page, '설정'); // 배치 검사가 맨 아래까지 내려 탭 줄 뒤 가림도 봄
   await page.locator('[data-row=open]').click();
   await top(page).locator('[data-qr] svg').waitFor();
@@ -234,17 +236,17 @@ async function settingsViews(page, A) {
   await page.waitForSelector('[data-view="buttons"]');
   await A.check(page, '버튼');
   await page.getByRole('button', { name: '뒤로' }).click();
-  await page.waitForSelector('[data-view="settings"] .gl');
+  await page.waitForSelector('[data-view="settings"] .tgrid');
   await page.locator('[data-row=siri]').click();
   await page.waitForSelector('[data-view="siri"]');
   await A.check(page, '시리');
   await page.getByRole('button', { name: '뒤로' }).click();
-  await page.waitForSelector('[data-view="settings"] .gl');
+  await page.waitForSelector('[data-view="settings"] .tgrid');
   await page.locator('[data-baby-row]').first().click();
   await page.waitForSelector('[data-view="baby-edit"]');
   await A.check(page, '아기 수정');
   await page.getByRole('button', { name: '뒤로' }).click();
-  await page.waitForSelector('[data-view="settings"] .gl');
+  await page.waitForSelector('[data-view="settings"] .tgrid');
 }
 
 for (const size of SIZES) {
@@ -404,7 +406,7 @@ for (const n of [1, 2, 3]) {
         await A.check(s.page, `오늘 ${tag}`);
         await goTab(s.page, 'stats', '[data-view="stats"] .card');
         await A.check(s.page, `통계 ${tag}`);
-        await goTab(s.page, 'settings', '[data-view="settings"] .gl');
+        await goTab(s.page, 'settings', '[data-view="settings"] .tgrid');
         await A.check(s.page, `설정 ${tag}`);
         assert.deepEqual(s.errors, []);
       } finally { await s.ctx.close(); await s.srv.close(); }

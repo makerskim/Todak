@@ -1,5 +1,5 @@
-// 통계(시안 ⑨): [그래프|목록], 기간(1주·1개월·3개월·6개월·1년·기간), 아기, 카드 5장(수유량·수면·기저귀(소변+대변, 따로도)·체온·체중) + 새 버튼마다 그 외 카드.
-// 그래프 = 링·추세선만, 목록 = 숫자 표만. 계산은 stats-data.js(→ stats.js)가 렌더마다 한 번. 새 카드(예: 그 외)는 CARDS 에 한 줄 더하면 됨.
+// 통계: 한 화면에 한 항목. 오른쪽 위 항목 버튼(수유량·수면·기저귀·체온·체중, 새 버튼 기록이 있으면 그 외)으로 바꿈. 그 아래 기간(1주~1년·기간)과 아기.
+// 휴대폰은 [그래프|목록] 중 하나, 태블릿은 둘을 나란히(세로는 위아래). 계산은 stats-data.js(→ stats.js)가 렌더마다 한 번. 새 카드(예: 그 외)는 CARDS 에 한 줄 더하면 됨.
 // 숫자가 세어 올라가는 것은 처음·바꿀 때만. 사본이 다시 와도 값이 같으면 다시 안 그림.
 import { registerScreen, playScreen } from '../shell.js';
 import * as store from '../store.js';
@@ -17,7 +17,7 @@ import { customButtons } from './home/buttons.js';
 const DAY = 86400e3;
 const KEY = 'bl.statsPeriod';
 let root = null, unsub = null, parts = null, onResize = null, rt = 0, queued = false;
-let mode = 0, filter = null, sig = '', charts = [];
+let mode = 0, cat = loadCat(), filter = null, sig = '', charts = [];
 let { per, custom } = loadPeriod();
 
 function loadPeriod() {
@@ -34,6 +34,11 @@ function loadPeriod() {
 function savePeriod() {
   try { localStorage.setItem(KEY, JSON.stringify({ p: PERIODS[per][0], ...(custom || {}) })); } catch { /* 저장 못 해도 이번엔 그대로 */ }
 }
+
+const CAT_KEY = 'bl.statsItem';
+function loadCat() { try { return localStorage.getItem(CAT_KEY) || 'feed'; } catch { return 'feed'; } }
+function setCat(k) { cat = k; try { localStorage.setItem(CAT_KEY, k); } catch { /* 이번엔 그대로 */ } render(true); }
+const wideQ = window.matchMedia('(min-width:768px)'); // 태블릿
 
 const DASH = '–';
 const TOGETHER = '소변·대변을 함께 갈면 기저귀 1회';
@@ -61,6 +66,7 @@ const CARDS = [
       ['하루 최대', (r) => `${r.feed[0].maxMl}ml`],
       ['1회 평균', (r) => (r.feed[0].perFeedMl ? `${r.feed[0].perFeedMl}ml` : null)],
       ['하루 횟수', (r) => times(r.feed[0].perDay)],
+      ['전체', (r) => `${r.feed[0].mlTotal.toLocaleString('ko-KR')}ml`],
       ['평균 간격', (r) => (r.feed[0].gapMin ? dur(r.feed[0].gapMin) : null)],
       ['모유 시간', (r) => (r.feed[0].breastMinPerDay ? dur(r.feed[0].breastMinPerDay) : null), -1],
     ] },
@@ -70,6 +76,7 @@ const CARDS = [
       ['하루 최대', (r) => dur(r.sleep[0].maxMin)],
       ['1회 평균', (r) => (r.sleep[0].perSleepMin ? dur(r.sleep[0].perSleepMin) : null)],
       ['하루 횟수', (r) => times(r.sleep[0].perDay)],
+      ['전체', (r) => `${Math.round(r.sleep[0].totalMin / 60)}시간`],
       ['밤잠 최장', (r) => (r.sleep[0].nightMaxMin ? dur(r.sleep[0].nightMaxMin) : null)],
       ['낮잠 하루', (r) => times(r.sleep[0].napCount)],
     ] },
@@ -127,15 +134,6 @@ function chartOf(c, model, shown, el, cap) {
   const days = shown.flatMap((r) => r.trend[c.key].map((p) => p.day));
   const startDay = days.length ? Math.max(model.chartStart, Math.min(...days)) : model.chartStart;
   return charts[charts.push({ svg: ch, series: shown.map((r) => ({ id: r.baby.id, name: r.baby.name, vars: babyVars(r.baby), pts: r.trend[c.key] })), spec: { unit: c.tick.unit, minSpan: c.tick.minSpan, line: c.tick.line, tick: c.tick.f, names: model.rows.length > 1, startDay, endDay: model.range.to - DAY } }) - 1];
-}
-
-// 카드 수에 맞춰 넓힐 카드를 정함: 태블릿에서 줄 끝에 빈칸이 남지 않게(2칸·3칸 모두)
-function fillRows(cards) {
-  const n = cards.length;
-  if (n > 1 && n % 2) cards[2].classList.add('w2');
-  const wide = n % 3 === 2 ? 2 : n % 3 === 1 && n > 3 ? 4 : 0;
-  if (wide) cards.slice(-wide).forEach((c) => c.classList.add('w3'));
-  return cards;
 }
 
 function graphCard(c, model) {
@@ -258,6 +256,7 @@ function openPicker(prevPer) {
 }
 
 function build() {
+  const cats = h('div', { class: 'cats', role: 'group', 'aria-label': '항목' });
   const segEl = h('div', { class: 'sm' });
   const sg = seg(segEl, ['그래프', '목록'], mode, (i) => { mode = i; render(true); });
   const perEl = h('div', { class: 'six' });
@@ -270,8 +269,15 @@ function build() {
   const pline = h('div', { class: 'pline num' });
   const bbEl = h('div', { class: 'filt bb' });
   const body = h('div', { class: 'sbody' });
-  root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'top' }, h('h3', {}, '통계'), segEl), perEl, pline, bbEl, body));
-  parts = { sg, sg2, pline, bbEl, body };
+  root.replaceChildren(h('div', { class: 'pg' }, h('div', { class: 'top' }, h('h3', {}, '통계'), cats), h('div', { class: 'sbar' }, perEl, h('div', { class: 'prow' }, pline, segEl), bbEl), body));
+  parts = { cats, segEl, sg, sg2, pline, bbEl, body };
+}
+
+// 항목 버튼: 아이콘 + 이름. 고른 것만 진하게
+function drawCats(cur, other) {
+  const list = [...CARDS.map((c) => [c.key, c.ic, c.title]), ...(other ? [['other', 'blocks', '그 외']] : [])];
+  parts.cats.style.setProperty('--n', list.length);
+  parts.cats.replaceChildren(...list.map(([k, ic, name]) => h('button', { type: 'button', class: 'cat tap' + (k === cur ? ' sel' : ''), 'data-cat': k, 'aria-pressed': String(k === cur), onclick: () => { if (k !== cur) setCat(k); } }, h('i', { html: icon(ic, 1.9) }), name)));
 }
 
 function chips(babies) {
@@ -295,7 +301,7 @@ function render(force = false) {
   const night = nightOf();
   const period = PERIODS[per][0];
   if (period === 'custom' && !custom) custom = defaultCustom();
-  const key = [mode, per, JSON.stringify(custom), filter, records.length, maxUp, JSON.stringify(night), Math.floor(now / DAY), innerWidth, JSON.stringify(store.state.settings?.buttons ?? null), shown.map((b) => [b.id, b.name, b.color, b.birth].join()).join('|')].join('#');
+  const key = [mode, cat, wideQ.matches, innerHeight, per, JSON.stringify(custom), filter, records.length, maxUp, JSON.stringify(night), Math.floor(now / DAY), innerWidth, JSON.stringify(store.state.settings?.buttons ?? null), shown.map((b) => [b.id, b.name, b.color, b.birth].join()).join('|')].join('#');
   if (!force && key === sig) return;
   const animate = force || sig === '';
   sig = key;
@@ -304,16 +310,19 @@ function render(force = false) {
   chips(babies);
   charts = [];
   const { body } = parts;
-  if (!shown.length) { parts.pline.replaceChildren(); body.replaceChildren(h('div', { class: 'card' }, none())); return; }
+  if (!shown.length) { drawCats(cat, false); parts.pline.replaceChildren(); body.replaceChildren(h('div', { class: 'card' }, none())); return; }
   const others = customButtons();
   const model = buildStats({ records, babies: shown, period, custom, now, night, customs: others.map((b) => b.name) });
   parts.pline.replaceChildren(h('b', { class: 'pr' }, rangeLabel({ from: model.labelFrom, to: model.range.to }), h('small', {}, `${Math.round((model.range.to - dayStart(model.labelFrom)) / DAY)}일`)),
     h('span', { class: 'pc' }, model.firstDay > model.labelFrom ? `${md(model.firstDay)}부터 기록` : compareLabel(period, model.range)));
-  body.replaceChildren(...fillRows([...CARDS.map((c) => (mode === 0 ? graphCard(c, model) : listCard(c, model))),
-    ...others.filter((b) => model.rows.some((r) => r.custom[b.name].count)).map((b) => otherCard(b, model))]));
-  const grid = getComputedStyle(body).display === 'grid';
+  const used = others.filter((b) => model.rows.some((r) => r.custom[b.name].count));
+  const now1 = CARDS.find((c) => c.key === cat) || (cat === 'other' && used.length ? null : CARDS[0]); // null = 그 외
+  drawCats(now1 ? now1.key : 'other', used.length > 0);
+  parts.segEl.hidden = !now1 || wideQ.matches; // 태블릿과 그 외는 고를 것이 없음
+  body.dataset.show = now1 ? now1.key : 'other';
+  body.replaceChildren(...(!now1 ? used.map((b) => otherCard(b, model)) : wideQ.matches ? [graphCard(now1, model), listCard(now1, model)] : [mode === 0 ? graphCard(now1, model) : listCard(now1, model)]));
   const boxes = charts.map((c) => c.svg.getBoundingClientRect()); // 모두 잰 뒤에 그림
-  charts.forEach((c, i) => drawChart(c.svg, c.series, c.spec, boxes[i].width, grid ? boxes[i].height : 0));
+  charts.forEach((c, i) => drawChart(c.svg, c.series, c.spec, boxes[i].width, boxes[i].height));
   body.dataset.ready = '0'; // 값 세어 올리기가 끝나면 1(시험이 기다리는 신호)
   countUp(body, animate, () => { body.dataset.ready = '1'; });
   if (animate) playScreen();

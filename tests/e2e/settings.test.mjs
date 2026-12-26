@@ -27,7 +27,7 @@ async function phone(k, opts = {}) {
   open.push(p.ctx);
   return p;
 }
-const gotoSettings = async (page) => { await page.locator('.tabbar button', { hasText: '설정' }).click(); await page.waitForSelector('[data-view="settings"] .gl'); };
+const gotoSettings = async (page) => { await page.locator('.tabbar button', { hasText: '설정' }).click(); await page.waitForSelector('[data-view="settings"] .tgrid'); };
 const sheet = (page) => page.locator('.sheet:not(.closing)');
 const toast = (page) => page.locator('.toast:not(.hide)');
 const btn = (loc, name) => loc.getByRole('button', { name, exact: true });
@@ -54,14 +54,14 @@ async function bigJpeg(page) {
 }
 const saves = (page) => { const out = []; page.on('request', (r) => { if (r.method() !== 'POST') return; try { const b = JSON.parse(r.postData()); if (b.a === 'baby.save') out.push(b); } catch {} }); return out; };
 
-test('설정 화면: 맨 위 내 정보 카드(이름·권한·로그인), 그룹 6개, 아기 줄(남아 · D+49), 가족 줄과 권한 태그, 기록 줄, 계정', async () => {
+test('설정 화면: 맨 위 내 정보 카드(이름·권한·로그인), 네모 칸, 아기 줄(남아 · D+49), 가족 줄과 권한 태그, 기록 줄, 계정', async () => {
   const { fam } = await boot();
   const dad = await joinAs(srv, fam.k, '기록', { id: 1002, nickname: '아빠' });
   await joinAs(srv, fam.k, '보기', { id: 1003, nickname: '할머니' });
   const { page, errors } = await phone(fam.k);
   await gotoSettings(page);
   const labels = await page.locator('[data-view=settings] [data-group]').evaluateAll((els) => els.map((e) => e.dataset.group));
-  assert.deepEqual(labels, ['내 정보', '아기', '가족', '알림 · 수면', '연결', '화면', '계정']);
+  assert.deepEqual(labels, ['내 정보', '아기', '설정', '계정']);
   assert.match(await page.locator('[data-version]').innerText(), /^Version \d+\.\d+$/); // 맨 아래 버전
   assert.match(await page.locator('[data-view="settings"] .pg > :last-child').innerText(), /Todak[\s\S]*개인정보 처리방침[\s\S]*이용 안내[\s\S]*© 2026 MAKERSKIM\. All rights reserved\.$/);
   for (const n of ['privacy', 'terms']) assert.equal((await fetch(srv.url + '/guide/' + n + '.html')).status, 200);
@@ -82,8 +82,8 @@ test('설정 화면: 맨 위 내 정보 카드(이름·권한·로그인), 그�
   assert.equal(await sheetLink.getAttribute('target'), '_blank');
   assert.equal(await sheetLink.locator('.v').innerText(), '열기');
   assert.equal(await page.locator('[data-row=siri] .v').innerText(), '설정');
-  assert.deepEqual(await page.locator('[data-group="연결"] .row').evaluateAll((els) => els.map((e) => e.dataset.row)), ['sheet', 'siri', 'open', 'code'], '서버가 최신이면 서버 줄 없음');
-  assert.deepEqual(await page.locator('[data-group="계정"] .row').evaluateAll((els) => els.map((e) => [[...e.childNodes].find((n) => n.nodeType === 3).textContent, !!e.querySelector('.ri svg')])), [['로그아웃', true], ['다른 기록으로 바꾸기', true]]);
+  assert.deepEqual(await page.locator('.tgrid .tile, .xtra .row').evaluateAll((els) => els.map((e) => e.dataset.row)), ['family', 'invite', 'reminders', 'autosleep', 'night', 'buttons', 'sheet', 'siri', 'open', 'code'], '서버가 최신이면 서버 줄 없음');
+  assert.deepEqual(await page.locator('[data-group="계정"] button').evaluateAll((els) => els.map((e) => [[...e.childNodes].find((n) => n.nodeType === 3).textContent, !!e.querySelector('i svg')])), [['로그아웃', true], ['다른 기록으로 바꾸기', true]]);
   assert.equal(await page.locator('[data-row=name] .v').innerText(), '엄마');
   void dad;
   await noHScroll(page);
@@ -96,7 +96,7 @@ test('아기 추가: 2000px 사진 → 80KB 이하·400px, 다음 안 쓴 색, �
   const { page, errors } = await phone(fam.k);
   const sent = saves(page);
   await gotoSettings(page);
-  await btn(page.locator('[data-view=settings]'), '추가').click();
+  await btn(page.locator('[data-view=settings]'), '아기 추가').click();
   await page.waitForSelector('[data-view="baby-edit"]');
   assert.equal(await page.locator('[data-view="baby-edit"] h3').innerText(), '아기 추가');
   assert.equal(await page.locator('.sw .sel').getAttribute('data-color'), '#1F9D6B', '둘이 쓴 파랑·주황 다음 색');
@@ -255,7 +255,7 @@ test('권한 바꾸기: 관리자가 할머니를 보기로 → 할머니 홈 �
   assert.equal((await pull(fam.k)).records.filter((r) => r.babyId === babies[0].id).length, 0, '버린 기록은 서버에 없음');
   // 설정에서도 편집 버튼 없음
   await gotoSettings(g.page);
-  assert.equal(await g.page.locator('[data-view=settings] .gl button').count(), 0);
+  assert.equal(await g.page.locator('[data-view=settings] .kadd').count(), 0);
   assert.equal(await g.page.locator('[data-baby-row]').evaluateAll((els) => els.every((e) => e.tagName === 'DIV')), true);
   assert.equal(await g.page.locator('[data-row=night]').evaluate((e) => e.tagName), 'DIV');
   assert.equal(await g.page.locator('[data-row=siri]').count(), 0);
@@ -310,7 +310,7 @@ test('가족이 아닌 권한: 기록은 가족 메뉴·초대·밤잠 편집 �
   const { page } = await phone(dad.k);
   await gotoSettings(page);
   assert.equal(await page.locator('[data-row=invite]').count(), 0);
-  assert.equal(await btn(page.locator('[data-view=settings]'), '추가').count(), 1);
+  assert.equal(await btn(page.locator('[data-view=settings]'), '아기 추가').count(), 1);
   assert.equal(await page.locator('[data-row=night]').evaluate((e) => e.tagName), 'DIV');
   assert.equal(await page.locator('[data-row=night] .v').innerText(), '19:00–07:00');
   assert.equal(await babyRow(page, '하준').evaluate((e) => e.tagName), 'BUTTON');
@@ -551,7 +551,7 @@ test('폭 320: 설정·아기 추가·시리에 좌우 스크롤 없음, 누르�
   };
   await gotoSettings(page);
   await check('설정');
-  await btn(page.locator('[data-view=settings]'), '추가').click();
+  await btn(page.locator('[data-view=settings]'), '아기 추가').click();
   await page.waitForSelector('[data-view="baby-edit"]');
   await page.getByLabel('이름', { exact: true }).fill('아주아주긴아기이름열두자이상');
   await check('아기 추가');
@@ -573,7 +573,7 @@ test('화면 그림: 설정·아기 추가·시리 (375, 밝게·어둡게)', as
     await gotoSettings(page);
     await page.waitForTimeout(1900); // 등장 움직임이 끝난 뒤
     await shot(page, `task14-settings-375-${scheme}.png`);
-    await btn(page.locator('[data-view=settings]'), '추가').click();
+    await btn(page.locator('[data-view=settings]'), '아기 추가').click();
     await page.waitForSelector('[data-view="baby-edit"]');
     await page.getByLabel('이름', { exact: true }).fill('하늘');
     await page.waitForTimeout(1900);
@@ -835,6 +835,7 @@ test('통계 그 외: 새 버튼마다 카드(횟수·하루 횟수·총 시간)
   ]);
   const { page, errors } = await phone(fam.k);
   await page.locator('.tabbar button', { hasText: '통계' }).click();
+  await page.locator('[data-cat=other]').click();
   const c = page.locator('[data-card="c:터미타임"]');
   await c.waitFor();
   assert.equal(await c.locator('.ch').innerText(), '그 외 · 터미타임');
@@ -843,9 +844,7 @@ test('통계 그 외: 새 버튼마다 카드(횟수·하루 횟수·총 시간)
   assert.deepEqual(await c.locator('.tbl .r', { hasText: /^횟수/ }).first().locator('b').allInnerTexts(), ['2회', '1회']);
   assert.deepEqual(await cells('총 시간'), ['35분', '10분']);
   assert.equal(await page.locator('[data-card="c:목욕"]').count(), 0);
-  // 목록 모드에도 같은 카드
-  await page.locator('[data-view=stats] .top').getByRole('button', { name: '목록' }).click();
-  await page.locator('[data-card="c:터미타임"] .tbl').waitFor();
+  assert.equal(await page.locator('.prow .seg').isVisible(), false, '표뿐이라 고르기 칸 없음');
   assert.deepEqual(errors, []);
 });
 

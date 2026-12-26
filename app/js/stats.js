@@ -266,9 +266,9 @@ export function dialArcs(records, babyId, day, now) {
   const sleep = [];
   for (const p of sleepPieces(records, babyId, now)) {
     const s = Math.max(p.start, day), e = Math.min(p.end, end);
-    if (e > s) sleep.push([h(s), h(e)]);
+    if (e > s) sleep.push([h(s), h(e), p.rec.id]);
   }
   sleep.sort((a, b) => a[0] - b[0]);
-  const feeds = live(records, babyId).filter((r) => FEEDS.includes(r.item) && inRange(r, day, end)).map((r) => h(r.start)).sort((a, b) => a - b);
+  const feeds = live(records, babyId).filter((r) => FEEDS.includes(r.item) && inRange(r, day, end)).map((r) => [h(r.start), r.id]).sort((a, b) => a[0] - b[0]);
   return { sleep, feeds };
 }

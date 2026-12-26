@@ -22,8 +22,8 @@ test('daySummary / dialArcs: 자정 넘는 수면 (Review 2)', () => {
   const r = [rec('수면', K('2026-12-19T22:00'), K('2026-12-20T02:00'))];
   assert.equal(S.daySummary(r, 'b1', K('2026-12-19T00:00')).sleepMin, 120);
   assert.equal(S.daySummary(r, 'b1', K('2026-12-20T00:00')).sleepMin, 120);
-  assert.deepEqual(S.dialArcs(r, 'b1', K('2026-12-20T00:00')).sleep, [[0, 2]]);
-  assert.deepEqual(S.dialArcs(r, 'b1', K('2026-12-19T00:00')).sleep, [[22, 24]]);
+  assert.deepEqual(S.dialArcs(r, 'b1', K('2026-12-20T00:00')).sleep.map((x) => x.slice(0, 2)), [[0, 2]]);
+  assert.deepEqual(S.dialArcs(r, 'b1', K('2026-12-19T00:00')).sleep.map((x) => x.slice(0, 2)), [[22, 24]]);
 });
 
 test('daySummary 합산, 삭제 무시, 다른 아기 무시', () => {
@@ -38,7 +38,7 @@ test('daySummary 합산, 삭제 무시, 다른 아기 무시', () => {
     rec('수면', K('2026-12-20T13:00'), K('2026-12-20T14:30')),
   ];
   assert.deepEqual(S.daySummary(r, 'b1', d), { feeds: 3, perFeedMl: 90, perSleepMin: 90, diaperGapMin: 30, feedMl: 180, sleepMin: 90, pee: 1, poo: 1, diapers: 2 });
-  assert.deepEqual(S.dialArcs(r, 'b1', d).feeds, [8, 10, 12]);
+  assert.deepEqual(S.dialArcs(r, 'b1', d).feeds.map((x) => x[0]), [8, 10, 12]);
 });
 
 test('진행 중 수면은 now를 줄 때만 반영', () => {
@@ -46,7 +46,7 @@ test('진행 중 수면은 now를 줄 때만 반영', () => {
   const d = K('2026-12-20T00:00');
   assert.equal(S.daySummary(r, 'b1', d).sleepMin, 0);
   assert.equal(S.daySummary(r, 'b1', d, K('2026-12-20T11:30')).sleepMin, 90);
-  assert.deepEqual(S.dialArcs(r, 'b1', d, K('2026-12-20T11:30')).sleep, [[10, 11.5]]);
+  assert.deepEqual(S.dialArcs(r, 'b1', d, K('2026-12-20T11:30')).sleep.map((x) => x.slice(0, 2)), [[10, 11.5]]);
 });
 
 test('feedStats: 30일 하루 분유 6번 x 120ml', () => {

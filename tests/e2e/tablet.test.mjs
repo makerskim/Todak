@@ -229,7 +229,7 @@ test('오늘: 가로는 시계·합계 왼쪽 + 목록 오른쪽, 세로는 시�
   } finally { await srv.close(); }
 });
 
-test('통계: 카드가 2칸 이상 격자(가로 3칸), 좌우 스크롤 없음', async () => {
+test('통계: 한 항목의 그래프와 표를 함께(가로 나란히, 세로 위아래), 스크롤 없음', async () => {
   const { srv, fam } = await boot(2, { days: 40 });
   try {
     for (const scheme of ['light', 'dark']) {
@@ -239,26 +239,25 @@ test('통계: 카드가 2칸 이상 격자(가로 3칸), 좌우 스크롤 없음
           await page.locator('#tabbar [data-tab="stats"]').click();
           await page.waitForSelector('[data-view="stats"] .card[data-card]');
           await settle(page);
-          const cols = await page.evaluate(() => [...new Set([...document.querySelectorAll('.sbody>.card[data-card]')].map((e) => Math.round(e.getBoundingClientRect().left)))].length);
-          assert.ok(cols >= 2, `${name} ${scheme}: ${cols}칸`);
-          if (w >= 1100) assert.ok(cols >= 3); // 윗줄 3칸, 아랫줄 넓은 2칸
-          // 빈칸 없음: 줄마다 카드가 오른쪽 끝까지
-          const holes = await page.evaluate(() => { const c = [...document.querySelectorAll('.sbody>.card[data-card]')].map((e) => e.getBoundingClientRect()); const R = Math.max(...c.map((r) => r.right)), rows = {}; for (const r of c) (rows[Math.round(r.top)] ||= []).push(r.right); return Object.values(rows).filter((x) => Math.abs(Math.max(...x) - R) > 2).length; });
-          assert.equal(holes, 0, `통계 빈칸 ${name}`);
-          await noHScroll(page);
-          assert.deepEqual(await fails(page, `통계 ${name} ${scheme}`), []);
-          await page.locator('[data-view="stats"] .seg button', { hasText: '목록' }).click();
-          await page.waitForSelector('.sbody>.card.lst');
-          await noHScroll(page);
-          assert.deepEqual(await fails(page, `통계 목록 ${name} ${scheme}`), []);
-          if (scheme === 'light' && name === '세로') { await page.locator('[data-view="stats"] .seg button', { hasText: '그래프' }).click(); await page.waitForSelector('.sbody>.card[data-card]'); await settle(page); await shot(page, 'tab-stats-portrait.png'); }
+          for (const c of ['feed', 'sleep', 'diaper', 'temp', 'weight']) {
+            await page.locator(`[data-cat=${c}]`).click();
+            await settle(page);
+            const b = await page.evaluate(() => [...document.querySelectorAll('.sbody>.card[data-card]')].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }));
+            assert.equal(b.length, 2, '그래프와 표를 함께');
+            if (w > h) assert.ok(b[0][2] < b[1][0] && b[0][1] === b[1][1] && b[0][3] === b[1][3], `나란히 ${b}`); else assert.ok(b[0][3] < b[1][1] && b[0][0] === b[1][0], `위아래 ${b}`);
+            assert.ok(b[1][3] <= h, '한 화면에');
+            await noHScroll(page);
+            assert.deepEqual(await fails(page, `통계 ${c} ${name} ${scheme}`), []);
+          }
+          assert.equal(await page.locator('.prow .seg').isVisible(), false, '둘 다 보이니 고르기 칸은 숨김');
+          if (scheme === 'light' && name === '세로') await shot(page, 'tab-stats-portrait.png');
         } finally { await ctx.close(); }
       }
     }
   } finally { await srv.close(); }
 });
 
-test('설정·아기 수정·시리: 가운데, 넓으면 설정은 두 칸(1040px 이하)·나머지 640px 이하, 탭 막대 가운데', async () => {
+test('설정은 한 화면에(가로는 두 쪽), 아기 수정은 가운데 640px 이하, 탭 막대 가운데', async () => {
   const { srv, fam } = await boot(2);
   try {
     for (const scheme of ['light', 'dark']) {
@@ -273,12 +272,9 @@ test('설정·아기 수정·시리: 가운데, 넓으면 설정은 두 칸(1040
             const tb = [...document.querySelectorAll('#tabbar button')].map((e) => e.getBoundingClientRect());
             return { l: b.left, r: b.right, w: innerWidth, tl: tb[0].left, tr: tb[tb.length - 1].right };
           });
-          assert.ok(g.r - g.l <= (w >= 900 ? 1040 : 640), `폭 ${g.r - g.l}`);
-          if (w >= 900) { // 두 칸: 나란한 칸은 위아래가 같은 선
-            const m = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-group] .list')].map((e) => { const r = e.getBoundingClientRect(); return [e.closest('[data-group]').dataset.group, [Math.round(r.top), Math.round(r.bottom)]]; })));
-            for (const [a, b] of [['아기', '가족'], ['알림 · 수면', '연결'], ['화면', '계정']]) assert.deepEqual(m[a], m[b], `${a}|${b}`);
-          }
-          assert.ok(Math.abs(g.l - (g.w - g.r)) < 2, '가운데');
+          const t = await page.evaluate(() => { const r = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }; return { me: r('.mecard'), grid: r('.tgrid'), foot: r('.foot2') }; });
+          if (w > h) assert.ok(t.me[2] < t.grid[0] && t.me[1] === t.grid[1], `가로는 네모 칸이 오른쪽 ${JSON.stringify(t)}`); else assert.ok(t.me[3] < t.grid[1] && Math.abs(g.l - (g.w - g.r)) < 2, '세로는 위아래');
+          assert.ok(Math.max(t.grid[3], t.foot[3]) <= h, '한 화면에');
           assert.ok(Math.abs(g.tl - (g.w - g.tr)) < 2, '탭 막대 가운데');
           await noHScroll(page);
           assert.deepEqual(await fails(page, `설정 ${name} ${scheme}`), []);

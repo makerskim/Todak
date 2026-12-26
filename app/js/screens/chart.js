@@ -2,7 +2,7 @@
 import { dot } from './stats-data.js';
 
 const FONT = 'font-family="Pretendard, sans-serif"';
-const H0 = 120, H_MAX = 300;
+const H0 = 120, H_MAX = 620;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // 눈금: 범위 안의 보기 좋은 값(1·2·5 × 10의 거듭제곱 × unit) 두세 개
