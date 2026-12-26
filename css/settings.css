@@ -59,14 +59,11 @@
 .rtop .bl svg{width:26px;height:26px}
 .rtop small{display:block;font-size:14px;font-weight:600;color:var(--sub);margin-bottom:2px}
 .sheet.remind h4{font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
-.rtb{background:var(--well);border-radius:22px;padding:6px 8px 8px 16px;display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n),62px);align-items:center;row-gap:4px}
-.rtb .rh{height:34px;line-height:34px;text-align:center;font-size:13px;font-weight:700;color:var(--cink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rtb .rn{font-size:18px;font-weight:700;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
-.rck{width:44px;height:44px;margin:3px auto;border-radius:50%;display:grid;place-items:center;border:2px solid color-mix(in srgb,var(--ink) 22%,var(--card));background:var(--card);color:transparent}
-.rck.on{background:var(--cs);border-color:transparent;color:#fff}
-.rck svg{width:20px;height:20px}
-.sheet.remind .row2{grid-template-columns:1fr 1.6fr;margin-top:24px}
-@media (max-width:360px){.rtb{grid-template-columns:minmax(0,1fr) repeat(var(--n),50px);padding-left:12px}.rtb .rn{font-size:16px}}
+.rlist{display:grid;gap:8px}
+.rrow{background:var(--tint);border-radius:16px;padding:14px 16px;display:grid;grid-template-columns:minmax(56px,max-content) minmax(0,1fr);column-gap:14px;align-items:baseline}
+.rrow .rh{max-width:96px;font-size:15px;font-weight:700;color:var(--cink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rrow .rn{font-size:18px;font-weight:700;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+.sheet.remind .row2{margin-top:20px}
 @media (min-width:768px){.sheet.dlg.remind{width:440px;max-width:440px}}
 @media (min-width:900px){
 .view[data-view=settings]>.pg,.view[data-view=family]>.pg{max-width:1040px}
