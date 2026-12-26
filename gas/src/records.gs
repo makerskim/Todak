@@ -69,7 +69,7 @@ function settingsFromRows(rows) {
     buttons: buttonsParse_(m['버튼']),
     address: m['주소'] ? String(m['주소']) : '',
     autoSleep: String(m['수유뒤수면']) === 'true', // 가족 모두 같음: 수유 끝나면 수면 자동 시작
-    groups: groupsParse_(m['가족그룹']), reminders: remindersParse_(m['할일알림']), reminderDone: doneParse_(m['할일완료']),
+    groups: groupsParse_(m['가족그룹']), reminders: remindersParse_(m['할일알림']),
     sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
   };
 }

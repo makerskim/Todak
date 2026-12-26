@@ -1,9 +1,8 @@
 // 가족 그룹과 할 일 알림. 둘 다 설정 탭에 JSON 한 칸으로 저장하고, 하나씩 더하고 고치고 지움(두 관리자가 겹쳐도 서로 지우지 않게).
 // 가족그룹 = [{id,name,members:[가족id]}] : 한 사람은 한 그룹에만. 권한과는 상관없는 정리용.
 // 할일알림 = [{id,text,time:'HH:mm',babies:[아기id],on,since}] : since(ms) 뒤에 오는 시각부터 알림.
-// 할일완료 = {'yyyy-MM-dd': {알림id: ['아기id/할 일']}} : 가족 휴대폰끼리 같은 체크. 최근 3일만 둠.
 
-const MAX_GROUPS = 12, MAX_REMINDERS = 30, DONE_DAYS = 3;
+const MAX_GROUPS = 12, MAX_REMINDERS = 30;
 const SHORT_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 
 function jsonOf_(v, fallback) {
@@ -16,7 +15,6 @@ function jsonOf_(v, fallback) {
 }
 function groupsParse_(v) { return jsonOf_(v, []); }
 function remindersParse_(v) { return jsonOf_(v, []); }
-function doneParse_(v) { return jsonOf_(v, {}); }
 
 function settingValue_(name) {
   const row = readAll('설정').filter(function (r) { return r['이름'] === name; })[0];
@@ -83,23 +81,4 @@ function remindersPut_(r) {
   r.since = same ? old.since : nowMs();
   const out = old ? list.map(function (x) { return x.id === r.id ? r : x; }) : list.concat([r]);
   return out.length > MAX_REMINDERS ? null : out;
-}
-
-// 팝업의 체크: {day:'yyyy-MM-dd', id, keys:['아기id/할 일'], on}. 기록 권한이면 됨
-function reminderCheck(body) {
-  const keys = idsOf_(body.keys);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.day || '')) || !SHORT_ID_RE.test(String(body.id || '')) || !keys || !keys.length || typeof body.on !== 'boolean') {
-    return { ok: false, err: 'bad_request' };
-  }
-  return withLock_(function () {
-    const all = doneParse_(settingValue_('할일완료'));
-    const day = all[body.day] || {};
-    const cur = (day[body.id] || []).filter(function (k) { return keys.indexOf(k) < 0; });
-    day[body.id] = body.on ? cur.concat(keys) : cur;
-    all[body.day] = day;
-    const out = {};
-    Object.keys(all).sort().slice(-DONE_DAYS).forEach(function (d) { out[d] = all[d]; });
-    upsert('설정', { 이름: '할일완료', 값: JSON.stringify(out) }, '이름');
-    return { ok: true, settings: settingsFromRows(readAll('설정')) };
-  });
 }

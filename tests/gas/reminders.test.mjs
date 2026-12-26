@@ -1,4 +1,4 @@
-// 서버: 가족 그룹, 할 일 알림, 체크
+// 서버: 가족 그룹, 할 일 알림
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeGoogle } from './fake-google.mjs';
@@ -38,15 +38,4 @@ test('알림: 그대로면 since 유지, 시간·내용을 바꾸거나 다시 �
   for (const bad of [{ time: '25:00' }, { text: '' }, { babies: [] }, { on: 1 }, { id: 'a b' }, { text: '가'.repeat(41) }]) assert.equal(save(gas, { reminder: R(bad) }).err, 'bad_request');
   save(gas, { reminder: R({ id: 'r2' }) });
   assert.deepEqual(save(gas, { reminder: { id: 'r1', removed: true } }).settings.reminders.map((r) => r.id), ['r2']);
-});
-
-test('체크: 합치고 빼고, 최근 3일만 남김', () => {
-  const { gas } = setup();
-  const check = (day, keys, on = true) => plain(gas.reminderCheck({ day, id: 'r1', keys, on }));
-  check('2026-12-20', ['a/유산균']);
-  assert.deepEqual(check('2026-12-20', ['b/유산균', 'a/유산균']).settings.reminderDone['2026-12-20'].r1.sort(), ['a/유산균', 'b/유산균']);
-  assert.deepEqual(check('2026-12-20', ['a/유산균'], false).settings.reminderDone['2026-12-20'].r1, ['b/유산균']);
-  for (const d of ['21', '22', '23']) check('2026-12-' + d, ['a/유산균']);
-  assert.deepEqual(Object.keys(check('2026-12-23', ['b/유산균']).settings.reminderDone), ['2026-12-21', '2026-12-22', '2026-12-23']);
-  assert.equal(check('어제', ['a']).err, 'bad_request');
 });

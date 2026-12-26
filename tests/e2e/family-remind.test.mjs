@@ -87,84 +87,67 @@ test('가족: 그룹 만들기 → 사람 옮기기 → 이름 수정 → 삭제
   assert.deepEqual([...errors, ...g.errors, ...t.errors], []);
 });
 
-test('할 일 알림: 추가 → 시간이 되면 팝업 → 아기마다 체크 → 10분 뒤 → 모두 완료, 다른 휴대폰도 함께', async () => {
-  const a = await phone(), b = await phone(fam.k, { width: 1180, height: 820 });
-  const { page } = a;
+const pop = (p) => p.locator('.sheet.remind:not(.closing)');
+const live = async (page, ms) => { await page.clock.runFor(ms); }; // 켜 둔 채로 시간이 흐름
+
+test('할 일 알림: 아기별로 추가 → 시간이 되면 아기마다 할 일을 알려 줌 → [확인]뿐, 다시 안 뜸', async () => {
+  const { page, errors } = await phone();
   await tab(page, '설정');
   assert.match(await page.locator('[data-row=reminders] .v').innerText(), /없음/);
   await page.locator('[data-row=reminders]').click();
+  const add = async (text, off) => {
+    await btn(page, '알림 추가').click();
+    await sheet(page).getByLabel('내용').fill(text);
+    if (off) await btn(sheet(page), off).click(); // 이 아기는 뺌
+    await btn(sheet(page), '저장').click(); // 시간은 다음 정각(10:00)
+    await gone(page);
+  };
   await btn(page, '알림 추가').click();
   await btn(sheet(page), '저장').click();
   assert.equal(await sheet(page).locator('.msgline').innerText(), '내용 입력');
-  await sheet(page).getByLabel('내용').fill('유산균, 비타민D');
-  await btn(sheet(page), '저장').click(); // 시간은 다음 정각(10:00)
-  await gone(page);
-  const row = page.locator('[data-reminder]');
-  assert.equal(await row.locator('.tm').innerText(), '10:00');
-  assert.equal(await row.locator('b').innerText(), '유산균, 비타민D');
-  const id = await row.getAttribute('data-reminder');
-  const pop = (p) => p.locator('.sheet.remind:not(.closing)');
+  await page.keyboard.press('Escape'); await gone(page);
+  await add('유산균, 비타민D', '서아');
+  await add('목욕', '하준');
+  assert.deepEqual(await page.locator('[data-reminder] .tm').allInnerTexts(), ['10:00', '10:00']);
   assert.equal(await pop(page).count(), 0, '시간 전에는 없음');
-  await b.page.evaluate(async () => { await (await import('/js/sync.js')).pull(); });
-  await at(page, NOW + 2 * MIN); await at(b.page, NOW + 2 * MIN);
-  await pop(page).waitFor(); await pop(b.page).waitFor();
+  await live(page, 2 * MIN + 6000);
+  await pop(page).waitFor();
   assert.equal(await pop(page).locator('h4').innerText(), '오전 10:00');
-  assert.equal(await pop(page).locator('.rck').count(), 4);
-  await pop(page).getByRole('checkbox', { name: '하준 유산균' }).click();
-  assert.equal(await pop(page).getByRole('checkbox', { name: '하준 유산균' }).getAttribute('aria-checked'), 'true');
-  await until(async () => (await settings()).reminderDone['2026-12-26']?.[id]?.length === 1, '서버에 체크');
-  // 다른 기기에도 그 체크가 보임
-  await b.page.evaluate(async () => { await (await import('/js/sync.js')).pull(); });
-  await b.page.waitForFunction(() => document.querySelectorAll('.rck.on').length === 1);
-  // 10분 뒤: 닫히고, 9분에는 없고, 10분에 다시
-  await btn(pop(page), '10분 뒤').click(); await gone(page);
-  await at(page, NOW + 10 * MIN);
-  assert.equal(await pop(page).count(), 0);
-  await at(page, NOW + 13 * MIN);
-  await pop(page).waitFor();
-  assert.equal(await pop(page).locator('.rck.on').count(), 1, '체크는 그대로');
-  await btn(pop(page), '모두 완료').click(); await gone(page);
-  await until(async () => (await settings()).reminderDone['2026-12-26'][id].length === 4, '모두 완료');
-  // 다른 기기의 팝업은 저절로 닫힘
-  await b.page.evaluate(async () => { await (await import('/js/sync.js')).pull(); });
-  await gone(b.page);
-  await at(page, NOW + 60 * MIN);
-  assert.equal(await pop(page).count(), 0, '다 한 뒤에는 안 뜸');
-  await at(page, NOW + 24 * 60 * MIN + 3 * MIN);
-  await pop(page).waitFor();
-  assert.equal(await pop(page).locator('.rck.on').count(), 0, '다음 날은 새로');
-  assert.deepEqual([...a.errors, ...b.errors], []);
+  assert.deepEqual(await pop(page).locator('.rrow').evaluateAll((es) => es.map((e) => [...e.children].map((c) => c.textContent))), [['하준', '유산균, 비타민D'], ['서아', '목욕']]);
+  assert.deepEqual(await pop(page).locator('button').allInnerTexts(), ['확인'], '버튼은 하나');
+  await btn(pop(page), '확인').click();
+  await page.clock.runFor(1000); await gone(page);
+  await live(page, 15 * MIN);
+  assert.equal(await pop(page).count(), 0, '다시 안 뜸');
+  assert.deepEqual(errors, []);
 });
 
-test('할 일 알림: 끄면 안 뜸, 수정, 삭제·되돌리기, 인터넷 없이 체크해도 나중에 보냄', async () => {
+test('할 일 알림: 꺼져 있거나 화면이 꺼진 동안 지난 것은 안 뜸, 끈 알림도 안 뜸, 글 쓰는 창이 닫히면 뜸, 수정·삭제·되돌리기', async () => {
   srv.google.setNow(NOW - 60 * MIN);
-  for (const r of [{ id: 'r1', text: '철분제', time: '10:00', babies: [babies[0].id], on: true }, { id: 'r2', text: '목욕', time: '10:01', babies: babies.map((b) => b.id), on: true }]) await api(srv, 'settings.save', { k: fam.k, settings: { reminder: r } });
+  for (const r of [{ id: 'r1', text: '철분제', time: '09:57', on: true }, { id: 'r2', text: '목욕', time: '10:01', on: false }, { id: 'r3', text: '비타민D', time: '10:05', on: true }, { id: 'r4', text: '유산균', time: '10:30', on: true }]) await api(srv, 'settings.save', { k: fam.k, settings: { reminder: { ...r, babies: babies.map((b) => b.id) } } });
   srv.google.setNow(NOW);
-  const { page, ctx, errors } = await phone();
+  const { page, errors } = await phone(); // 09:58에 켬
+  await live(page, 4 * MIN);
+  assert.equal(await pop(page).count(), 0, '켜기 전 09:57과 꺼 둔 10:01은 안 뜸');
+  await at(page, NOW + 20 * MIN); // 휴대폰 화면이 꺼져 10:05를 지나 10:18에 다시 켬
+  assert.equal(await pop(page).count(), 0, '꺼진 동안 지난 10:05는 안 뜸');
   await tab(page, '설정'); await page.locator('[data-row=reminders]').click();
-  await page.locator('[data-reminder=r2] .sw2').click();
-  await page.locator('[data-reminder=r2].off').waitFor();
   await page.locator('[data-reminder=r1] .rmo').click();
   await sheet(page).getByLabel('내용').fill('철분제, 유산균');
-  await btn(sheet(page), '저장').click(); await gone(page);
-  assert.equal(await page.locator('[data-reminder=r1] b').innerText(), '철분제, 유산균');
+  await live(page, 13 * MIN); // 창을 연 채로 10:30
+  assert.equal(await pop(page).count(), 0, '글 쓰는 창이 떠 있으면 기다림');
+  await btn(sheet(page), '저장').click();
+  await page.waitForFunction(() => !document.querySelector('.sheet:not(.remind)'));
+  await page.clock.runFor(6000);
+  await pop(page).waitFor();
+  assert.match(await pop(page).innerText(), /오전 10:30/);
+  await btn(pop(page), '확인').click(); await page.clock.runFor(1000); await gone(page);
+  assert.equal(await page.locator('[data-reminder=r1] .nmw b').innerText(), '철분제, 유산균');
   await page.locator('[data-reminder=r2] .rmo').click();
   await btn(sheet(page), '삭제').click(); await gone(page);
-  await page.waitForFunction(() => document.querySelectorAll('[data-reminder]').length === 1);
+  await page.waitForFunction(() => document.querySelectorAll('[data-reminder]').length === 3);
   await page.locator('.toast').getByRole('button', { name: '되돌리기' }).click();
   await page.locator('[data-reminder=r2].off').waitFor();
-  await ctx.setOffline(true);
-  await at(page, NOW + 4 * MIN);
-  const pop = page.locator('.sheet.remind:not(.closing)');
-  await pop.waitFor();
-  assert.equal(await pop.locator('.rck').count(), 2, '철분제·유산균 × 하준');
-  await btn(pop, '모두 완료').click(); await gone(page);
-  await page.clock.runFor(12000);
-  assert.equal(await pop.count(), 0, '꺼 둔 목욕은 안 뜸');
-  assert.equal((await settings()).reminderDone['2026-12-26'], undefined);
-  await ctx.setOffline(false);
-  await page.clock.runFor(65000);
-  await until(async () => (await settings()).reminderDone['2026-12-26']?.r1?.length === 2, '연결되면 보냄');
   assert.deepEqual(errors, []);
 });
 
