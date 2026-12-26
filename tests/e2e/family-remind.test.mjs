@@ -78,12 +78,16 @@ test('가족: 그룹 만들기 → 사람 옮기기 → 이름 수정 → 삭제
   await tab(g.page, '설정'); await g.page.locator('[data-row=family]').click();
   await g.page.locator('[data-fgroup="조부모"]').waitFor();
   assert.equal(await g.page.locator('.gcard button, .fact').count(), 0);
-  // 넓은 태블릿은 두 칸
+  // 태블릿은 한 줄에 두 사람. 어디서나 사람마다 따로 떨어진 칸
   const t = await phone(fam.k, { width: 1180, height: 820 });
   await tab(t.page, '설정'); await t.page.locator('[data-row=family]').click();
-  await t.page.locator('.fcol').nth(1).waitFor();
-  const [a, b] = await t.page.locator('.fcol').evaluateAll((es) => es.map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.top), Math.round(r.bottom), Math.round(r.width)]));
-  assert.deepEqual(a, b, '두 칸 위·아래가 같은 선');
+  const boxes = (q) => q.locator('[data-fgroup="조부모"] .mcard').evaluateAll((es) => es.map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.top), Math.round(r.height), Math.round(r.left), Math.round(r.right)]));
+  await t.page.locator('.mcard').nth(1).waitFor();
+  const [a, b] = await boxes(t.page);
+  assert.deepEqual(a.slice(0, 2), b.slice(0, 2), '두 칸 위·아래가 같은 선');
+  assert.ok(b[2] - a[3] >= 8, '사이가 떨어짐');
+  const [c, d] = await boxes(page);
+  assert.ok(d[0] - (c[0] + c[1]) >= 8, '휴대폰은 위아래로 떨어진 칸');
   assert.deepEqual([...errors, ...g.errors, ...t.errors], []);
 });
 

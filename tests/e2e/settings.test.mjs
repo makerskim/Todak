@@ -32,7 +32,7 @@ const sheet = (page) => page.locator('.sheet:not(.closing)');
 const toast = (page) => page.locator('.toast:not(.hide)');
 const btn = (loc, name) => loc.getByRole('button', { name, exact: true });
 const lsGet = (page, k) => page.evaluate((x) => localStorage.getItem(x), k);
-const gotoFamily = async (page) => { await gotoSettings(page); await page.locator('[data-row=family]').click(); await page.waitForSelector('[data-view="family"] .gcard'); };
+const gotoFamily = async (page) => { await gotoSettings(page); await page.locator('[data-row=family]').click(); await page.waitForSelector('[data-view="family"] [data-member]'); };
 const member = (page, name) => page.locator('[data-member]', { hasText: name });
 const babyRow = (page, name) => page.locator('[data-baby-row]', { hasText: name });
 const pull = (k) => api(srv, 'pull', { k, since: 0 });
@@ -82,7 +82,7 @@ test('설정 화면: 맨 위 내 정보 카드(이름·권한·로그인), 네�
   assert.equal(await sheetLink.getAttribute('target'), '_blank');
   assert.equal(await sheetLink.locator('.v').innerText(), '기록 원본');
   assert.equal(await page.locator('[data-row=siri] .v').innerText(), '말로 기록');
-  assert.deepEqual(await page.locator('.tgrid .tile, .xtra .row').evaluateAll((els) => els.map((e) => e.dataset.row)), ['family', 'invite', 'reminders', 'autosleep', 'night', 'buttons', 'sheet', 'siri', 'open', 'code'], '서버가 최신이면 서버 줄 없음');
+  assert.deepEqual(await page.locator('.tgrid .tile, .xtra .row').evaluateAll((els) => els.map((e) => e.dataset.row)), ['family', 'reminders', 'autosleep', 'night', 'buttons', 'sheet', 'siri', 'open', 'code'], '서버가 최신이면 서버 줄 없음');
   assert.deepEqual(await page.locator('[data-group="계정"] button').evaluateAll((els) => els.map((e) => [[...e.childNodes].find((n) => n.nodeType === 3).textContent, !!e.querySelector('i svg')])), [['로그아웃', true], ['다른 기록으로 바꾸기', true]]);
   assert.equal(await page.locator('[data-row=name] .v').innerText(), '엄마');
   void dad;
@@ -300,7 +300,7 @@ test('기록을 만든 사람(내 줄)은 늘 관리: 눌러도 권한 창 없�
   await row.click();
   await page.waitForTimeout(400);
   assert.equal(await page.locator('[data-member-sheet]').count(), 0);
-  assert.equal(await row.locator('.v').innerText(), '관리');
+  assert.equal(await row.locator('.v').innerText(), '관리 · 나');
   assert.equal((await pull(fam.k)).me.role, '관리자');
 });
 
@@ -309,13 +309,13 @@ test('가족이 아닌 권한: 기록은 가족 메뉴·초대·밤잠 편집 �
   const dad = await joinAs(srv, fam.k, '기록', { id: 1002, nickname: '아빠' });
   const { page } = await phone(dad.k);
   await gotoSettings(page);
-  assert.equal(await page.locator('[data-row=invite]').count(), 0);
   assert.equal(await btn(page.locator('[data-view=settings]'), '아기 추가').count(), 1);
   assert.equal(await page.locator('[data-row=night]').evaluate((e) => e.tagName), 'DIV');
   assert.equal(await page.locator('[data-row=night] .v').innerText(), '19:00–07:00');
   assert.equal(await babyRow(page, '하준').evaluate((e) => e.tagName), 'BUTTON');
   await gotoFamily(page);
   assert.equal(await page.locator('[data-member]').evaluateAll((els) => els.length === 2 && els.every((e) => e.tagName === 'DIV')), true);
+  assert.equal(await btn(page, '초대하기').count(), 0);
   await member(page, '엄마').click({ force: true });
   assert.equal(await sheet(page).count(), 0);
 });
@@ -324,7 +324,9 @@ test('초대: 권한 고르고 링크 만들기 → 공유(없으면 복사), 7�
   const { fam } = await boot();
   const a = await phone(fam.k, { init: () => { window.__shared = []; navigator.share = async (d) => { window.__shared.push(d); }; } });
   await gotoSettings(a.page);
-  await a.page.locator('[data-row=invite]').click();
+  assert.equal(await btn(a.page, '초대하기').count(), 0, '초대는 가족 그룹 안 한 곳에만');
+  await gotoFamily(a.page);
+  await btn(a.page, '초대하기').click();
   assert.equal(await btn(sheet(a.page), '기록').getAttribute('aria-pressed'), 'true', '처음은 기록');
   await btn(sheet(a.page), '보기').click();
   await btn(sheet(a.page), '링크 만들기').click();
@@ -348,8 +350,8 @@ test('초대: 권한 고르고 링크 만들기 → 공유(없으면 복사), 7�
   // 공유가 없는 휴대폰: 복사
   const b = await phone(fam.k, { init: () => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); } });
   await b.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: srv.url });
-  await gotoSettings(b.page);
-  await b.page.locator('[data-row=invite]').click();
+  await gotoFamily(b.page);
+  await btn(b.page, '초대하기').click();
   await btn(sheet(b.page), '링크 만들기').click();
   const link2 = await sheet(b.page).locator('[data-invite-link]').innerText();
   await noNull(b.page);
@@ -619,9 +621,9 @@ test('시리: 단축어 앱에 다녀오느라 토닥이 꺼져도 주소가 남
 const BASE8 = [['분유', 'bottle', 'time'], ['모유', 'breast', 'time'], ['수면', 'moon', 'time'], ['소변', 'drop', 'once'], ['대변', 'poo', 'once'], ['체온', 'temp', 'value'], ['체중', 'scale', 'value'], ['특이사항', 'note', 'memo']]
   .map(([n, icon, kind]) => ({ id: n, name: n, icon, kind, on: true, base: true }));
 const gotoHome = async (page) => { await page.locator('.tabbar button', { hasText: '홈' }).click(); await page.waitForSelector('[data-view="home"] :is(.baby,.tcard)'); };
-const gotoButtons = async (page) => { await gotoSettings(page); await page.locator('[data-row=buttons]').click(); await page.waitForSelector('[data-view=buttons] .blist .row'); };
+const gotoButtons = async (page) => { await gotoSettings(page); await page.locator('[data-row=buttons]').click(); await page.waitForSelector('[data-view=buttons] [data-btn]'); };
 const homeOrder = (page) => page.locator('.baby').first().locator('.acts8 .a8').allInnerTexts();
-const rowIds = (page) => page.locator('[data-view=buttons] .blist .row').evaluateAll((rs) => rs.map((r) => r.dataset.btn));
+const rowIds = (page) => page.locator('[data-view=buttons] [data-btn]').evaluateAll((rs) => rs.map((r) => r.dataset.btn));
 async function until(fn, ms = 8000) {
   const t = Date.now();
   let last;
@@ -629,15 +631,14 @@ async function until(fn, ms = 8000) {
   assert.fail('기다려도 안 됨: ' + JSON.stringify(last));
 }
 const serverButtons = async (k) => (await pull(k)).settings.buttons;
-/** 손잡이를 끌어 from 줄을 to 줄 자리로(마우스 = pointer) */
+/** 칸을 끌어 from 을 to 자리로(마우스 = pointer) */
 async function dragRow(page, from, to) {
-  const hd = await page.locator(`[data-btn="${from}"] .hd`).boundingBox();
+  const hd = await page.locator(`[data-btn="${from}"]`).boundingBox();
   const tg = await page.locator(`[data-btn="${to}"]`).boundingBox();
   const x = hd.x + hd.width / 2, y = hd.y + hd.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  const ty = tg.y + (tg.y < hd.y ? tg.height * 0.25 : tg.height * 0.75);
-  await page.mouse.move(x, ty, { steps: 12 });
+  await page.mouse.move(tg.x + tg.width / 2, tg.y + tg.height / 2, { steps: 12 });
   await page.mouse.up();
 }
 /** [+ 버튼 추가] 창에서 채우고 추가 */
@@ -654,7 +655,7 @@ async function addButton(page, { name, kind = '시간', icon, unit, step }) {
   await sh.waitFor({ state: 'detached' });
 }
 
-test('버튼: 기본 8개(종류 글), 끌어서 순서 바꾸면 홈 순서가 바뀌고 다른 기기도 받아오기 후 같음, 끄면 홈·태블릿에서 숨김', async () => {
+test('버튼: 기본 8개, 끌어서 자리 바꾸면 홈 순서가 바뀌고 다른 기기도 받아오기 후 같음, 끄면 홈·태블릿에서 숨김', async () => {
   const { fam } = await boot();
   const dad = await joinAs(srv, fam.k, '기록', { id: 1002, nickname: '아빠' });
   const { page, errors } = await phone(fam.k);
@@ -663,11 +664,10 @@ test('버튼: 기본 8개(종류 글), 끌어서 순서 바꾸면 홈 순서가 
   await gotoSettings(page);
   assert.equal(await page.locator('[data-row=buttons] .v').innerText(), '8개 표시');
   await gotoButtons(page);
-  assert.equal(await page.locator('[data-view=buttons] .top h3').innerText(), '버튼');
-  assert.equal(await page.locator('.note2').innerText(), '끌어서 순서 바꾸기 · 끄면 홈에서 숨김');
-  assert.deepEqual(await page.locator('.blist .row').evaluateAll((rs) => rs.map((r) => [r.querySelector('b').textContent, r.querySelector('small').textContent])),
-    [['분유', '시간 · 양'], ['모유', '시간'], ['수면', '시간'], ['소변', '한 번'], ['대변', '한 번'], ['체온', '숫자 · 도'], ['체중', '숫자 · kg'], ['특이사항', '글']]);
-  assert.equal(await page.locator('.blist .hd').count(), 8);
+  assert.equal(await page.locator('[data-view=buttons] .top h3').innerText(), '홈 버튼');
+  assert.equal(await page.locator('.note2').innerText(), '눌러서 켜고 끄기 · 끌어서 자리 바꾸기');
+  assert.deepEqual(await page.locator('[data-btn]').evaluateAll((rs) => rs.map((r) => [r.querySelector('b').textContent, !!r.querySelector('.bi svg')])),
+    ['분유', '모유', '수면', '소변', '대변', '체온', '체중', '특이사항'].map((n) => [n, true]));
   // 수면을 맨 위로
   await dragRow(page, '수면', '분유');
   assert.deepEqual((await rowIds(page)).slice(0, 3), ['수면', '분유', '모유']);
@@ -679,9 +679,9 @@ test('버튼: 기본 8개(종류 글), 끌어서 순서 바꾸면 홈 순서가 
   await other.page.waitForFunction(() => document.querySelector('.baby .acts8 .a8')?.textContent === '수면');
   // 모유 끄기 → 홈에서 숨김
   await gotoButtons(page);
-  await page.locator('[data-btn="모유"] .sw2').click();
-  assert.equal(await page.locator('[data-btn="모유"] .sw2').getAttribute('aria-checked'), 'false');
-  assert.equal(await page.locator('[data-btn="모유"]').evaluate((e) => e.classList.contains('off')), true);
+  await page.locator('[data-btn="모유"]').click();
+  assert.equal(await page.locator('[data-btn="모유"]').getAttribute('aria-checked'), 'false');
+  assert.equal(await page.locator('[data-btn="모유"]').evaluate((e) => e.classList.contains('on')), false);
   await until(async () => (await serverButtons(fam.k))?.find((b) => b.id === '모유')?.on === false);
   await gotoHome(page);
   assert.deepEqual(await homeOrder(page), ['수면', '분유', '소변', '대변', '체온', '체중', '특이사항']);
@@ -701,9 +701,7 @@ test('버튼 추가: 터미타임(시간) → 홈 맨 뒤 → 시작(오늘 목�
   await addButton(page, { name: '터미타임' });
   await toast(page).filter({ hasText: '터미타임 버튼 추가' }).waitFor();
   const row = page.locator('[data-btn]', { hasText: '터미타임' });
-  assert.equal(await row.locator('.newtag').innerText(), '추가');
-  assert.equal(await row.locator('small').innerText(), '시간');
-  assert.equal(await row.locator('.ri svg').count(), 1);
+  assert.equal(await row.locator('.bi svg').count(), 1);
   const saved = await until(async () => (await serverButtons(fam.k))?.find((b) => b.name === '터미타임'));
   assert.deepEqual([saved.kind, saved.icon, saved.on, saved.base], ['time', 'blocks', true, undefined]);
   await gotoHome(page);
@@ -753,7 +751,6 @@ test('버튼 추가: 숫자(이유식 · g · 10씩) → 눈금 창 → 저장 "
   assert.equal(await btn(sh, '추가').getAttribute('aria-disabled'), 'false');
   await btn(sh, '추가').click();
   await sh.waitFor({ state: 'detached' });
-  assert.equal(await page.locator('[data-btn]', { hasText: '이유식' }).locator('small').innerText(), '숫자 · g');
   await addButton(page, { name: '목욕', kind: '한 번', icon: '목욕' });
   const list = await until(async () => { const b = await serverButtons(fam.k); return b && b.length === 10 && b; });
   assert.deepEqual(list.slice(8).map((b) => [b.name, b.kind, b.icon, b.unit, b.step]), [['이유식', 'value', 'bowl', 'g', 10], ['목욕', 'once', 'bath', undefined, undefined]]);
@@ -807,17 +804,16 @@ test('버튼 추가 창: 이름 7자면 [추가] 꺼짐(7/6), 같은 이름·기
   assert.equal(await sh.count(), 1, '꺼진 [추가]는 닫지 않음');
 });
 
-test('버튼: 기록·보기 권한은 읽기만(손잡이·[버튼 추가] 없음, 켜기 꺼짐)', async () => {
+test('버튼: 기록·보기 권한은 읽기만([버튼 추가] 없음, 켜고 끄기 안 됨)', async () => {
   const { fam } = await boot();
   const dad = await joinAs(srv, fam.k, '기록', { id: 1002, nickname: '아빠' });
   const gma = await joinAs(srv, fam.k, '보기', { id: 1003, nickname: '할머니' });
   for (const k of [dad.k, gma.k]) {
     const { page } = await phone(k);
     await gotoButtons(page);
-    assert.equal(await page.locator('.blist .row').count(), 8);
-    assert.equal(await page.locator('.blist .hd').count(), 0);
+    assert.equal(await page.locator('[data-btn]').count(), 8);
     assert.equal(await page.locator('.addb').count(), 0);
-    assert.equal(await page.locator('.blist .sw2:disabled').count(), 8);
+    assert.equal(await page.locator('[data-btn]:disabled').count(), 8);
     assert.equal(await page.locator('.note2').innerText(), '관리자만 바꿈');
   }
 });
@@ -912,8 +908,8 @@ test('버튼: 저장이 안 되면(연결 끊김) 화면은 바로, 받아온 �
   const block = (route) => { let b = {}; try { b = JSON.parse(route.request().postData() || '{}'); } catch {} return b.a === 'settings.save' ? route.abort('internetdisconnected') : route.continue(); };
   await page.route(srv.execUrl, block);
   await gotoButtons(page);
-  await page.locator('[data-btn="대변"] .sw2').click();
-  assert.equal(await page.locator('[data-btn="대변"] .sw2').getAttribute('aria-checked'), 'false');
+  await page.locator('[data-btn="대변"]').click();
+  assert.equal(await page.locator('[data-btn="대변"]').getAttribute('aria-checked'), 'false');
   await gotoHome(page);
   assert.equal((await homeOrder(page)).includes('대변'), false);
   const pulled = page.waitForResponse((r) => r.url() === srv.execUrl && (r.request().postData() || '').includes('"pull"'));
@@ -979,7 +975,7 @@ test('버튼: 시트의 버튼 줄에 모르는 아이콘이 있어도 홈·태�
   await page.locator('[data-view=today]').getByRole('button', { name: '목록', exact: true }).click();
   await page.locator('.tl .it', { hasText: '터미타임' }).waitFor();
   await gotoButtons(page);
-  await page.locator('[data-btn="c1"] .ri svg').waitFor();
+  await page.locator('[data-btn="c1"] .bi svg').waitFor();
   const tab = await phone(fam.k, { width: 1180, height: 820 });
   await tab.page.locator('.tcard').first().locator('.tl8[data-item="터미타임"]').waitFor();
   assert.deepEqual(tab.errors, []);

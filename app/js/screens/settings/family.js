@@ -1,4 +1,4 @@
-// 설정 · 가족: 그룹(부모, 조부모 ...)마다 한 칸, 사람을 누르면 그룹과 권한 바꾸기. 그룹은 정리용이고 권한은 사람마다 따로. 관리자만 바꿈.
+// 설정 · 가족: 그룹(부모, 조부모 ...)마다 제목 한 줄, 그 아래 사람마다 한 칸. 사람을 누르면 그룹과 권한 바꾸기. 그룹은 정리용이고 권한은 사람마다 따로. 관리자만 바꿈.
 import { registerScreen, showTab } from '../../shell.js';
 import * as store from '../../store.js';
 import { call } from '../../api.js';
@@ -12,7 +12,6 @@ import { errText, head, saveSetting, applyMember, roleLabel, confirmSheet, invit
 const NONE = '그룹 없음', MAX_GROUPS = 12;
 const ROLES = ['관리자', '기록', '보기'];
 let root = null, unsub = null, dirty = false;
-const wideQ = window.matchMedia('(min-width:900px)');
 const isAdmin = () => store.state.me?.role === '관리자';
 const first = (name) => [...String(name || '')][0] || '·';
 export const people = () => (store.state.family || []).filter((m) => !m.removed);
@@ -23,16 +22,17 @@ const fixedRole = (m) => m.id === store.state.me?.id || m.id === people().filter
 
 export const initial = (m) => h('span', { class: 'person' }, first(m.name));
 
-function memberRow(m) {
+function memberCard(m) {
   const press = isAdmin() && (groups().length > 0 || !fixedRole(m));
-  const kids = [initial(m), h('span', { class: 'nm' }, m.name), h('span', { class: 'v' }, roleLabel(m.role), press ? h('span', { html: icon('chev') }) : null)];
-  return press ? h('button', { type: 'button', class: 'row', 'data-member': m.id, onclick: () => memberSheet(m) }, kids) : h('div', { class: 'row ro', 'data-member': m.id }, kids);
+  const mine = m.id === store.state.me?.id;
+  const kids = [initial(m), h('span', { class: 'mt' }, h('b', { class: 'nm' }, m.name), h('small', { class: 'v' }, roleLabel(m.role) + (mine ? ' · 나' : ''))), press ? h('span', { class: 'go', html: icon('chev') }) : null];
+  return press ? h('button', { type: 'button', class: 'mcard tap', 'data-member': m.id, onclick: () => memberSheet(m) }, kids) : h('div', { class: 'mcard', 'data-member': m.id }, kids);
 }
 
 function card(name, list, g) {
   return h('section', { class: 'gcard', 'data-fgroup': name },
     h('div', { class: 'ghead' }, h('b', {}, name), h('small', { class: 'num' }, `${list.length}명`), g && isAdmin() ? h('button', { type: 'button', class: 'tap', 'aria-label': `${name} 그룹 수정`, onclick: () => groupSheet(g) }, '수정') : null),
-    h('div', { class: 'gps' }, list.length ? list.map(memberRow) : h('div', { class: 'ne' }, '사람 없음')));
+    h('div', { class: 'gps' }, list.length ? list.map(memberCard) : h('div', { class: 'ne' }, '사람 없음')));
 }
 
 function render() {
@@ -43,14 +43,10 @@ function render() {
   const cards = gs.map((g) => card(g.name, g.members.map((id) => all.find((m) => m.id === id)).filter(Boolean), g));
   const rest = all.filter((m) => !groupOf(m.id));
   if (rest.length || !cards.length) cards.push(card(gs.length ? NONE : '가족', rest, null));
-  const two = wideQ.matches && cards.length > 1;
-  const grid = two
-    ? h('div', { class: 'fgrid twoc' }, [0, 1].map((k) => h('div', { class: 'fcol' }, cards.filter((_, i) => i % 2 === k))))
-    : h('div', { class: 'fgrid' + (cards.length === 1 ? ' solo1' : '') }, cards);
   root.replaceChildren(h('div', { class: 'pg setp' },
     h('div', { class: 'top' }, h('div', { class: 'tt' }, h('button', { type: 'button', class: 'lnk back', 'aria-label': '뒤로', html: icon('left', 2), onclick: () => showTab('settings') }), h('h3', {}, '가족'))),
     h('div', { class: 'note2' }, !admin ? '관리만 바꿈' : gs.length ? '사람을 누르면 그룹과 권한 바꾸기' : '사람을 누르면 권한 바꾸기'),
-    grid,
+    h('div', { class: 'fgrid' }, cards),
     admin ? h('div', { class: 'fact' },
       h('button', { type: 'button', class: 'p tap', html: icon('invite') + '초대하기', onclick: () => inviteSheet() }),
       h('button', { type: 'button', class: 's tap', disabled: gs.length >= MAX_GROUPS, html: icon('plus', 2) + '그룹 추가', onclick: () => groupSheet(null) })) : null));
@@ -130,8 +126,7 @@ registerScreen('family', {
     root = el;
     setOnSheetClosed(() => { if (dirty) schedule(); });
     unsub = store.subscribe(schedule);
-    wideQ.addEventListener('change', schedule);
     render();
   },
-  unmount() { unsub?.(); unsub = null; wideQ.removeEventListener('change', schedule); root = null; },
+  unmount() { unsub?.(); unsub = null; root = null; },
 });

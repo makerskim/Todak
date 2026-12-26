@@ -220,11 +220,15 @@ async function settingsViews(page, A) {
   await top(page).locator('[data-qr] svg').waitFor();
   await A.check(page, '다른 기기에서 열기');
   await closeAll(page);
-  await page.locator('[data-row=invite]').click();
+  await page.locator('[data-row=family]').click();
+  await page.waitForSelector('[data-member]');
+  await A.check(page, '가족');
+  await btn(page, '초대하기').click();
   await btn(top(page), '링크 만들기').click();
   await top(page).locator('[data-invite-link]').waitFor();
   await A.check(page, '초대 링크');
   await closeAll(page);
+  await page.getByRole('button', { name: '뒤로' }).click();
   await page.locator('[data-row=night]').click();
   await top(page).locator('.wheel').waitFor();
   await A.check(page, '밤잠');

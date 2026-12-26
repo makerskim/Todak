@@ -1,6 +1,7 @@
-// 아래에서 올라오는 시트. 배경을 누르거나 손잡이를 아래로 끌면 닫힘. 움직임은 시안의 sheetUp/sheetDown.
+// 아래에서 올라오는 시트. 배경을 누르거나 손잡이를 아래로 끌거나 기기의 뒤로가기로 닫힘. 움직임은 시안의 sheetUp/sheetDown.
 import { h } from './dom.js';
 import { hideToast } from './toast.js';
+import { layer } from '../back.js';
 
 /** openSheet(내용, {onClose}) -> {el, close(saved?)}. close(true)는 저장 후 닫기라 onClose를 부르지 않음. */
 export function openSheet(contentEl, { onClose } = {}) {
@@ -11,11 +12,13 @@ export function openSheet(contentEl, { onClose } = {}) {
   let done = false;
   const close = (saved = false) => {
     if (done) return; done = true;
+    left();
     document.removeEventListener('keydown', onKey);
     scrim.classList.add('closing'); el.classList.add('closing');
     setTimeout(() => { scrim.remove(); el.remove(); }, 360);
     if (!saved && onClose) onClose();
   };
+  const left = layer(() => close());
   const onKey = (e) => { if (e.key === 'Escape' && el.isConnected) close(); };
   document.addEventListener('keydown', onKey);
   scrim.addEventListener('click', () => close());

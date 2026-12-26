@@ -211,7 +211,7 @@ async function settingsViews(page, A) {
   await page.waitForSelector('[data-view="settings"] .foot2');
   // 가족 권한 창 + 내보내기 확인
   await page.locator('[data-row=family]').click();
-  await page.waitForSelector('[data-view="family"] .gcard');
+  await page.waitForSelector('[data-view="family"] [data-member]');
   await btn(page, '그룹 추가').click();
   await waitSheet(page, '그룹 추가');
   await A.check(page, '그룹 추가 창');
@@ -239,14 +239,16 @@ async function settingsViews(page, A) {
   await A.check(page, '할 일 알림');
   await page.getByRole('button', { name: '뒤로' }).click();
   await page.waitForSelector('[data-view="settings"] .foot2');
-  // 초대: 권한 고르기 → 링크
-  await page.locator('[data-row=invite]').click();
+  // 초대(가족 그룹 안): 권한 고르기 → 링크
+  await page.locator('[data-row=family]').click();
+  await btn(page, '초대하기').click();
   await waitSheet(page, '초대');
   await A.check(page, '초대 권한');
   await btn(top(page), '링크 만들기').click();
   await top(page).locator('[data-invite-link]').waitFor();
   await A.check(page, '초대 링크');
   await closeAll(page);
+  await page.getByRole('button', { name: '뒤로' }).click();
   await page.locator('[data-row=night]').click();
   await top(page).locator('.wheel').waitFor();
   await A.check(page, '밤잠');

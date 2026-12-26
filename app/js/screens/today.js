@@ -1,5 +1,6 @@
 // 오늘(9판): 날짜 넘기기 + [그래프|목록](고른 쪽은 기기에 기억) + 목록 쪽 [+] 지난 기록. 그래프는 시계·합계 표(dial.js), 목록은 필터·열 이름·줄(timeline.js).
 // 사본이 바뀌면 다시 그림(창이 떠 있거나 줄을 밀고 있는 동안은 미룸). 그래프·목록 모양은 시안 그대로.
+import { layer } from '../back.js';
 import { registerScreen, playScreen } from '../shell.js';
 import * as store from '../store.js';
 import { h } from '../ui/dom.js';
@@ -193,7 +194,8 @@ function openMenu(btn, items) {
   menu.style.right = `${document.documentElement.clientWidth - b.right}px`;
   menu.style.maxHeight = `${Math.max(180, innerHeight - top - 84)}px`;
   const key = (e) => { if (e.key === 'Escape') closeMenu(); };
-  closeMenu = () => { back.remove(); menu.classList.add('bye'); setTimeout(() => menu.remove(), 190); removeEventListener('keydown', key); removeEventListener('resize', moved); removeEventListener('scroll', moved, true); btn.setAttribute('aria-expanded', 'false'); closeMenu = null; };
+  const left = layer(() => closeMenu?.());
+  closeMenu = () => { left(); back.remove(); menu.classList.add('bye'); setTimeout(() => menu.remove(), 190); removeEventListener('keydown', key); removeEventListener('resize', moved); removeEventListener('scroll', moved, true); btn.setAttribute('aria-expanded', 'false'); closeMenu = null; };
   const moved = (e) => { if (e.type === 'resize' || !menu.contains(e.target)) closeMenu?.(); }; // 화면이 움직이면 자리가 어긋나므로 닫음
   addEventListener('keydown', key); addEventListener('resize', moved); addEventListener('scroll', moved, true);
   btn.setAttribute('aria-expanded', 'true');

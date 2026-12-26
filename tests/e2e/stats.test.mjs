@@ -105,7 +105,7 @@ test('1개월: 한 화면에 한 항목(숫자 판 + 꺾은선), 항목 버튼 5
   assert.equal(await page.locator('.board').count(), 1, '한 번에 한 항목');
   const r = rng('1m');
   assert.equal(await prText(page), label(r.from, r.to));
-  assert.equal(await page.locator('.pline .pc').innerText(), '지난 1개월 대비');
+  assert.equal(await page.locator('.board .pc').innerText(), '지난 1개월 대비');
   const [A, B] = babies.map((b) => expected(b.id, '1m'));
   await until(async () => (await cnt(page, 'feed').innerText()) === String(A.feed[0].dailyMl));
   assert.equal(await cnt(page, 'feed', 1).innerText(), String(B.feed[0].dailyMl));
@@ -167,6 +167,18 @@ test('그래프를 누르거나 끌면 그 날의 값이 위에 나옴. 처음�
   for (const x of babies) assert.ok(t.replace(/\s/g, '').includes(`${val(x.id, K('2026-12-19T00:00'))}ml`), t);
 });
 
+// 아기 고르기와 날짜는 그래프 칸 안에(화면 위에 따로 떠 있지 않게)
+test('그래프 칸 머리: 제목 · 기간 · 아기 고르기가 그래프 안에, 제목은 무엇을 그렸는지', async () => {
+  const { page } = await phone();
+  await goStats(page);
+  assert.equal(await page.locator('.graph .filt.bb').count(), 1);
+  assert.equal(await page.locator('.graph .pline .pr').count(), 1);
+  const names = { feed: '하루 수유량', sleep: '하루 수면 시간', diaper: '하루 기저귀 횟수', temp: '하루 최고 체온', weight: '체중' };
+  for (const [k, n] of Object.entries(names)) { await cat(page, k); assert.equal(await page.locator('.graph .gt>b').innerText(), n); }
+  await cat(page, 'feed'); await period(page, '3개월');
+  assert.equal(await page.locator('.graph .gt>b').innerText(), '주별 하루 평균 수유량');
+});
+
 // 칸 사이 간격은 어디서나 하나(휴대폰 10 · 작은 휴대폰 8 · 태블릿 12), 글자는 칸 안
 for (const [w, H, g] of [[390, 844, 10], [360, 740, 10], [375, 667, 8], [820, 1180, 12], [1180, 820, 12], [1024, 768, 12], [768, 1024, 12]]) {
   test(`간격과 칸: ${w}×${H} 오늘·통계·설정의 위아래 간격이 모두 ${g}px, 통계 글자가 칸 밖으로 안 나감`, async () => {
@@ -174,18 +186,23 @@ for (const [w, H, g] of [[390, 844, 10], [360, 740, 10], [375, 667, 8], [820, 11
     const gaps = (sel) => page.evaluate((q) => { const bs = q.map((x) => [...document.querySelectorAll(x)].map((e) => e.getBoundingClientRect()).filter((b) => b.height)[0]); return bs.slice(1).map((b, i) => Math.round((b.top - bs[i].bottom) * 10) / 10); }, sel);
     await page.locator('#tabbar [data-tab="today"]').click();
     await page.waitForSelector('#dial .dr');
-    const wide = w >= 768, land = w > H;
-    assert.deepEqual(await gaps(wide ? (land ? ['.dayrow .ibtn', '.dialcard', '.sum', '#tabbar'] : ['.dayrow .ibtn', '.dialcard', '.lcard', '#tabbar']) : ['.dayrow .ibtn', '.tseg', '.dialcard', '.sum', '#tabbar']), Array(wide ? 3 : 4).fill(g), '오늘');
+    const wide = w >= 768, land = w > H, edge = wide ? 24 : H <= 700 ? 10 : 16; // 위(기기 시계)와 아래(탭 막대) 여유는 같음
+    const top = (q) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.left)]; }, q);
+    const want = (n) => [...Array(n - 1).fill(g), edge];
+    assert.deepEqual(await gaps(wide ? (land ? ['.dayrow .ibtn', '.dialcard', '.sum', '#tabbar'] : ['.dayrow .ibtn', '.dialcard', '.lcard', '#tabbar']) : ['.dayrow .ibtn', '.tseg', '.dialcard', '.sum', '#tabbar']), want(wide ? 3 : 4), '오늘');
+    assert.deepEqual(await top('.dayrow .ibtn'), [edge, wide ? (w <= 900 ? 24 : 28) : w >= 380 ? 18 : 16], '오늘 가장자리');
     await goStats(page);
     for (const c of ['feed', 'sleep', 'diaper', 'temp', 'weight']) {
       await cat(page, c); await settled(page);
-      assert.deepEqual(await gaps(wide ? ['.top .filt', '.cats', '.board', '.graph', '#tabbar'] : ['.top .filt', '.cats', '.six', '.board', '.graph', '#tabbar']), Array(wide ? 4 : 5).fill(g), c);
+      assert.deepEqual(await gaps(wide ? ['.cats', '.board', '.graph', '#tabbar'] : ['.cats', '.six', '.board', '.graph', '#tabbar']), want(wide ? 3 : 4), c);
+      assert.deepEqual(await top('.cats'), [edge, wide ? (w <= 900 ? 24 : 28) : w >= 380 ? 18 : 16], '통계 가장자리');
       const out = await page.evaluate(() => [...document.querySelectorAll('.board .bh,.board .bv,.board .bl')].filter((e) => { const a = e.getBoundingClientRect(), n = document.createRange(); n.selectNodeContents(e); const t = n.getBoundingClientRect(); return t.width && (t.left < a.left || t.right > a.right || t.top < a.top - 1 || t.bottom > a.bottom + 1); }).map((e) => e.textContent));
       assert.deepEqual(out, [], c);
     }
     await page.locator('#tabbar [data-tab="settings"]').click();
     await page.waitForSelector('.mecard');
     assert.deepEqual(await gaps(wide ? ['.mecard', '.cols'] : ['.mecard', '.kids', '.tgrid']), Array(wide ? 1 : 2).fill(g), '설정');
+    assert.deepEqual(await top('.mecard'), [edge, wide ? (w <= 900 ? 24 : 28) : w >= 380 ? 18 : 16], '설정 가장자리');
   });
 }
 
@@ -196,7 +213,7 @@ test('기간 칸: 1주·3개월(태어난 날부터)·6개월·1년(주별), 머
   const w = rng('1w');
   await until(async () => (await prText(page)) === label(w.from, w.to));
   assert.equal(await page.locator('.pline .pr small').innerText(), '7일', '1주는 7일');
-  assert.equal(await page.locator('.pline .pc').innerText(), '지난 1주 대비');
+  assert.equal(await page.locator('.board .pc').innerText(), '지난 1주 대비');
   const A1 = expected(babies[0].id, '1w');
   await until(async () => (await cnt(page, 'feed').innerText()) === String(A1.feed[0].dailyMl));
   assert.equal(await dots(page, 'feed'), 6, '7일 중 오늘을 뺀 6일');
@@ -214,12 +231,12 @@ test('기간 칸: 1주·3개월(태어난 날부터)·6개월·1년(주별), 머
   const wk = await dots(page, 'feed');
   assert.ok(wk >= 7 && wk <= 8, `태어난 49일 → 한 주에 한 점 ${wk}`);
   await period(page, '6개월');
-  assert.equal(await page.locator('.pline .pc').innerText(), '지난 6개월 대비');
+  assert.equal(await page.locator('.board .pc').innerText(), '지난 6개월 대비');
   assert.equal(await dots(page, 'feed'), wk, '반년까지는 한 주에 한 점');
   await period(page, '1년');
   const y = rng('1y');
   assert.equal(await prText(page), `11.2 – 12.20`);
-  assert.equal(await page.locator('.pline .pc').innerText(), '지난 1년 대비');
+  assert.equal(await page.locator('.board .pc').innerText(), '지난 1년 대비');
   for (const key of ['sleep', 'diaper', 'feed']) { await cat(page, key); assert.equal(await dots(page, key), 2, key + ' 11월·12월'); }
   assert.ok(y.to - y.from === 365 * DAY);
   assert.equal(bad(await text(page)), false);
@@ -255,7 +272,7 @@ test('기간 선택 창: 시작·끝 고르면 머리 "12.1 – 12.20"·"앞 20�
   await page.locator('.rangesheet .cta').click();
   await page.waitForSelector('.sheet', { state: 'detached' });
   assert.equal(await prText(page), '12.1 – 12.20');
-  assert.equal(await page.locator('.pline .pc').innerText(), '앞 20일 대비');
+  assert.equal(await page.locator('.board .pc').innerText(), '앞 20일 대비');
   assert.equal((await view(page).locator('.six.seg button.sel').innerText()).trim(), '기간');
   const r = periodRange('custom', NOW, { from: K('2026-12-01T00:00'), to: K('2026-12-20T00:00') });
   const A = expected(babies[0].id, '1m');
@@ -297,7 +314,7 @@ test('기간 선택 창: 끝 < 시작이면 [적용] 꺼짐, 366일 넘으면 �
   assert.ok((await cta.getAttribute('class')).includes('off'));
   await cta.click({ force: true });
   assert.equal(await page.locator('.rangesheet').count(), 1, '눌러도 안 닫힘');
-  assert.equal(await page.locator('.pline .pc').innerText(), '지난 3개월 대비', '기간 안 바뀜');
+  assert.equal(await page.locator('.board .pc').innerText(), '지난 3개월 대비', '기간 안 바뀜');
   // 시작을 끝보다 앞으로 → 다시 켜짐
   await page.locator('.rangesheet .rng button[data-f="start"]').click();
   await page.locator('.rangesheet .d', { hasText: /^1$/ }).first().click();
@@ -317,7 +334,7 @@ test('기간 선택 창: 끝 < 시작이면 [적용] 꺼짐, 366일 넘으면 �
   await page.keyboard.press('Escape');
   await page.waitForSelector('.sheet', { state: 'detached' });
   assert.equal((await view(page).locator('.six.seg button.sel').innerText()).trim(), '3개월', '적용 없이 닫으면 원래 기간');
-  assert.equal(await page.locator('.pline .pc').innerText(), '지난 3개월 대비');
+  assert.equal(await page.locator('.board .pc').innerText(), '지난 3개월 대비');
   assert.deepEqual(errors, []);
 });
 
@@ -346,7 +363,7 @@ test('기록이 없으면 NaN 대신 "기록 없음", 빈 그래프는 안 그�
   await goStats(page);
   for (const key of ['feed', 'sleep', 'diaper', 'temp', 'weight']) {
     await cat(page, key);
-    assert.match(await card(page, key).innerText(), /기록 없음/, key);
+    assert.match(await page.locator('.graph').innerText(), /기록 없음/, key); assert.equal(await card(page, key).count(), 0);
     assert.equal(await page.locator('svg.chart').count(), 0);
   }
   assert.equal(bad(await text(page)), false);

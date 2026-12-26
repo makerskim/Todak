@@ -243,7 +243,7 @@ test('통계: 숫자 판 아래 그래프를 함께, 스크롤 없음. 가로는
             await page.locator(`[data-cat=${c}]`).click();
             await settle(page);
             const b = await page.evaluate(() => [...document.querySelectorAll('.sbody>.card[data-card]')].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }));
-            if (b.length < 2) { assert.match(await page.locator('.board').innerText(), /기록 없음/, '기록이 없을 때만 그래프를 뺌'); continue; }
+            if (b.length < 2) { assert.match(await page.locator('.graph').innerText(), /기록 없음/, '기록이 없을 때만 숫자 판을 뺌'); continue; }
             const rows = await page.evaluate(() => { const [x, y] = [...document.querySelectorAll('.board .band')].map((e) => e.getBoundingClientRect()); return y.top >= x.bottom; });
             assert.equal(rows, w > h, '가로는 아기 띠가 줄, 세로는 기둥');
             assert.ok(b[0][3] < b[1][1] && b[0][0] === b[1][0], `위아래 ${b}`);
