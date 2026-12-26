@@ -127,12 +127,24 @@ h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.02em}
 .legend{display:flex;justify-content:center;gap:16px;font-size:13px;font-weight:600;color:var(--sub);margin-top:8px;white-space:nowrap;flex-wrap:wrap}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:6px;vertical-align:-1px}
 .legend i.dot{width:8px;height:8px;background:var(--card);box-shadow:inset 0 0 0 2px var(--ink)}
-.sum{background:var(--card);border-radius:24px;padding:4px 16px;box-shadow:var(--lift)}
-.sum .r{display:grid;grid-template-columns:1fr 96px 96px;align-items:center;min-height:44px;border-bottom:1px solid var(--line);font-size:15px;font-weight:600}
-.sum .r:last-child{border-bottom:0}
-.sum .r span{color:var(--sub);font-weight:500}
-.sum .r b{text-align:right;font-weight:700;white-space:nowrap}
-.sum .r.h b{font-size:14px;font-weight:700}
+.sum{background:var(--card);border-radius:24px;padding:12px;box-shadow:var(--lift);display:flex;flex-direction:column;gap:4px}
+.sum .r{display:grid;grid-template-columns:64px repeat(var(--n,2),minmax(0,1fr));gap:6px;align-items:stretch;width:100%;padding:4px;border-radius:20px;text-align:left;transition:background-color .2s ease,transform .15s ease}
+.sum .r.h{padding-block:0 2px}
+.sum .r.h b{font-size:14px;font-weight:700;color:var(--cink);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sum .lb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:14px;font-weight:600;color:var(--ink)}
+.sum .lb i{display:grid;place-items:center}
+.sum .lb svg{width:22px;height:22px;display:block}
+.sum .cell{min-width:0;border-radius:16px;background:var(--tint);padding:10px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;line-height:1.3}
+.sum .cell b{font-size:17px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.sum .cell small{font-size:13px;font-weight:500;color:var(--sub);word-break:keep-all}
+.sum button.r{cursor:pointer}
+.sum button.r:active{transform:scale(.98)}
+.sum button.r.on{background:var(--ink)}
+.sum button.r.on .lb{color:var(--card)}
+.sum.many .r{grid-template-columns:44px repeat(var(--n),minmax(0,1fr));gap:4px}
+.sum.many .cell{padding:8px 3px}
+.sum.many .cell b{font-size:14px;white-space:normal;word-break:keep-all}
+.sum .cell small i{font-style:normal;display:inline-block;white-space:nowrap}
 
 /* 목록 */
 .tl{background:var(--card);border-radius:24px;overflow:hidden;box-shadow:var(--lift)}
@@ -344,7 +356,6 @@ a.lnk{text-decoration:none}
 .filt>button.sel{background:var(--ink);color:var(--card)}
 
 .it .w small{overflow:hidden;text-overflow:ellipsis}
-.sum .r b{overflow:hidden;text-overflow:ellipsis}
 @media (max-width:360px){.it .fg{gap:8px;padding:0 12px 0 10px}.it .t{width:36px}}
 .cta.dng{background:var(--del);color:#fff}
 .redit .chips{margin-top:16px}
@@ -522,13 +533,9 @@ a.cta{text-decoration:none}
   .one .c5,.one .it .fg.c5{grid-template-columns:76px 38px 38px minmax(0,1fr)}
   .c5 .itm .ic{display:none}
   .it .fg{padding:0 10px 0 14px}.lh5{padding:0 10px 8px 14px}
-  .sum .r{font-size:14px}
 }
 .legend i.bar{width:16px;background:var(--faint)}
-.sum .r{grid-template-columns:minmax(72px,1fr) 96px 96px}
 /* 아기 셋 이상: 칸이 좁아 값은 두 줄까지(말줄임 대신) */
-.sum.many .r{font-size:14px;column-gap:6px}
-.sum.many .r b{white-space:normal;word-break:keep-all;line-height:1.25;overflow:visible}
 /* 삭제 확인: 가운데 뜨는 창 */
 .sheet.dlg{top:0;bottom:0;left:32px;right:32px;height:fit-content;margin-block:auto;padding:24px 20px 20px;text-align:center;border-radius:24px;box-shadow:0 24px 48px -12px rgba(0,0,0,.35)}
 .sheet.dlg .grab{display:none}
@@ -548,6 +555,7 @@ a.cta{text-decoration:none}
 .six.seg>* svg{width:14px;height:14px;flex:none}
 .pline{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600;color:var(--sub);margin:0 4px 12px;gap:8px}
 .pline b{color:var(--ink);font-weight:700}
+.pline small{margin-left:8px;font-size:13px;font-weight:500;color:var(--sub)}
 .ringrow.sm{grid-template-columns:104px minmax(0,1fr);margin:12px 0 12px}
 .ringrow.sm svg{width:104px;height:104px}
 .rv .v.md{font-size:20px}
@@ -846,9 +854,6 @@ a.cta{text-decoration:none}
 .tbl.parts .r>b small{font-size:12.5px;font-weight:500;color:var(--sub)}
 .tbl.parts .r[data-part="기저귀"]>span{font-weight:700}
 /* 오늘 합계: 기저귀 n회 + 아래 작게 소변·대변 */
-.sum .r b.dp{display:flex;flex-direction:column;line-height:1.25}
-.sum .r b.dp small{font-size:12.5px;font-weight:500;color:var(--sub);white-space:normal;word-break:keep-all;overflow:visible}
-.sum .r b.dp{overflow:visible}
 .pnote{margin:0 0 14px;font-size:13px;line-height:1.35;color:var(--sub)}
 .lst .pnote{margin:8px 0 0}
 /* 오늘 · 목록: 항목 고르기와 간격 */
@@ -915,6 +920,7 @@ a.cta{text-decoration:none}
 .gr>:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis}
 .gr .gn{font-weight:700}
 .gr.h{min-height:26px}.gr.h span{font-size:13px;font-weight:500;color:var(--sub)}
+@media (max-width:350px){.sum{padding:8px}.sum .r{grid-template-columns:48px repeat(var(--n,2),minmax(0,1fr));gap:4px}.sum .cell b{font-size:15px}}
 @media (max-width:350px){.gapt{padding:8px 12px}.gr{font-size:13px;column-gap:4px}}
 @media (max-width:350px){
   .filt{gap:5px}.filt>button{padding:0 9px;gap:5px}
@@ -923,12 +929,10 @@ a.cta{text-decoration:none}
   .ii,.ii svg,.filt>.ipick .ii{width:16px;height:16px}
 }
 @media (max-width:350px){.toast{top:calc(4px + env(safe-area-inset-top,0px));padding:6px 6px 6px 14px;row-gap:2px}}
-.ver{margin:24px 0 8px;text-align:center;font-size:14px;font-weight:600;color:var(--sub)}
-.ver small{display:block;margin-top:2px;font-size:13px;font-weight:500}
 /* 키보드로 옮겨 다닐 때만 보이는 선택 테두리(손가락으로 누를 때는 안 보임) */
 button:focus-visible,a:focus-visible,[role=button]:focus-visible{outline:3px solid var(--b1);outline-offset:2px}
 /* 넓은 목록: 시작과 종료 시각 사이를 띄움 */
 @media (min-width:400px){.tbody:not(.one) .it .fg.c5,.tbody:not(.one) .c5{column-gap:10px}}
 @media (min-width:768px){.it .fg.c5,.c5{column-gap:14px}}
-.sum .r b.dp small.ln2 span{display:block;font-weight:500;white-space:nowrap}
-.sum.many .r.h b,.tbl.many .r.h b{text-wrap:balance;word-break:break-all}
+.tbl.many .r:not(.h) b{font-size:13px;letter-spacing:-.02em;text-wrap:balance}
+.tbl.many .r.h b{text-wrap:balance;word-break:break-all}

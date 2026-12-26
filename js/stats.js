@@ -20,6 +20,12 @@ export function diaperTimes(records, babyId) {
   }
   return out;
 }
+/** 기저귀 사이 간격(ms): 그 구간에 간 것마다 바로 앞 기저귀부터. 3일 넘게 빈 것은 뺌 */
+function diaperGaps(records, babyId, from, to) {
+  const t = diaperTimes(records, babyId), out = [];
+  for (let i = 1; i < t.length; i++) if (t[i] >= from && t[i] < to && t[i] - t[i - 1] <= 3 * DAY) out.push(t[i] - t[i - 1]);
+  return out;
+}
 const diaperCount = (records, babyId, from, to) => diaperTimes(records.filter((r) => r.start >= from - DAY && r.start < to), babyId).filter((t) => t >= from && t < to).length;
 
 /** 대변과 함께(같은 시각) 저장된 소변. 소변을 주면 그 짝인 대변. 없으면 null */
@@ -96,7 +102,7 @@ export function feedStats(records, babyId, from, to) {
   const breast = feeds.filter((r) => r.item === '모유' && r.end !== null).reduce((s, r) => s + (r.end - r.start) / MIN, 0);
   const maxMl = Math.max(0, ...daily(records, babyId, from, to, 'ml').map((p) => p.value));
   return {
-    maxMl,
+    maxMl, mlTotal,
     dailyMl: Math.round(mlTotal / days),
     perFeedMl: ml.length ? Math.round(mlTotal / ml.length) : 0,
     perDay: r1(feeds.length / days),
@@ -123,6 +129,9 @@ export function sleepStats(records, babyId, from, to, opts = {}) {
   }
   return {
     dailyMin: Math.round(total / days),
+    totalMin: Math.round(total),
+    perSleepMin: Math.round(mean(closed.map((r) => r.end - r.start)) / MIN), // 1회 평균(끝난 수면)
+    perDay: r1(closed.length / days),
     maxMin: Math.max(0, ...daily(records, babyId, from, to, 'sleep', opts.now).map((p) => p.value)),
     nightMaxMin: Math.round(nightMax),
     longestNightMin: Math.round(mean([...perDayLongest.values()])),
@@ -143,6 +152,7 @@ export function diaperStats(records, babyId, from, to) {
     diapers: r1(diapersSum / days),
     diapersMax: Math.max(0, ...daily(records, babyId, from, to, 'diapers').map((p) => p.value)),
     diapersSum,
+    gapMin: Math.round(mean(diaperGaps(records, babyId, from, to)) / MIN),
     peeSum: rs.filter((r) => r.item === '소변').length,
     pooSum: rs.filter((r) => r.item === '대변').length,
     days, // 평균을 정수로 보일 때 합계 ÷ 날수로 한 번만 반올림
@@ -236,7 +246,13 @@ export function bucketWeekly(series) {
 export function daySummary(records, babyId, day, now) {
   const end = day + DAY;
   const rs = live(records, babyId).filter((r) => inRange(r, day, end));
+  const mls = rs.filter((r) => ML_ITEMS.includes(r.item) && typeof r.ml === 'number').map((r) => r.ml);
+  const slept = rs.filter((r) => r.item === '수면' && r.end !== null).map((r) => (r.end - r.start) / MIN);
   return {
+    feeds: rs.filter((r) => FEEDS.includes(r.item)).length,
+    perFeedMl: mls.length ? Math.round(mean(mls)) : null,
+    perSleepMin: slept.length ? Math.round(mean(slept)) : null, // 그날 시작해 끝난 수면만
+    diaperGapMin: Math.round(mean(diaperGaps(records, babyId, day, end)) / MIN) || null,
     feedMl: dayValue(records, babyId, day, 'ml'),
     sleepMin: dayValue(records, babyId, day, 'sleep', now),
     pee: rs.filter((r) => r.item === '소변').length,

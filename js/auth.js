@@ -114,7 +114,7 @@ export function logout({ keepEndpoint = true } = {}) {
   setKey(null);
   const s = ls();
   store.clearSaved();
-  if (s) { s.removeItem('bl.outbox'); s.removeItem('bl.buttonsq'); s.removeItem('bl.siri'); s.removeItem(PENDING); if (!keepEndpoint) s.removeItem(ENDPOINT); }
+  if (s) { s.removeItem('bl.outbox'); s.removeItem('bl.buttonsq'); s.removeItem('bl.remindq'); s.removeItem('bl.remind.snooze'); s.removeItem('bl.siri'); s.removeItem(PENDING); if (!keepEndpoint) s.removeItem(ENDPOINT); }
   store.reset();
   if (!keepEndpoint) {
     setEndpoint('');

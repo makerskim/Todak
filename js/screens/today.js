@@ -9,7 +9,7 @@ import { dateTitle, dayStart, durText } from '../time.js';
 import { visibleBabies, canEdit, sheetOpen, setOnSheetClosed, babyVars, MIN, DAY } from './home/common.js';
 import { setMoreExtras } from './home.js';
 import { drawDial, legend, summary } from './dial.js';
-import { dayRecords, timeline, listHead, ICON_OF, gapOnly, itemGaps, itemDay } from './timeline.js';
+import { dayRecords, timeline, listHead, ICON_OF, gapOnly, itemGaps, itemDay, itemsOf, groupNames } from './timeline.js';
 import { openRecordEdit, confirmDelete, setAddedHook, babyById } from './record-edit.js';
 
 // 홈 더보기 끝에 [지난 기록 추가] (보기 권한은 없음)
@@ -20,7 +20,7 @@ let day = 0, mode = 0, filter = null, item = null, swiped = null; // mode 0 그�
 const VIEW_KEY = 'bl.todayView';
 const savedMode = () => { try { return localStorage.getItem(VIEW_KEY) === 'list' ? 1 : 0; } catch { return 0; } };
 const saveMode = (m) => { try { localStorage.setItem(VIEW_KEY, m ? 'list' : 'graph'); } catch { /* 기억 못 해도 이번엔 그대로 */ } };
-const wideQ = window.matchMedia('(min-width:768px) and (orientation:landscape)'); // 가로 태블릿: 시계와 목록을 나란히
+const wideQ = window.matchMedia('(min-width:768px)'); // 태블릿: 그래프와 목록을 한 화면에(가로는 나란히, 세로는 위아래)
 const onWide = () => { if (root && parts) render(true); };
 let parts = null; // 한 번 만든 머리(날짜 줄, 고르기 칸)
 
@@ -50,6 +50,7 @@ function render(replay = false) {
   if (!root || !parts) return;
   if (!replay && (sheetOpen() || down)) { dirty = true; return; }
   dirty = false;
+  const listTop = replay ? 0 : parts.body.querySelector('.lcard .tl')?.scrollTop || 0; // 저절로 다시 그릴 때 보던 자리
   if (!replay) swiped = parts.body.querySelector('.it.swiped')?.dataset.id || null;
   const now = Date.now();
   lastMin = Math.floor(now / MIN);
@@ -77,7 +78,8 @@ function render(replay = false) {
   if (both) {
     body.replaceChildren(
       h('div', { class: 'tcol', 'data-col': 'dial' }, dialPane(babies, records, now)),
-      h('div', { class: 'tcol', 'data-col': 'list' }, listPane(babies, records, now)));
+      h('div', { class: 'tcol', 'data-col': 'list' }, h('div', { class: 'lcard' }, listPane(babies, records, now))));
+    if (listTop) body.querySelector('.lcard .tl').scrollTop = listTop;
   } else if (mode === 0) {
     body.replaceChildren(...dialPane(babies, records, now));
   } else {
@@ -91,7 +93,14 @@ function dialPane(babies, records, now) {
   svg.setAttribute('id', 'dial'); svg.setAttribute('viewBox', '0 0 300 300'); svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', `${dateTitle(day)} 24시간 시계`);
   drawDial(svg, { babies, records, day, now });
-  return [h('div', { class: 'dialcard' }, svg, legend(babies)), summary(babies, records, day, now)];
+  return [h('div', { class: 'dialcard' }, svg, legend(babies)), summary(babies, records, day, now, item, pickSum)];
+}
+
+// 합계 표의 줄을 누름: 목록을 그 항목만으로(같은 줄을 다시 누르면 전체). 휴대폰은 목록 쪽으로 넘어감
+function pickSum(name) {
+  if (wideQ.matches) return setItem(item === name ? null : name);
+  mode = 1;
+  setItem(name);
 }
 
 // 목록 쪽: 아기 고르기 · 항목 고르기 · (항목을 골랐으면 간격 표) · 줄
@@ -99,17 +108,18 @@ function listPane(babies, records, now) {
   if (filter && !babies.some((b) => b.id === filter)) filter = null;
   const shown = babies.filter((b) => !filter || b.id === filter);
   const all = dayRecords(records, new Set(shown.map((b) => b.id)), day, now);
-  const recs = item ? all.filter((r) => r.item === item) : all;
+  const recs = item ? all.filter((r) => itemsOf(item).includes(r.item)) : all;
   const gaps = item ? itemGaps(records, item) : null;
   return [filterChips(babies, recs.length, itemPick(dayRecords(records, new Set(babies.map((b) => b.id)), day, now))), gaps ? gapCard(shown, records, gaps, now) : null,
     listHead(gaps && gapOnly(recs, now) ? '간격' : '내용'), timeline(recs, babyById, now, canEdit() ? on : null, swiped, gaps)].filter(Boolean);
 }
 
 // 항목 고르기: 그 날 있는 항목만(고른 것은 없어도 남김). 아기를 바꿔도 목록이 달라지지 않게 모든 아기 기록에서 모음
-const ORDER = ['분유', '모유', '유축수유', '유축', '수면', '소변', '대변', '체온', '체중'];
+const ORDER = ['수유', '분유', '모유', '유축수유', '유축', '수면', '기저귀', '소변', '대변', '체온', '체중'];
 const itemIcon = (n) => h('i', { class: 'ii', html: icon(n ? ICON_OF(n) : 'blocks', 1.9) });
 function itemPick(all) {
   const items = new Set(all.map((r) => r.item));
+  for (const g of groupNames) if (itemsOf(g).filter((n) => items.has(n)).length > 1) items.add(g); // 둘 이상 섞였으면 묶음으로도
   if (item) items.add(item);
   if (!items.size) return null;
   return h('button', { type: 'button', class: 'ipick tap' + (item ? ' on' : ''), 'data-pick': '', 'aria-label': `항목: ${item || '전체'}`, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => openMenu(e.currentTarget, items) },
@@ -184,7 +194,7 @@ registerScreen('today', {
     day = dayStart(Date.now()); filter = null; item = null; swiped = null; down = false; mode = savedMode();
     build();
     setOnSheetClosed(() => { if (dirty) schedule(); });
-    setAddedHook((rec) => { day = dayStart(rec.start); filter = null; if (item !== rec.item) item = null; render(true); });
+    setAddedHook((rec) => { day = dayStart(rec.start); filter = null; if (item && !itemsOf(item).includes(rec.item)) item = null; render(true); });
     // 줄을 밀거나 누르는 동안은 다시 그리지 않음
     const pd = (e) => { if (e.target.closest?.('.it .fg')) down = true; };
     const pu = () => { if (!down) return; down = false; if (dirty) schedule(); };

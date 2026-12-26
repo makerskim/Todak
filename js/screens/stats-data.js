@@ -35,7 +35,7 @@ export function customStats(recs, name, from, to) {
 
 /**
  * 한 번에 모두 계산. period = '1w'|'1m'|'3m'|'6m'|'1y'|'custom'(+custom={from,to}), night = {from:'HH:MM', to:'HH:MM'} | undefined.
- * customs = 새 버튼 이름들(그 외 카드). 반환 { range, chartFrom, chartStart, labelFrom, rows:[{baby, has, feed, sleep, diaper, temp, weight, custom, trend}] }
+ * customs = 새 버튼 이름들(그 외 카드). 반환 { range, chartFrom, chartStart, labelFrom, firstDay, rows:[{baby, has, feed, sleep, diaper, temp, weight, custom, trend}] }
  *  feed/sleep/diaper = [이번, 지난] stats 결과, temp/weight = 이번 기간 결과(없으면 null),
  *  has = 이번 기간에 그 종류 기록이 있는지, trend = 추세선 점(7일 평균, 반년 넘으면 주별 · 체온·체중은 기록한 날만)
  */
@@ -86,5 +86,6 @@ export function buildStats({ records, babies, period, custom, now, night, custom
   });
   const firstBirth = Math.min(...babies.map(birthDay));
   const labelFrom = Math.max(from, firstBirth);
-  return { range, period, chartFrom: from, chartStart: labelFrom, labelFrom, rows };
+  const firstDay = firstOf.size ? dayStart(Math.min(...firstOf.values())) : -Infinity; // 맨 처음 적은 날(평균은 이날부터 셈)
+  return { range, period, chartFrom: from, chartStart: labelFrom, labelFrom, firstDay, rows };
 }

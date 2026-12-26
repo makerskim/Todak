@@ -57,11 +57,12 @@ export function promptServerUpdate() {
   }).catch(() => { prompted = ''; });
 }
 
-/** "기록" 묶음에 넣을 줄(들). 버전을 모르면 없음. */
+/** "연결" 묶음에 넣을 줄(들). 버전을 모르거나 최신이면 없음 */
 export function serverRows() {
   if (!info || infoFor !== getEndpoint()) return [];
+  const latest = info.serverVersion === SERVER_VERSION;
   const lead = [h('span', { class: 'ri', html: icon('sync') }), '서버'];
-  if (info.serverVersion === SERVER_VERSION) return [h('div', { class: 'row ro', 'data-row': 'server' }, ...lead, h('span', { class: 'v' }, '최신'))];
+  if (latest) return []; // 최신이면 줄 없음
   if (!canUpdate()) return [h('div', { class: 'row ro', 'data-row': 'server' }, ...lead, h('span', { class: 'v' }, '업데이트 필요'))];
   loadGis().catch(() => {}); // 누를 때 창이 막히지 않게 미리
   const label = busy ? '업데이트 중' : err ? '다시 시도' : '업데이트';

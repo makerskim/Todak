@@ -63,7 +63,7 @@ export function enqueue(op, undo) {
 export function touches(rec) {
   return queue.some((op) => {
     if (op.t === 'toggle') {
-      if (op.newId === rec.id) return true;
+      if (op.newId === rec.id || (op.undo?.restore || []).some((r) => r.id === rec.id)) return true; // 만든 것과, 함께 끝낸 것
       return rec.end === null && !rec.deleted && op.babyId === rec.babyId && (op.item === rec.item || AUTO_END[op.item] === rec.item);
     }
     if (op.t === 'add') return op.rec.id === rec.id;
@@ -99,6 +99,9 @@ function applyResult(op, res) {
     if (op.t === 'toggle' && res.rec.id !== op.newId) {
       store.removeLocal(op.newId);
       remap(op.newId, res.rec.id);
+    } else if (op.t === 'add' && res.rec.id !== op.rec.id) { // 다른 기기가 먼저 시작한 같은 항목에 합쳐짐
+      store.removeLocal(op.rec.id);
+      remap(op.rec.id, res.rec.id);
     }
     store.upsertLocal(res.rec, true);
   }

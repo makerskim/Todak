@@ -1,0 +1,83 @@
+/* 설정 · 가족 · 할 일 알림. 아이콘 색은 묶음마다(아기 색인 파랑·주황은 안 씀) */
+:root{--tn-green:#177A53;--tn-purple:#6A48C8;--tn-teal:#0F7285;--tn-gold:#8A6200;--tn-mix:11%}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--tn-green:#5CC79A;--tn-purple:#B9A3F5;--tn-teal:#6CC7D8;--tn-gold:#E3BE62;--tn-mix:17%}}
+:root[data-theme=dark]{--tn-green:#5CC79A;--tn-purple:#B9A3F5;--tn-teal:#6CC7D8;--tn-gold:#E3BE62;--tn-mix:17%}
+.sect[data-tone=green]{--tn:var(--tn-green)}
+.sect[data-tone=purple]{--tn:var(--tn-purple)}
+.sect[data-tone=teal]{--tn:var(--tn-teal)}
+.sect[data-tone=gold]{--tn:var(--tn-gold)}
+.sect:not([data-tone=none]) .ri{background:color-mix(in srgb,var(--tn) var(--tn-mix),var(--card));color:var(--tn)}
+.setp .list .row{min-height:58px}
+.sect .gl{height:44px;margin:6px 8px 0}
+.facs{display:flex;padding-left:8px}
+.facs i{width:32px;height:32px;border-radius:50%;background:var(--well);border:2px solid var(--card);margin-left:-8px;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:700;color:var(--sub)}
+/* 맨 아래: 앱 이름 · 버전 · 안내 · 저작권 */
+.foot2{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 0 8px;font-size:13px;font-weight:500;color:var(--sub);text-align:center}
+.foot2 .wm{display:flex;align-items:center;gap:10px;color:var(--ink)}
+.foot2 .wm span,.foot2 .wm svg{display:block;width:32px;height:32px}
+.foot2 .wm b{font-size:24px;font-weight:700;letter-spacing:-.04em}
+.foot2 .wm em{font-style:normal;font-size:13px;font-weight:600;color:var(--sub);background:var(--card);border-radius:999px;padding:4px 10px}
+.foot2 .lk{display:flex;gap:4px}
+.foot2 .lk a{min-height:44px;padding:0 10px;display:flex;align-items:center;font-size:14px;font-weight:600;color:var(--ink);text-decoration:none}
+/* 가족: 그룹마다 한 칸 */
+.fgrid,.fcol{display:flex;flex-direction:column;gap:14px}
+.fgrid{margin-top:14px}
+.gcard{background:var(--card);border-radius:24px;box-shadow:var(--lift);overflow:hidden}
+.ghead{display:flex;align-items:center;gap:8px;height:56px;padding:0 16px;background:color-mix(in srgb,var(--ink) 7%,var(--card))}
+.ghead b{font-size:18px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ghead small{font-size:14px;font-weight:600;color:var(--sub);flex:none}
+.ghead button{height:40px;min-width:56px;padding:0 14px;margin-left:4px;border-radius:12px;background:var(--card);color:var(--ink);font-size:14px;font-weight:600;flex:none}
+.gps{padding:0 16px}
+.gps .row{width:100%;min-height:58px}
+.gps .row:last-child{border-bottom:0}
+.gps .row .nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.gps .row .v{font-size:14px}
+.gps .ne,.rmlist .ne{padding:22px 0;text-align:center;font-size:15px;font-weight:600;color:var(--sub)}
+.fact{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.fact button{height:56px;border-radius:16px;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+.fact svg{width:20px;height:20px}
+.fact .p{background:var(--ink);color:var(--card)}
+.fact .s{background:color-mix(in srgb,var(--ink) 10%,var(--bg));color:var(--ink)}
+.fact button:disabled{opacity:.45}
+/* 할 일 알림 목록 */
+.rmlist .row{min-height:76px}
+.rmo{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:76px;text-align:left;font:inherit;color:inherit}
+.rmlist .tm{width:70px;flex:none;font-size:22px;font-weight:700;letter-spacing:-.02em}
+.rmlist .nmw b{font-size:16px;font-weight:600;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
+.rmlist .who{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:13px;font-weight:500;color:var(--sub)}
+.rmlist .who i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:4px;vertical-align:1px}
+.rmlist .off .rmo{opacity:.45}
+.rmedit .inp{margin:0;border:0;background:var(--well);font-weight:600}
+.rmedit .hint2{margin:6px 4px 0;font-size:13px;font-weight:500;color:var(--sub)}
+.row2.d12{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+/* 팝업: 어두운 화면에서는 뒤 카드와 색이 같아 얇은 테두리로 나눔 */
+:root[data-theme=dark] .sheet.remind{box-shadow:0 0 0 1px var(--line),0 24px 60px rgba(0,0,0,.6)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .sheet.remind{box-shadow:0 0 0 1px var(--line),0 24px 60px rgba(0,0,0,.6)}}
+.sheet.remind{max-width:400px;margin-inline:auto;padding:28px 20px 20px;border-radius:32px;text-align:left}
+.rtop{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.rtop .bl{width:52px;height:52px;border-radius:16px;background:var(--ink);color:var(--card);display:grid;place-items:center;flex:none}
+.rtop .bl svg{width:26px;height:26px}
+.rtop small{display:block;font-size:14px;font-weight:600;color:var(--sub);margin-bottom:2px}
+.sheet.remind h4{font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
+.rtb{background:var(--well);border-radius:22px;padding:6px 8px 8px 16px;display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n),62px);align-items:center;row-gap:4px}
+.rtb .rh{height:34px;line-height:34px;text-align:center;font-size:13px;font-weight:700;color:var(--cink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtb .rn{font-size:18px;font-weight:700;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
+.rck{width:44px;height:44px;margin:3px auto;border-radius:50%;display:grid;place-items:center;border:2px solid color-mix(in srgb,var(--ink) 22%,var(--card));background:var(--card);color:transparent}
+.rck.on{background:var(--cs);border-color:transparent;color:#fff}
+.rck svg{width:20px;height:20px}
+.sheet.remind .row2{grid-template-columns:1fr 1.6fr;margin-top:24px}
+@media (max-width:360px){.rtb{grid-template-columns:minmax(0,1fr) repeat(var(--n),50px);padding-left:12px}.rtb .rn{font-size:16px}}
+@media (min-width:768px){.sheet.dlg.remind{width:440px;max-width:440px}}
+@media (min-width:900px){
+.view[data-view=settings]>.pg,.view[data-view=family]>.pg{max-width:1040px}
+.sects{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+.sect{display:flex;flex-direction:column}
+.sect>.list{flex:1;display:flex;flex-direction:column}
+.sect>.list>.row{flex:1 0 auto}
+.fgrid.twoc{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.fcol{gap:16px}
+.fcol>.gcard:last-child{flex:1}
+.fgrid.solo1 .gps{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
+.fgrid.solo1 .gps .row{border-bottom:0}
+.fact{gap:16px}
+}

@@ -2,7 +2,7 @@
 import { call, getKey, ApiError } from './api.js';
 import * as store from './store.js';
 import * as outbox from './outbox.js';
-import { localToggle, splitSleep, moveSleep, joinSleep, fitSleep, reopenFeed } from './rules.js';
+import { TIMED, localToggle, splitSleep, moveSleep, joinSleep, fitSleep, reopenFeed } from './rules.js';
 import { autoSleepOn, FEEDS } from './autosleep.js';
 
 const uuid = () => globalThis.crypto.randomUUID();
@@ -10,12 +10,41 @@ const meName = () => (store.state.me && store.state.me.name) || '';
 
 outbox.setOnNeedPull(() => pull());
 
+const DAY = 86400e3, SLACK = 60e3;
+const DEEP_EVERY = 10 * 60e3, FULL_EVERY = 5 * 60e3; // 이틀 치 다시 맞추기는 켤 때와 10분마다, 전부는 5분에 한 번까지
+let deepAt = 0, fullAt = 0;
+
+/** 한 아기에 진행 중인 같은 항목이 둘 이상: 이 기기가 "끝남"을 놓친 것 */
+const doubled = () => {
+  const seen = new Set();
+  return store.list().some((r) => {
+    if (r.end !== null || !TIMED.includes(r.item)) return false;
+    const k = r.babyId + r.item;
+    return seen.has(k) || !seen.add(k);
+  });
+};
+
+// 넓게 다시 받은 답과 견줘, 서버에 없는 진행 중 기록(전부 받았으면 모든 기록)을 이 기기에서 지움. 못 보낸 것은 그대로
+function reconcile(res, since) {
+  if (!Array.isArray(res.records) || !res.records.length) return;
+  const ids = new Set(res.records.map((r) => r.id));
+  store.prune((r) => !ids.has(r.id) && !outbox.touches(r) && (r.updated || 0) < res.now - SLACK
+    && (since === 0 || (r.end === null && TIMED.includes(r.item) && (r.updated || 0) > since + SLACK)));
+}
+
 export async function pull() {
   try {
     await store.whenLoaded(); // 저장된 기록을 다 읽은 뒤에 받은 시각을 씀(비었으면 처음부터 받음)
-    const res = await call('pull', { since: store.state.since });
+    const at = Date.now(), last = store.state.since;
+    const full = !last || (doubled() && Math.abs(at - fullAt) > FULL_EVERY);
+    const deep = full || Math.abs(at - deepAt) > DEEP_EVERY;
+    const since = full ? 0 : deep ? Math.max(1, last - 2 * DAY) : last;
+    const res = await call('pull', { since });
     if (!getKey()) return null; // 받는 사이 나갔으면 버림
+    if (full) fullAt = at;
+    if (deep) deepAt = at;
     store.merge(res, outbox.touches);
+    if (deep) reconcile(res, since);
     if (store.state.status !== 'ok') store.setStatus('ok');
     return res;
   } catch (e) {
@@ -69,6 +98,7 @@ export const restoreRecord = (id) => setDeleted(id, false);
 
 // 시작: 저장된 사본·목록을 읽고, 15초마다 받아옴. 돌려주는 stop()으로 끔.
 export function start({ interval = 15000 } = {}) {
+  deepAt = fullAt = 0;
   store.load();
   outbox.load();
   const tick = () => { pull(); outbox.kick(); };

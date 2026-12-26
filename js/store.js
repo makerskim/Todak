@@ -12,9 +12,10 @@ export const state = fresh();
 
 function notify() { for (const fn of [...listeners]) fn(state); }
 
-// 받아온 설정을 넣기 전에 거치는 함수: 아직 못 보낸 설정(버튼 순서 등)이 받아온 옛 값에 덮이지 않게
-let settingsFilter = (s) => s;
-export function setSettingsFilter(fn) { settingsFilter = typeof fn === 'function' ? fn : (s) => s; }
+// 받아온 설정을 넣기 전에 거치는 함수들: 아직 못 보낸 설정(버튼 순서, 할 일 체크)이 받아온 옛 값에 덮이지 않게
+const settingsFilters = [];
+export function addSettingsFilter(fn) { settingsFilters.push(fn); }
+const settingsFilter = (s) => settingsFilters.reduce((v, fn) => fn(v), s);
 
 // 기록 저장소: undefined = 아직 안 정함, null = 없음(bl.state에 같이 저장)
 let backend;
@@ -32,6 +33,7 @@ const touched = new Set(); // 저장소를 읽는 동안 바뀐 id: 읽어 온 �
 let reading = false;
 let lost = false;          // 기록 저장이 실패함: 다음 시작 때 전부 다시 받도록 받은 시각을 0으로 저장
 let gen = 0;
+let safeSince = 0;         // 기록까지 다 저장된 받은 시각: 기록을 쓰기 전에 앱이 꺼져도 그 뒤 것을 다시 받게 이것만 저장
 let loading = Promise.resolve();
 let writing = null;
 let shrink = false;        // 예전 사본을 옮기는 중: 다 쓰면 bl.state에서 기록을 뺌
@@ -45,7 +47,7 @@ export function save() {
   const s = ls();
   if (!s) return true;
   const { records, babies, family, settings, me, since, held } = state;
-  const meta = { babies, family, settings, me, since: lost ? 0 : since, held: [...held.values()] };
+  const meta = { babies, family, settings, me, since: lost ? 0 : (backend && (dirty.size || writing) ? Math.min(safeSince, since) : (safeSince = since)), held: [...held.values()] };
   if (!db()) meta.records = [...records.values()];
   try {
     s.setItem(KEY, JSON.stringify(meta));
@@ -86,7 +88,7 @@ function writeRecords() {
       }
     }
     if (shrink) { shrink = false; if (!lost) save(); }
-  })().finally(() => { writing = null; if (dirty.size) writeRecords(); });
+  })().finally(() => { writing = null; if (dirty.size) writeRecords(); else if (safeSince !== state.since) save(); });
 }
 
 /** 시험용: 기록 저장이 끝날 때까지 */
@@ -119,7 +121,7 @@ export function load() {
       if (Array.isArray(d.records)) legacy = d.records;
       if (legacy || !db()) state.records = new Map((legacy || []).map((r) => [r.id, numValue(r)])); // 저장소를 쓰면 메모리의 기록은 그대로 두고 아래에서 채움
       state.babies = d.babies || []; state.family = d.family || [];
-      state.settings = d.settings || {}; state.me = d.me || null; state.since = d.since || 0;
+      state.settings = d.settings || {}; state.me = d.me || null; state.since = safeSince = d.since || 0;
       state.held = new Map((d.held || []).map((r) => [r.id, r]));
     } catch (e) { /* 깨진 사본은 버리고 새로 받음 */ }
   }
@@ -165,7 +167,7 @@ export async function whenLoaded() { while (reading) await loading; }
 // 메모리만 비움(저장된 것은 그대로). 시험과 재시작 흉내용.
 export function reset() {
   Object.assign(state, fresh());
-  gen++; reading = false; touched.clear(); fromServer.clear();
+  gen++; reading = false; touched.clear(); fromServer.clear(); safeSince = 0;
 }
 
 // 받아온 것 합치기. 보낼 목록에 걸린 기록은 덮지 않음(isPending(rec)).
@@ -186,6 +188,14 @@ function applyServer(r) {
   else { state.records.set(r.id, r); fromServer.add(r.id); }
   mark(r.id);
   return true;
+}
+
+/** 서버에 없는 사본 지우기(넓게 다시 받은 뒤). gone(rec)이 true인 것만 */
+export function prune(gone) {
+  let any = false;
+  for (const r of [...state.records.values()]) if (gone(r)) { state.records.delete(r.id); fromServer.delete(r.id); mark(r.id); any = true; }
+  if (any) changed();
+  return any;
 }
 
 export function releaseHeld(isPending = () => false) {
