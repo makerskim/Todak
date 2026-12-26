@@ -22,6 +22,7 @@ import { THEMES, getTheme, setTheme } from '../theme.js';
 import { autoSleepOn } from '../autosleep.js';
 import { APP_VERSION } from '../version.js';
 
+const wideQ = window.matchMedia('(min-width:768px)'); // 태블릿: 네모 칸 대신 두 단 목록
 let root = null, unsub = null, dirty = false, codeTimer = null;
 let code = null; // {value, until} 연결 코드(5분)
 
@@ -50,14 +51,14 @@ function sleepRow() {
       } catch (e) { store.state.settings = before; store.changed(); toast('저장 못 함', { sub: '인터넷 확인 후 다시' }); }
       busy = false;
     } });
-  return h('div', { class: 'row', 'data-row': 'autosleep' }, h('span', { class: 'ri', html: icon('zz') }), h('span', { class: 'nmw' }, '수유 뒤 수면', h('small', {}, autoSleepOn() ? '켜짐' : '꺼짐')), sw);
+  return h('div', { class: 'row', 'data-row': 'autosleep' }, h('span', { class: 'ri', html: icon('zz') }), h('span', { class: 'nmw' }, '수유 뒤 수면', h('small', {}, wideQ.matches ? '수유를 마치면 수면 자동 시작' : autoSleepOn() ? '자동 시작' : '꺼짐')), sw);
 }
 
 /** 화면 모드 줄: 자동(기기 설정 따름) · 화이트 · 블랙. 이 기기에만 저장 */
 function themeRow() {
   const el = h('div', { role: 'group', 'aria-label': '화면 모드' });
   seg(el, ['자동', '화이트', '블랙'], THEMES.indexOf(getTheme()), (i) => setTheme(THEMES[i]));
-  return h('div', { class: 'row theme', 'data-row': 'theme' }, h('span', { class: 'ri', html: icon('sun') }), '화면 모드', el);
+  return h('div', { class: 'row theme', 'data-row': 'theme' }, h('span', { class: 'ri', html: icon('sun') }), h('span', { class: 'nmw' }, '화면 모드', wideQ.matches ? h('small', {}, '이 기기에만 적용') : null), el);
 }
 
 /** 로그인 종류: 서버가 알려 주면 그대로, 아니면 id 앞부분(google: / kakao:) */
@@ -112,44 +113,51 @@ function render() {
   const admin = isAdmin(), write = canWrite();
   const liveCode = code && code.who === (me() && me().id) && code.until > now ? code : null;
   const onCount = reminders().filter((r) => r.on).length;
-  // 줄 하나: 아이콘 · 이름 · 오른쪽 글(누를 수 있으면 화살표)
-  const row = (key, ic, label, v, run) => h(run ? 'button' : 'div', { type: run ? 'button' : null, class: 'row' + (run ? '' : ' ro'), 'data-row': key, onclick: run || null },
-    h('span', { class: 'ri', html: ic }), label, h('span', { class: 'v num' }, v, run ? h('span', { html: chev() }) : null));
-  // 네모 칸: 줄과 같은 내용을 아이콘 · 이름 · 값 순으로 세움. 색(tone)은 같은 종류끼리 같게
-  const tile = (tone, el) => { if (el) { el.classList.add('tile'); el.dataset.tone = tone; } return el; };
-  const openRow = row('open', icon('qr'), '다른 기기에서', '열기', () => openLinkSheet()); // 새 휴대폰·컴퓨터는 QR로
-  openRow.setAttribute('aria-label', '다른 기기에서 열기');
-  const tiles = [
-    tile('green', row('family', icon('fam'), '가족 그룹', `${family.length}명`, () => showView('family'))),
-    admin ? tile('green', row('invite', icon('invite'), '초대하기', '보내기', () => inviteSheet())) : null,
-    tile('purple', row('reminders', icon('bell'), '할 일 알림', onCount ? `${onCount}개` : '없음', () => showView('reminders'))),
-    write ? tile('purple', sleepRow()) : null,
-    tile('purple', row('night', icon('moon'), '밤잠 시간', `${n.start}–${n.end}`, admin ? () => nightSheet(night()) : null)),
-    tile('gold', row('buttons', icon('blocks'), '홈 버튼', `${homeButtons().length}개`, () => showView('buttons'))),
-    tile('teal', sheetUrl
-      ? h('a', { class: 'row', href: sheetUrl, target: '_blank', rel: 'noopener', 'data-row': 'sheet' }, h('span', { class: 'ri', html: brand('sheet') }), '구글 시트', h('span', { class: 'v' }, '열기'))
-      : h('div', { class: 'row ro', 'data-row': 'sheet' }, h('span', { class: 'ri', html: brand('sheet') }), '구글 시트', h('span', { class: 'v dim' }, '열기'))),
-    write ? tile('teal', row('siri', icon('mic'), '시리', '설정', () => showView('siri'))) : null,
-    tile('teal', openRow)].filter(Boolean);
+  const wide = wideQ.matches;
+  // 한 칸: 휴대폰은 네모(아이콘 · 이름 · 짧은 글), 태블릿은 줄(아이콘 · 이름과 설명 · 지금 값)
+  const row = (key, ic, label, short, desc, v, run, href) => h(href ? 'a' : run ? 'button' : 'div', { ...(href ? { href, target: '_blank', rel: 'noopener' } : { type: run ? 'button' : null, onclick: run || null }), class: 'row' + (run || href ? '' : ' ro'), 'data-row': key },
+    h('span', { class: 'ri', html: ic }), wide ? h('span', { class: 'nmw' }, label, h('small', {}, desc)) : label, h('span', { class: 'v num' }, wide ? v : short, wide && (run || href) ? h('span', { html: chev() }) : null));
+  const tile = (tone, el) => { el.dataset.tone = tone; if (!wide) el.classList.add('tile'); return el; };
+  const n2 = `${n.start}–${n.end}`, bn = homeButtons().length;
+  const groups = [
+    ['가족', [
+      tile('green', row('family', icon('fam'), '가족 그룹', `${family.length}명 참여`, '함께 기록하는 사람과 권한', `${family.length}명`, () => showView('family'))),
+      admin ? tile('green', row('invite', icon('invite'), '초대하기', '링크 보내기', '링크를 보내 가족 추가', null, () => inviteSheet())) : null]],
+    ['기록', [
+      tile('purple', row('reminders', icon('bell'), '할 일 알림', onCount ? `${onCount}개 켜짐` : '꺼짐', '정한 시각에 아기별 할 일 안내', onCount ? `${onCount}개` : '꺼짐', () => showView('reminders'))),
+      write ? tile('purple', sleepRow()) : null,
+      tile('purple', row('night', icon('moon'), '밤잠 시간', n2, '통계에서 밤잠으로 보는 시간대', n2, admin ? () => nightSheet(night()) : null)),
+      tile('gold', row('buttons', icon('blocks'), '홈 버튼', `${bn}개 표시`, '홈에 보일 버튼과 순서', `${bn}개`, () => showView('buttons')))]],
+    ['연결', [
+      tile('teal', row('sheet', brand('sheet'), '구글 시트', '기록 원본', '모든 기록이 저장되는 원본', null, null, sheetUrl || null)),
+      write ? tile('teal', row('siri', icon('mic'), '시리', '말로 기록', '말로 수유·수면·기저귀 기록', null, () => showView('siri'))) : null,
+      tile('teal', row('open', icon('qr'), '다른 기기', 'QR로 연결', 'QR 코드로 휴대폰·태블릿 연결', null, () => openLinkSheet()))]],
+  ].map(([t, els]) => [t, els.filter(Boolean)]);
+  const tiles = groups.flatMap(([, els]) => els);
   // 셋으로 나눠떨어지지 않으면 마지막 줄을 넓혀 빈칸이 없게
   const rest = tiles.length % 3;
-  if (rest) tiles.slice(-rest).forEach((e) => e.classList.add(rest === 1 ? 'w6' : 'w3'));
+  if (rest && !wide) tiles.slice(-rest).forEach((e) => e.classList.add(rest === 1 ? 'w6' : 'w3'));
   // 가끔 필요한 줄: 서버 업데이트, 구글 로그인이 없는 빌드의 6자리 연결 코드
   const extra = [admin ? serverRows() : null,
-    GOOGLE_CLIENT_ID ? null : row('code', icon('phone'), '홈 화면 앱 연결 코드', liveCode ? '' : '만들기', makeCode),
+    GOOGLE_CLIENT_ID ? null : row('code', icon('phone'), '홈 화면 앱 연결 코드', liveCode ? '' : '만들기', '홈 화면 앱에 넣을 6자리 숫자', liveCode ? '' : '만들기', makeCode),
     !GOOGLE_CLIENT_ID && liveCode ? h('div', { class: 'row code', 'data-code': liveCode.value }, h('b', { class: 'num' }, liveCode.value), h('span', { class: 'v num', 'data-left': '' }, mmss(liveCode.until - now))) : null].flat().filter(Boolean);
 
-  root.replaceChildren(h('div', { class: 'pg setp' },
+  const acct = (key, ic, label, desc, keep) => (wide ? tile('gray', row(key, icon(ic), label, '', desc, null, () => leave(keep)))
+    : h('button', { type: 'button', class: 'tap', 'data-row': key, onclick: () => leave(keep) }, h('i', { html: icon(ic) }), label));
+  const out = [acct('logout', 'logout', '로그아웃', '기록은 그대로 보관', true), acct('switch', 'swap', '다른 기록으로 바꾸기', '다른 가족의 기록에 참여', false)];
+  const group = (t, els) => h('section', { class: 'sg', 'data-group': t }, h('h4', {}, t), h('div', { class: 'list' }, els));
+  const kids = h('div', { class: 'kids', 'data-group': '아기', role: 'group', 'aria-label': '아기' }, babies.map((b) => babyRow(b, now)),
+    write ? h('button', { type: 'button', class: 'kadd tap', 'data-row': 'baby-add', 'aria-label': '아기 추가', onclick: () => showView('baby-edit') }, h('span', { html: icon('plus') }), babies.length ? null : '아기 추가') : null);
+  root.replaceChildren(h('div', { class: 'pg setp' + (wide ? ' wide' : '') + (babies.length > 2 ? ' many' : '') },
     h('div', { class: 'top' }, h('h3', {}, '설정')),
-    meCard(),
-    h('div', { class: 'kids', 'data-group': '아기', role: 'group', 'aria-label': '아기' }, babies.map((b) => babyRow(b, now)),
-      write ? h('button', { type: 'button', class: 'kadd tap', 'data-row': 'baby-add', 'aria-label': '아기 추가', onclick: () => showView('baby-edit') }, h('span', { html: icon('plus') }), babies.length ? null : '아기 추가') : null),
-    h('div', { class: 'tgrid', 'data-group': '설정' }, tiles),
-    extra.length ? h('div', { class: 'list xtra' }, extra) : null,
-    h('div', { class: 'list look' }, themeRow()),
-    h('div', { class: 'acct', 'data-group': '계정' },
-      h('button', { type: 'button', class: 'tap', 'data-row': 'logout', onclick: () => leave(true) }, h('i', { html: icon('logout') }), '로그아웃'),
-      h('button', { type: 'button', class: 'tap', 'data-row': 'switch', onclick: () => leave(false) }, h('i', { html: icon('swap') }), '다른 기록으로 바꾸기')),
+    meCard(), kids,
+    ...(wide ? [h('div', { class: 'cols' },
+      h('div', { class: 'col' }, group(...groups[0]), group(...groups[1])),
+      h('div', { class: 'col' }, group('연결', [...groups[2][1], ...extra]), group('화면·계정', [tile('gray', themeRow()), ...out])))]
+      : [h('div', { class: 'tgrid', 'data-group': '설정' }, tiles),
+        extra.length ? h('div', { class: 'list xtra' }, extra) : null,
+        h('div', { class: 'list look' }, themeRow()),
+        h('div', { class: 'acct', 'data-group': '계정' }, out)]),
     h('footer', { class: 'foot2' },
       h('div', { class: 'wm' }, h('span', { html: appIcon() }), h('b', {}, 'Todak'), h('em', { class: 'num', 'data-version': APP_VERSION }, `Version ${APP_VERSION}`)),
       h('div', { class: 'lk' }, h('a', { href: 'guide/privacy.html', target: '_blank', rel: 'noopener' }, '개인정보 처리방침'), h('a', { href: 'guide/terms.html', target: '_blank', rel: 'noopener' }, '이용 안내')),
@@ -172,12 +180,14 @@ registerScreen('settings', {
     root = el;
     setOnSheetClosed(() => { if (dirty) schedule(); });
     unsub = store.subscribe(schedule);
+    wideQ.addEventListener('change', schedule);
     codeTimer = setInterval(tick, 1000);
     if (isAdmin()) initServerRow(schedule);
     render();
   },
   unmount() {
     unsub?.(); unsub = null;
+    wideQ.removeEventListener('change', schedule);
     clearInterval(codeTimer); codeTimer = null;
     root = null;
   },

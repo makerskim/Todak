@@ -6,10 +6,10 @@ const H0 = 120, H_MAX = 620;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // 눈금: 범위 안의 보기 좋은 값(1·2·5 × 10의 거듭제곱 × unit) 두세 개
-export function niceTicks(lo, hi, unit = 1) {
+export function niceTicks(lo, hi, unit = 1, n = 2.5) {
   const span = (hi - lo) / unit;
   if (!(span > 0)) return [];
-  const raw = span / 2.5, mag = 10 ** Math.floor(Math.log10(raw));
+  const raw = span / n, mag = 10 ** Math.floor(Math.log10(raw));
   const step = ([1, 2, 5, 10].find((m) => m * mag >= raw) * mag) * unit;
   const out = [];
   for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(Math.round(v * 1e6) / 1e6);
@@ -49,6 +49,7 @@ export function drawChart(svg, series, spec, W, boxH) {
     const pts = ln.pts.map((p) => `${X(p.day).toFixed(1)},${Y(p.value).toFixed(1)}`).join(' ');
     const ex = X(ln.pts[n - 1].day), ey = Y(ln.pts[n - 1].value);
     s += `<g style="${ln.vars}"><polyline class="dr ln" data-baby="${esc(ln.id)}" pathLength="1" style="--d:.3s" fill="none" stroke="var(--c)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/><circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4.5" fill="var(--c)" stroke="var(--card)" stroke-width="2"/></g>`;
+    if (n > 1 && n <= 31) s += `<g style="${ln.vars}">` + ln.pts.slice(0, -1).map((p) => `<circle cx="${X(p.day).toFixed(1)}" cy="${Y(p.value).toFixed(1)}" r="3" fill="var(--card)" stroke="var(--c)" stroke-width="2"/>`).join('') + '</g>';
     ends.push({ y: ey, name: ln.name });
   });
   // 끝 이름이 겹치면 서로 밀어냄
@@ -61,4 +62,38 @@ export function drawChart(svg, series, spec, W, boxH) {
   }
   svg.setAttribute('viewBox', `0 0 ${W} ${H + 22}`);
   svg.innerHTML = s;
+}
+
+/**
+ * 막대: 날(주·달)마다 아기 수만큼 나란히. 0부터 그려 양을 바로 견줌. 칸이 넉넉하면 막대 위에 값을 씀.
+ * series: [{id, vars, pts:[{day, value}]}]  spec: {unit, tick, label(day), short(값)}  pick: 고른 날. 고른 날 뒤에 옅은 바탕
+ */
+export function drawBars(svg, series, spec, W, boxH, pick) {
+  const H = Math.min(Math.max(80, Math.floor(boxH || 0) - 24), H_MAX);
+  W = Math.round(W || svg.getBoundingClientRect().width) || 311;
+  const days = [...new Set(series.flatMap((s) => s.pts.map((p) => p.day)))].sort((a, b) => a - b), n = series.length;
+  const top = Math.max(...series.flatMap((s) => s.pts.map((p) => p.value)), spec.unit);
+  const ticks = niceTicks(0, top, spec.unit, H > 260 ? 6 : 3), L = Math.max(...ticks.map((v) => String(spec.tick(v)).length)) * 7.4 + 10;
+  const slot = (W - L) / Math.max(days.length, 1), gap = slot > 24 ? 3 : 1;
+  const bw = Math.min((slot * (slot > 24 ? .66 : .8) - gap * (n - 1)) / n, 30), wid = bw * n + gap * (n - 1);
+  const named = bw >= 23, hi = top * (named ? 1.1 : 1.02), Y = (v) => H - v / hi * (H - 10);
+  let s = '';
+  const at = days.indexOf(pick);
+  if (at >= 0) s += `<rect x="${(L + slot * at + Math.max(0, (slot - wid) / 2 - 8)).toFixed(1)}" y="0" width="${Math.min(slot, wid + 16).toFixed(1)}" height="${H + 24}" rx="10" fill="var(--well)"/>`;
+  for (const v of ticks) s += `<line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text ${FONT} x="0" y="${Y(v) + 4}" font-size="12" font-weight="500" fill="var(--sub)">${esc(spec.tick(v))}</text>`;
+  s += `<line x1="${L}" x2="${W}" y1="${H}" y2="${H}" stroke="var(--line)"/>`;
+  series.forEach((ln, i) => {
+    s += `<g style="${ln.vars}">`;
+    for (const p of ln.pts) {
+      const x = L + slot * days.indexOf(p.day) + (slot - wid) / 2 + i * (bw + gap), y = Y(p.value), r = Math.min(4, bw / 2, H - y);
+      if (H - y > .5) s += `<path class="bar" data-baby="${esc(ln.id)}" d="M${x.toFixed(1)} ${H}V${(y + r).toFixed(1)}q0 ${-r} ${r} ${-r}h${(bw - 2 * r).toFixed(1)}q${r} 0 ${r} ${r}V${H}z" fill="var(--c)"/>`;
+      if (named && p.value) s += `<text ${FONT} x="${(x + bw / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" font-size="12" font-weight="600" fill="var(--ink)" text-anchor="middle">${esc(spec.short(p.value))}</text>`;
+    }
+    s += '</g>';
+  });
+  const every = Math.ceil(days.length / Math.max(1, Math.floor((W - L) / 46)));
+  days.forEach((d, i) => { if ((days.length - 1 - i) % every === 0) s += `<text ${FONT} x="${(L + slot * (i + .5)).toFixed(1)}" y="${H + 17}" font-size="12" font-weight="${i === at ? 700 : 500}" fill="var(${i === at ? '--ink' : '--sub'})" text-anchor="middle">${esc(spec.label(d))}</text>`; });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H + 24}`);
+  svg.innerHTML = s;
+  svg._at = (x) => days[Math.max(0, Math.min(days.length - 1, Math.floor((x - L) / slot)))];
 }
