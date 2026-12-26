@@ -241,3 +241,13 @@
 @media (max-width:400px){.board.many{column-gap:3px;grid-template-columns:62px repeat(var(--n),minmax(0,1fr))}.board.many .bv{margin-inline:0;font-size:12.5px;letter-spacing:-.05em}.board.many .bv b{text-wrap:balance}.board.many .big{font-size:15px;white-space:normal;text-align:center;line-height:1.15;letter-spacing:-.05em}.board.many .big small{white-space:nowrap;margin-left:0}.board.many .big:not(:has(.cnt)){white-space:nowrap;font-size:14px}}
 @media (max-width:379px){.setp .look .ri{display:none}}
 @media (min-width:768px) and (max-width:800px){.setp.wide .kids .row{grid-template-columns:36px minmax(0,1fr);column-gap:8px;padding-inline:8px}.setp.wide .kids .row .ava{width:36px;height:36px}.setp.wide .kids .row .v{font-size:13px;letter-spacing:-.04em}.setp.wide .kids .kadd{flex-basis:48px}}
+/* 백일 뒤 "남아 · D+365"도 한 줄에 */
+@media (min-width:375px) and (max-width:389px){.kids .row{column-gap:8px;padding-inline:10px;grid-template-columns:32px minmax(0,1fr)}.kids .row .ava{width:32px;height:32px}.kids .row .v{letter-spacing:-.04em}}
+@media (max-width:767px){.view[data-view=stats] .top .filt{flex-wrap:wrap;justify-content:flex-end}
+.board.many .bh .bn{font-size:13px;letter-spacing:-.05em;white-space:nowrap}.board.many .bv small{text-wrap:balance}}
+@media (max-width:350px){.board.many .bh .bn{font-size:12px}}
+@media (min-width:768px) and (orientation:portrait){.tbody.two .sum.many .cell b{font-size:16px;letter-spacing:-.04em}.tbody.two .sum.many .cell{padding-inline:2px}.tbody.two .sum.many .r{gap:4px}}
+@media (max-width:350px){.tbody .sum:not(.many) .cell small{letter-spacing:-.05em}.tbody .sum.many .cell{padding-inline:1px}.tbody .sum.many .cell b{font-size:13.5px;letter-spacing:-.05em}}
+@media (min-width:768px){.tcard .lv .when{text-wrap:balance}}
+/* 홈의 마지막 기록: 작은 휴대폰에서 "150ml · 2시간 45분"이 잘리지 않게 */
+@media (min-width:351px) and (max-width:389px){.baby .now.done.r2{padding-left:14px;gap:8px}.baby .now.done.r2 .lab,.baby .now.done.r2 .val{font-size:18px}.baby .now.done.r2 .lab{gap:7px}.baby .now.done.r2 .val:not(.txt){letter-spacing:-.03em}.baby .now.done.r2 .pill{min-width:56px;padding-inline:12px}}
