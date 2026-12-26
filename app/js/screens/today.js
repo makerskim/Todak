@@ -104,15 +104,15 @@ function dialPane(babies, records, now) {
   return [h('div', { class: 'dialcard' }, svg, leg), summary(babies, records, day, now, item, pickSum)];
 }
 
-// 시계를 누르거나 끎: 그 자리의 기록을 시계에 보여 주고, 목록이 옆에 있으면 그 줄도 표시. 같은 것을 다시 누르거나 가운데를 누르면 풂
+// 시계를 누르거나 끎: 그 자리의 기록을 시계에 보여 주고, 목록이 옆에 있으면 그 줄도 표시. 같은 것을 다시 누르거나 가운데·흰 바탕을 누르면 풂
 function touchDial(svg, leg, data) {
   let from = null, moved = false;
-  const at = (e) => { const b = svg.getBoundingClientRect(), k = 300 / Math.min(b.width, b.height); return dialHit(data, (e.clientX - b.left - b.width / 2) * k + 150, (e.clientY - b.top - b.height / 2) * k + 150); };
+  const at = (e, loose) => { const b = svg.getBoundingClientRect(), k = 300 / Math.min(b.width, b.height); return dialHit(data, (e.clientX - b.left - b.width / 2) * k + 150, (e.clientY - b.top - b.height / 2) * k + 150, loose); };
   const set = (p) => { const was = pick?.rec?.id; pick = p; paintPick(svg, leg, pick, data); if (pick?.rec?.id !== was) redrawList(); };
   svg.addEventListener('pointerdown', (e) => {
     if (e.button) return;
     const p = at(e);
-    from = { x: e.clientX, y: e.clientY, same: !p || (!!p.rec && p.rec.id === pick?.rec?.id) }; moved = false;
+    from = { x: e.clientX, y: e.clientY, bg: !p, same: (!!p?.rec && p.rec.id === pick?.rec?.id) }; moved = false;
     try { svg.setPointerCapture(e.pointerId); } catch { /* 못 잡아도 누르기는 됨 */ }
     if (p) set(p);
   });
@@ -120,12 +120,22 @@ function touchDial(svg, leg, data) {
     if (!from) return;
     if (!moved && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 6) return;
     moved = true;
-    const p = at(e);
+    const p = at(e, true);
     if (p) set(p);
   });
-  svg.addEventListener('pointerup', () => { if (from && !moved && from.same) set(null); from = null; });
+  svg.addEventListener('pointerup', () => { if (from && !moved) { if (from.bg) unpick(); else if (from.same) set(null); } from = null; });
   svg.addEventListener('pointercancel', () => { from = null; });
 }
+
+// 흰 바탕을 누름: 고른 것을 풀고 전체로. 태블릿은 시계 옆 합계 줄에서 고른 항목도 함께 풂
+function unpick() {
+  const both = wideQ.matches;
+  if (!pick && !(both && item)) return;
+  pick = null;
+  if (both) item = null;
+  render();
+}
+const onBlank = (e) => { if ((pick || !e.target.closest('.lcard')) && !e.target.closest('#dial,button,a,input,.it')) unpick(); };
 
 // 시계에서 고른 것이 바뀌면 옆 목록만 다시 그림(시계는 누르는 중이라 그대로)
 function redrawList() {
@@ -237,6 +247,7 @@ registerScreen('today', {
     const pd = (e) => { if (e.target.closest?.('.it .fg, #dial')) down = true; };
     const pu = () => { if (!down) return; down = false; if (dirty) schedule(); };
     el.addEventListener('pointerdown', pd);
+    el.addEventListener('click', onBlank);
     window.addEventListener('pointerup', pu); window.addEventListener('pointercancel', pu);
     el._off = () => { window.removeEventListener('pointerup', pu); window.removeEventListener('pointercancel', pu); };
     unsub = store.subscribe(schedule);

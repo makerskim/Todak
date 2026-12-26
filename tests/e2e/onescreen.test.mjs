@@ -33,17 +33,16 @@ for (const [name, width, height] of [['휴대폰', 390, 844], ['작은 갤럭시
     await tab(page, '통계');
     for (const c of ['feed', 'sleep', 'diaper', 'temp', 'weight']) {
       await page.locator(`[data-cat=${c}]`).click(); await fits('통계 ' + c);
-      if (width < 768) { await page.locator('.prow .seg button', { hasText: '목록' }).click(); await fits('통계 목록 ' + c); await page.locator('.prow .seg button', { hasText: '그래프' }).click(); }
     }
-    await tab(page, '설정'); await page.waitForSelector('.tgrid');
-    await page.addStyleTag({ content: '.xtra{display:none!important}' }); // 6자리 코드 줄은 구글 로그인이 없는 시험용 빌드에만 있음
+    await tab(page, '설정'); await page.waitForSelector('.mecard');
+    await page.addStyleTag({ content: '.xtra,[data-row=code]{display:none!important}' }); // 6자리 코드 줄은 구글 로그인이 없는 시험용 빌드에만 있음
     await fits('설정');
     assert.deepEqual(errors, []);
     await ctx.close();
   });
 }
 
-test('시계: 누르면 그 기록이 가운데에, 끌면 따라 바뀜, 다시 누르면 풀림. 태블릿은 목록의 그 줄도 표시', async () => {
+test('시계: 누르면 그 기록이 가운데에, 끌면 따라 바뀜, 다시 누르면 풀림. 태블릿 목록에는 고른 기록만', async () => {
   for (const [width, height] of [[390, 844], [1180, 820]]) {
     const { page, ctx, errors } = await openPhone(browser, srv, { k: fam.k, clock: NOW, width, height });
     await tab(page, '오늘'); await page.waitForSelector('#dial .dr');
@@ -52,7 +51,7 @@ test('시계: 누르면 그 기록이 가운데에, 끌면 따라 바뀜, 다시
     assert.deepEqual(await mid(), ['21:00', '지금']);
     await page.mouse.click(...await at(9.5, 116));
     assert.deepEqual(await mid(), ['하준 · 수면', '08:00–11:00', '3시간']);
-    if (width > 768) assert.equal(await page.locator('.tl .it.hit').count(), 1);
+    if (width > 768) { assert.equal(await page.locator('.tl .it').count(), 1, '고른 것만'); assert.match(await page.locator('.tl .it').innerText(), /08:00[\s\S]*11:00/); }
     await page.mouse.move(...await at(9.5, 116)); await page.mouse.down();
     await page.mouse.move(...await at(13, 116), { steps: 4 });
     assert.deepEqual(await mid(), ['하준', (await mid())[1], '기록 없음']);
@@ -66,7 +65,49 @@ test('시계: 누르면 그 기록이 가운데에, 끌면 따라 바뀜, 다시
     assert.deepEqual(await mid(), ['서아 · 수면', '19:30', '1시간 30분째']);
     await page.mouse.click(...await at(20.5, 92));
     assert.deepEqual(await mid(), ['21:00', '지금'], '다시 누르면 풀림');
-    assert.equal(await page.locator('.tl .it.hit').count(), 0);
+    if (width > 768) {
+      assert.ok(await page.locator('.tl .it').count() > 1, '풀면 목록 전체');
+      await page.mouse.click(...await at(9.5, 116));
+      assert.equal(await page.locator('.tl .it').count(), 1);
+      await page.locator('.allb').click();
+      assert.ok(await page.locator('.tl .it').count() > 1, '전체 보기');
+      assert.deepEqual(await mid(), ['21:00', '지금']);
+    }
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('시계에서 고른 뒤 흰 바탕을 누르면 풀리고 전체로: 고리 옆 · 카드 여백 · 카드 밖, 끄는 중에 벗어나는 것은 그대로 따라감', async () => {
+  for (const [width, height] of [[390, 844], [820, 1180], [1180, 820]]) {
+    const { page, ctx, errors } = await openPhone(browser, srv, { k: fam.k, clock: NOW, width, height });
+    await tab(page, '오늘'); await page.waitForSelector('#dial .dr');
+    const at = (hour, r) => page.locator('#dial').evaluate((e, [t, q]) => { const m = e.getScreenCTM(), a = t / 24 * 2 * Math.PI; return [(150 + q * Math.sin(a)) * m.a + m.e, (150 - q * Math.cos(a)) * m.d + m.f]; }, [hour, r]);
+    const mid = () => page.locator('#dial .ctr text').allTextContents();
+    const list = () => page.locator('.tl .it').count();
+    const c = await page.locator('.dialcard').boundingBox(), all = await list(), wide = width > 767;
+    const blanks = { '고리 옆 구석': [c.x + 14, c.y + 14], '카드 아래 여백': [c.x + 6, c.y + c.height - 5], '카드 밖': [c.x - 6, c.y + 40] };
+    for (const [what, p] of Object.entries(blanks)) {
+      await page.mouse.click(...await at(9.5, 116));
+      assert.equal((await mid())[0], '하준 · 수면', what);
+      if (wide) assert.equal(await list(), 1, what);
+      await page.mouse.click(...p);
+      assert.deepEqual(await mid(), ['21:00', '지금'], `${width} ${what}`);
+      if (wide) assert.equal(await list(), all, `${width} ${what} 목록 전체`);
+    }
+    // 합계 줄에서 고른 항목도 시계 옆 흰 바탕을 누르면 전체로(목록 안 빈 곳은 그대로)
+    if (wide) {
+      await page.locator('[data-sum="수유"]').click();
+      const some = await list();
+      assert.ok(some < all);
+      await page.mouse.click(...blanks['고리 옆 구석']);
+      assert.equal(await list(), all, '합계에서 고른 것도 풀림');
+    }
+    await page.mouse.move(...await at(8.5, 116)); await page.mouse.down();
+    await page.mouse.move(...await at(9.5, 146), { steps: 4 });
+    assert.equal((await mid())[0], '하준 · 수면', '끄는 중에는 벗어나도 따라감');
+    await page.mouse.up();
+    assert.equal((await mid())[0], '하준 · 수면', '손을 떼도 그대로');
     assert.deepEqual(errors, []);
     await ctx.close();
   }
@@ -87,9 +128,11 @@ test('두 번 눌러 확대 안 됨, 항목 목록 글자는 고른 뒤에도 �
   }
   await ctx.close();
   const t = await openPhone(browser, srv, { k: fam.k, clock: NOW, width: 1180, height: 820 });
-  await tab(t.page, '오늘'); await t.page.locator('[data-sum="수유"]').click(); await t.page.waitForTimeout(400);
-  const [r] = (await t.page.locator('[data-sum="수유"].on').evaluate((e) => getComputedStyle(e).backgroundColor)).match(/\d+/g).map(Number);
-  assert.ok(r > 200, '밝은 바탕');
+  await tab(t.page, '오늘'); await t.page.locator('[data-sum="수유"]').click();
+  await t.page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getComputedTiming().iterations === Infinity));
+  const on = await t.page.locator('[data-sum="수유"].on').evaluate((e) => [getComputedStyle(e).backgroundColor, Math.round(getComputedStyle(e).opacity * 10) / 10]);
+  assert.deepEqual(on, ['rgba(0, 0, 0, 0)', 1], '검게 칠하지 않음');
+  assert.equal(await t.page.locator('[data-sum="수면"]').evaluate((e) => getComputedStyle(e.firstElementChild).opacity), '0.4', '나머지가 옅어짐');
   await t.ctx.close();
 });
 

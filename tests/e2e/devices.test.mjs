@@ -130,14 +130,14 @@ async function newRecordGoogle(ctx, page, srv, A) {
   await A.check(page, '아기 추가 고른 뒤');
   await btn(page, '저장').click();
   await page.waitForSelector('[data-view="home"] :is(.baby,.tcard)');
-  await goTab(page, 'settings', '[data-view="settings"] .tgrid');
+  await goTab(page, 'settings', '[data-view="settings"] .foot2');
   await btn(page.locator('[data-view=settings]'), '아기 추가').click();
   await page.waitForSelector('[data-view="baby-edit"]');
   await page.getByLabel('이름', { exact: true }).fill('서아');
   await page.locator('.sex button', { hasText: '여아' }).click();
   await pickBirth(page, null, { m: 11, d: 2, hh: 7, mm: 25 });
   await btn(page, '저장').click();
-  await page.waitForSelector('[data-view="settings"] .tgrid');
+  await page.waitForSelector('[data-view="settings"] .foot2');
   // 관계로 고른 이름은 아기 이름을 따라감
   await page.locator('[data-row=name] .v', { hasText: '아빠' }).waitFor();
   return execUrl;
@@ -200,16 +200,12 @@ async function todayViews(page, A) {
 async function statsViews(page, A) {
   await goTab(page, 'stats', '[data-view="stats"] .card');
   const periods = (await page.locator('.six.seg button').allInnerTexts()).map((t) => t.trim()).filter((t) => t !== '기간');
-  for (const mode of ['그래프', '목록']) {
-    const pickMode = page.locator('[data-view="stats"] .prow .seg button', { hasText: mode });
-    if (await pickMode.isVisible()) await pickMode.click(); else if (mode === '목록') continue; // 태블릿은 그래프와 표를 함께
-    for (const c of await page.locator('.cats .cat').all()) { const n = await c.innerText(); await c.click(); await settle(page); await A.check(page, `통계 ${mode} ${n}`); }
-    await page.locator('.cats .cat').first().click();
-    for (const p of periods) {
-      await page.locator('.six.seg button', { hasText: new RegExp(`^${p}$`) }).click();
-      await settle(page);
-      await A.check(page, `통계 ${mode} ${p}`);
-    }
+  for (const c of await page.locator('.cats .cat').all()) { const n = await c.innerText(); await c.click(); await settle(page); await A.check(page, `통계 ${n}`); }
+  await page.locator('.cats .cat').first().click();
+  for (const p of periods) {
+    await page.locator('.six.seg button', { hasText: new RegExp(`^${p}$`) }).click();
+    await settle(page);
+    await A.check(page, `통계 ${p}`);
   }
   await page.locator('.six.seg button').last().click();
   await page.waitForSelector('.rangesheet .cal');
@@ -218,7 +214,7 @@ async function statsViews(page, A) {
 }
 
 async function settingsViews(page, A) {
-  await goTab(page, 'settings', '[data-view="settings"] .tgrid');
+  await goTab(page, 'settings', '[data-view="settings"] .foot2');
   await A.check(page, '설정'); // 배치 검사가 맨 아래까지 내려 탭 줄 뒤 가림도 봄
   await page.locator('[data-row=open]').click();
   await top(page).locator('[data-qr] svg').waitFor();
@@ -237,17 +233,17 @@ async function settingsViews(page, A) {
   await page.waitForSelector('[data-view="buttons"]');
   await A.check(page, '버튼');
   await page.getByRole('button', { name: '뒤로' }).click();
-  await page.waitForSelector('[data-view="settings"] .tgrid');
+  await page.waitForSelector('[data-view="settings"] .foot2');
   await page.locator('[data-row=siri]').click();
   await page.waitForSelector('[data-view="siri"]');
   await A.check(page, '시리');
   await page.getByRole('button', { name: '뒤로' }).click();
-  await page.waitForSelector('[data-view="settings"] .tgrid');
+  await page.waitForSelector('[data-view="settings"] .foot2');
   await page.locator('[data-baby-row]').first().click();
   await page.waitForSelector('[data-view="baby-edit"]');
   await A.check(page, '아기 수정');
   await page.getByRole('button', { name: '뒤로' }).click();
-  await page.waitForSelector('[data-view="settings"] .tgrid');
+  await page.waitForSelector('[data-view="settings"] .foot2');
 }
 
 for (const size of SIZES) {
@@ -350,7 +346,7 @@ async function seededPage(size, scheme, n, o = {}) {
   return { srv, ctx, page, errors };
 }
 
-test('아기 셋: 아이폰 SE 통계 목록·오늘 합계, 세로 태블릿 진행 칸에 겹침·넘침 없음', { timeout: 120000 }, async () => {
+test('아기 셋: 아이폰 SE 통계·오늘 합계, 세로 태블릿 진행 칸에 겹침·넘침 없음', { timeout: 120000 }, async () => {
   const A = auditor('아기셋');
   const se = await seededPage({ dev: 'iPhone SE' }, 'light', 3);
   try {
@@ -358,9 +354,8 @@ test('아기 셋: 아이폰 SE 통계 목록·오늘 합계, 세로 태블릿 �
     assert.equal(await se.page.locator('.sum.many').count(), 1);
     await A.check(se.page, '오늘 그래프 셋');
     await goTab(se.page, 'stats', '[data-view="stats"] .card');
-    await se.page.locator('[data-view="stats"] .seg button', { hasText: '목록' }).click();
-    await se.page.waitForSelector('.tbl.many');
-    await A.check(se.page, '통계 목록 셋');
+    await se.page.waitForSelector('.board.many');
+    for (const c of ['feed', 'sleep', 'diaper']) { await se.page.locator(`[data-cat=${c}]`).click(); await settle(se.page); await A.check(se.page, `통계 셋 ${c}`); }
     assert.deepEqual(se.errors, []);
   } finally { await se.ctx.close(); await se.srv.close(); }
   const tab = await seededPage({ viewport: { width: 820, height: 1180 }, touch: true }, 'dark', 3);
@@ -407,7 +402,7 @@ for (const n of [1, 2, 3]) {
         await A.check(s.page, `오늘 ${tag}`);
         await goTab(s.page, 'stats', '[data-view="stats"] .card');
         await A.check(s.page, `통계 ${tag}`);
-        await goTab(s.page, 'settings', '[data-view="settings"] .tgrid');
+        await goTab(s.page, 'settings', '[data-view="settings"] .foot2');
         await A.check(s.page, `설정 ${tag}`);
         assert.deepEqual(s.errors, []);
       } finally { await s.ctx.close(); await s.srv.close(); }

@@ -1,5 +1,5 @@
-// 통계: 한 화면에 한 항목. 오른쪽 위 항목 버튼(수유량·수면·기저귀·체온·체중, 새 버튼 기록이 있으면 그 외)으로 바꿈. 그 아래 기간(1주~1년·기간)과 아기.
-// 휴대폰은 [그래프|목록] 중 하나, 태블릿은 둘을 나란히(세로는 위아래). 계산은 stats-data.js(→ stats.js)가 렌더마다 한 번. 새 카드(예: 그 외)는 CARDS 에 한 줄 더하면 됨.
+// 통계: 한 화면에 한 항목. 항목 버튼(수유량·수면·기저귀·체온·체중, 새 버튼 기록이 있으면 그 외)으로 바꿈. 그 아래 기간(1주~1년·기간)과 아기.
+// 위에 숫자 판, 아래에 꺾은선 그래프. 계산은 stats-data.js(→ stats.js)가 렌더마다 한 번. 새 카드(예: 그 외)는 CARDS 에 한 줄 더하면 됨.
 // 숫자가 세어 올라가는 것은 처음·바꿀 때만. 사본이 다시 와도 값이 같으면 다시 안 그림.
 import { registerScreen, playScreen } from '../shell.js';
 import * as store from '../store.js';
@@ -9,7 +9,7 @@ import { seg } from '../ui/seg.js';
 import { durText, md, dayStart, hhmmOf } from '../time.js';
 import { visibleBabies, babyVars } from './home/common.js';
 import { PERIODS, rangeLabel, compareLabel, vs, buildStats, barUnit, dot } from './stats-data.js';
-import { countUp, stopCount } from './rings.js';
+import { countUp, stopCount } from './count-up.js';
 import { drawLines } from './chart.js';
 import { openRange } from './stats-range.js';
 import { customButtons } from './home/buttons.js';
@@ -86,7 +86,7 @@ const CARDS = [
       ['최고 잰 날', (r) => md(r.temp.maxAt)],
       ['최저', (r) => deg(r.temp.min)],
       ['마지막', (r) => deg(r.temp.last)],
-      ['38.0도 이상', (r) => (r.temp.fever ? `${r.temp.fever}번` : '없음')],
+      ['38도 이상', (r) => (r.temp.fever ? `${r.temp.fever}번` : '없음')],
     ] },
   { key: 'weight', ic: 'scale', title: '체중', cap: '마지막', chartCap: '기록한 날', tick: { unit: 0.5, minSpan: 1, f: (v) => `${v.toFixed(1)}kg`, s: (v) => v.toFixed(2) },
     big: (r) => ({ text: r.weight.last.toFixed(2), unit: 'kg' }),
@@ -103,13 +103,13 @@ const svgEl = (cls, label) => {
   return s;
 };
 
-// 숫자 판: 왼쪽에 이름, 아기마다 아기 색 띠 하나. 맨 위가 큰 숫자(평균·최고·마지막)와 지난 기간 대비
+// 숫자 판: 아기마다 아기 색 띠 하나. --r(항목 차례)과 --c(아기 차례)로 자리를 정해, 세로 화면은 띠가 기둥이고 태블릿 가로는 띠가 줄(fit.css). 맨 위가 큰 숫자(평균·최고·마지막)와 지난 기간 대비
 function board(c, model) {
   const { rows } = model, el = h('div', { class: 'card board num' + (rows.length > 2 ? ' many' : ''), 'data-card': c.key, style: `--n:${rows.length}` });
   if (!rows.some((r) => r.has[c.key])) { el.append(none()); return el; }
-  rows.forEach((r, i) => el.append(h('i', { class: 'band', style: `${babyVars(r.baby)};grid-column:${i + 2}` })));
-  el.append(h('div', { class: 'bl bh' }, c.cap), ...rows.map((r, i) => {
-    const cell = h('div', { class: 'bh', style: `${babyVars(r.baby)};grid-area:1/${i + 2}`, 'data-baby': r.baby.id }, h('span', { class: 'bn' }, r.baby.name));
+  rows.forEach((r, i) => el.append(h('i', { class: 'band', style: `${babyVars(r.baby)};--c:${i + 2}` })));
+  el.append(h('div', { class: 'bl bh', style: '--r:1;--c:1' }, c.cap), ...rows.map((r, i) => {
+    const cell = h('div', { class: 'bh', style: `${babyVars(r.baby)};--r:1;--c:${i + 2}`, 'data-baby': r.baby.id }, h('span', { class: 'bn' }, r.baby.name));
     if (!r.has[c.key]) return cell.append(h('span', { class: 'nov' }, '기록 없음')), cell;
     const v = h('b', { class: 'big' });
     if (c.big) { const b = c.big(r); v.append(b.text, h('small', {}, b.unit)); if (b.hot) v.classList.add('hot'); cell.append(v); return cell; }
@@ -124,9 +124,9 @@ function board(c, model) {
     const vals = rows.map((r) => (r.has[c.key] ? fn(r) : null));
     if (flag === -1 && vals.every((x) => !x)) continue;
     line++;
-    el.append(h('div', { class: 'bl', style: `grid-row:${line}` }, label), ...vals.map((v, i) => h('div', { class: 'bv' + (v ? '' : ' dash'), style: `grid-area:${line}/${i + 2}` }, h('b', {}, v || DASH), v && small ? h('small', {}, small(rows[i])) : null)));
+    el.append(h('div', { class: 'bl', style: `--r:${line};--c:1` }, label), ...vals.map((v, i) => h('div', { class: 'bv' + (v ? '' : ' dash'), style: `--r:${line};--c:${i + 2}` }, h('b', {}, v || DASH), v && small ? h('small', {}, small(rows[i])) : null)));
   }
-  [...el.querySelectorAll('.band')].forEach((b) => { b.style.gridRow = `1 / span ${line}`; });
+  el.style.setProperty('--k', line - 1);
   return el;
 }
 

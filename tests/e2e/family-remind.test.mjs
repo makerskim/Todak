@@ -32,7 +32,7 @@ test('가족: 그룹 만들기 → 사람 옮기기 → 이름 수정 → 삭제
   await joinAs(srv, fam.k, '보기', { id: 1004, nickname: '이모' });
   const { page, errors } = await phone();
   await tab(page, '설정');
-  assert.match(await page.locator('[data-row=family] .v').innerText(), /3명$/);
+  assert.match(await page.locator('[data-row=family] .v').innerText(), /^3명 참여$/);
   await page.locator('[data-row=family]').click();
   const cards = () => page.locator('.gcard').evaluateAll((es) => es.map((e) => [e.dataset.fgroup, [...e.querySelectorAll('[data-member] .nm')].map((x) => x.textContent)]));
   assert.deepEqual(await cards(), [['가족', ['엄마', '할머니', '이모']]]);
@@ -93,7 +93,7 @@ const live = async (page, ms) => { await page.clock.runFor(ms); }; // 켜 둔 �
 test('할 일 알림: 아기별로 추가 → 시간이 되면 아기마다 할 일을 알려 줌 → [확인]뿐, 다시 안 뜸', async () => {
   const { page, errors } = await phone();
   await tab(page, '설정');
-  assert.match(await page.locator('[data-row=reminders] .v').innerText(), /없음/);
+  assert.match(await page.locator('[data-row=reminders] .v').innerText(), /^꺼짐$/);
   await page.locator('[data-row=reminders]').click();
   const add = async (text, off) => {
     await btn(page, '알림 추가').click();

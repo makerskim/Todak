@@ -33,7 +33,7 @@ export function customStats(recs, name, from, to) {
   return { count: rs.length, perDay: r1(rs.length / days), totalMin };
 }
 
-/** 막대 하나가 며칠인지: 한 달까지 하루, 반년까지 한 주, 그보다 길면 한 달(모두 하루 평균) */
+/** 점 하나가 며칠인지: 한 달까지 하루, 반년까지 한 주, 그보다 길면 한 달(모두 하루 평균) */
 export const barUnit = (range) => { const n = (range.to - range.from) / DAY; return n <= 31 ? 'day' : n <= 190 ? 'week' : 'month'; };
 function barsOf(series, range) {
   const unit = barUnit(range);

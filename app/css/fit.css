@@ -1,6 +1,10 @@
 /* 오늘 · 통계 · 설정: 화면 하나에 다 들어오게. 쪽 높이를 화면에 맞추고, 길어질 수 있는 목록만 그 안에서 넘김.
    누운 휴대폰처럼 아주 낮은 화면(540px 미만)만 예전처럼 쪽을 내려 봄. */
-.view:is([data-view=today],[data-view=stats],[data-view=settings])>.pg{width:100%;margin-inline:auto;box-sizing:border-box;padding-bottom:12px;display:flex;flex-direction:column}
+/* 칸 사이 간격은 어디서나 --g 하나: 휴대폰 10 · 작은 휴대폰 8 · 태블릿 12 */
+:root{--g:10px}
+@media (max-width:767px) and (max-height:700px){:root{--g:8px}}
+@media (min-width:768px){:root{--g:12px}}
+.view:is([data-view=today],[data-view=stats],[data-view=settings])>.pg{width:100%;margin-inline:auto;box-sizing:border-box;padding-bottom:var(--g);display:flex;flex-direction:column}
 .view:is([data-view=today],[data-view=stats],[data-view=settings])>.pg>*{flex:none}
 @media (min-height:540px){
 .view:is([data-view=today],[data-view=stats],[data-view=settings])>.pg{height:calc(100dvh - var(--tabh));flex:none}
@@ -13,14 +17,14 @@
 }
 
 /* ── 오늘 ── */
-.view[data-view=today]>.pg>.dayrow{padding:0 0 8px}
-.view[data-view=today]>.pg>.segrow{margin-bottom:10px}
+.view[data-view=today]>.pg>.dayrow{padding:0 0 var(--g)}
+.view[data-view=today]>.pg>.segrow{margin-bottom:var(--g);gap:var(--g)}
 .view[data-view=today]>.pg>.tbody{flex:1;min-height:0}
 .tbody{display:flex;flex-direction:column}
 .tbody>*{flex:none}
 .tbody .tl{flex:0 1 auto;min-height:0}
-.tbody .filt,.tbody .gapt{margin-bottom:10px}
-.tbody[data-mode=graph]{gap:10px}
+.tbody .filt,.tbody .gapt{margin-bottom:var(--g)}
+.tbody[data-mode=graph]{gap:var(--g)}
 .tbody .dialcard{margin:0;flex:1;min-height:0;padding:12px 10px 12px;display:flex;flex-direction:column}
 .tbody .dialcard svg{flex:1;min-height:0;max-width:none;cursor:pointer;-webkit-user-select:none;user-select:none}
 .tbody .legend{flex:none;min-height:20px;margin-top:6px}
@@ -28,7 +32,6 @@
 /* 시계에서 고른 것: 나머지를 옅게 */
 #dial .dr,#dial .pp{transition:opacity .15s}
 #dial.picked :is(.dr,.pp):not(.hit){opacity:.28}
-.it.hit .fg{background:var(--well)}
 /* 합계 표: 칸마다 늘 두 줄(위 = 합계, 아래 = 평균) */
 .tbody .sum{padding:10px;gap:4px}
 .tbody .sum .r{padding:0;border-radius:16px;gap:6px}
@@ -37,27 +40,28 @@
 .tbody .sum .cell b{font-size:19px}
 .tbody .sum .cell b em{font-style:normal;font-size:13px;font-weight:600;letter-spacing:-.03em;color:var(--sub);margin-left:5px}
 .tbody .sum .cell small{font-size:13px;white-space:nowrap;letter-spacing:-.02em}
-.tbody .sum.many .cell small{white-space:normal}.tbody .sum.many .cell b{font-size:15px}.tbody .sum.many .cell b em{display:block;margin:0}
+.tbody .sum.many .cell small{white-space:normal}.tbody .sum.many .cell b{font-size:15px}.tbody .sum.many .cell b em{display:block;margin:0;text-wrap:balance}
 @media (max-width:767px){.tbody .sum:not(.many) .r{grid-template-columns:52px repeat(var(--n,2),minmax(0,1fr))}}
 @media (max-width:767px) and (min-height:800px){.tbody .sum .cell{padding-block:12px}.tbody .sum .cell b{font-size:20px}}
 @media (max-width:380px){.tbody .sum:not(.many) .r{grid-template-columns:44px repeat(var(--n,2),minmax(0,1fr))}.tbody .sum .cell b{font-size:17px}.tbody .sum .cell b em{font-size:12px;margin-left:3px}}
 @media (max-width:767px) and (max-height:700px){.tbody .dialcard{padding:8px 12px}.tbody .dialcard .legend:not(.read){display:none}.tbody .sum{padding:8px}.tbody .sum .cell{padding-block:3px;gap:0}.tbody .sum .lb svg{display:none}.tbody .sum button.r{min-height:44px}}
 @media (min-width:768px){.tbody .sum{padding:14px}.tbody .sum .r:not(.many){grid-template-columns:60px repeat(var(--n,2),minmax(0,1fr));gap:8px}.tbody .sum .cell b{font-size:20px}.tbody .sum .cell small{font-size:14px}.tbody .sum .cell b em{font-size:14px}.tbody .sum .cell{padding-block:8px}
-.lcard .c5,.lcard .it .fg.c5{grid-template-columns:minmax(var(--nmw,34px),.7fr) minmax(88px,1.4fr) minmax(42px,.9fr) minmax(42px,.9fr) minmax(0,1.5fr)}.c5 .tt.no{text-align:left}}
+.lcard .c5,.lcard .it .fg.c5{grid-template-columns:minmax(var(--nmw,34px),.7fr) minmax(88px,1.4fr) minmax(42px,.9fr) minmax(42px,.9fr) minmax(0,1.5fr)}.c5 .tt.no{text-align:left}
+.one .lcard .c5,.one .lcard .it .fg.c5{grid-template-columns:minmax(88px,1.4fr) minmax(42px,.9fr) minmax(42px,.9fr) minmax(0,1.5fr)}}
 
 /* 고른 항목: 검게 칠하지 않고, 합계는 나머지를 옅게 · 고르기 칸은 테두리 */
 .tbody .sum button.r.on{background:none;box-shadow:none}
-.tbody .sum:has(.on) button.r:not(.on){opacity:.4}
+.tbody .sum:has(.on) button.r:not(.on)>*{opacity:.4} /* 줄 자체는 떠오르는 움직임이 투명도를 쥐고 있어 안쪽에 */
 .tbody .filt>.ipick.on{background:var(--card)!important;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
 
 /* ── 통계: 머리(기간·아기) / 항목 / 기간 / 숫자 판 / 그래프. 고르는 칸은 모두 같은 폭·같은 높이 ── */
-.view[data-view=stats]>.pg>.top{display:flex;align-items:center;gap:10px;padding:0 0 10px;min-height:0}
+.view[data-view=stats]>.pg>.top{display:flex;align-items:center;gap:10px;padding:0 0 var(--g)!important;min-height:0}
 .view[data-view=stats] .top .filt{margin:0 0 0 auto;flex-wrap:nowrap;gap:6px}
 .view[data-view=stats] .top .filt>button{padding:0 12px}
 .view[data-view=stats] .pline{margin:0;display:flex;align-items:baseline;gap:8px;font-size:13px;min-width:0}
-@media (max-width:767px){.view[data-view=stats] .pline{flex-direction:column;gap:0;line-height:1.4;font-size:12.5px;padding-left:4px}.pline .pr{white-space:nowrap}.pline .pr small{margin-left:6px}}
+@media (max-width:767px){.view[data-view=stats]>.pg>.top{flex-wrap:wrap;row-gap:4px}.view[data-view=stats] .pline{flex-direction:column;gap:0;line-height:1.4;font-size:12.5px;padding-left:4px}.pline .pr{white-space:nowrap}.pline .pr small{margin-left:6px}}
 .pline b{font-size:14px}.pline .pc{white-space:nowrap}
-.sbar{display:grid;gap:8px;margin-bottom:10px}
+.sbar{display:grid;gap:var(--g);margin-bottom:var(--g)}
 .sbar>*{margin:0!important}
 .cats{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));background:var(--card);border-radius:16px;padding:4px;box-shadow:var(--lift)}
 .cat{height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:14px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;color:var(--sub);transition:background-color .2s,color .2s}
@@ -65,29 +69,29 @@
 .cat.sel{background:var(--ink);color:var(--card)}
 .six.soft.seg::before{background:var(--well)}
 .six.soft.seg>.sel{color:var(--ink);font-weight:700}
-.view[data-view=stats]>.pg>.sbody{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;overflow-y:auto;overscroll-behavior:contain;margin:0 -16px -12px;padding:0 16px 12px;scrollbar-width:none}
+.view[data-view=stats]>.pg>.sbody{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--g);overflow-y:auto;overscroll-behavior:contain;margin:0 -16px calc(var(--g)*-1);padding:0 16px var(--g);scrollbar-width:none}
 .sbody>.card{margin:0}
 .sbody>.board{flex:1 0 auto;padding:10px 12px;display:grid;grid-template-columns:76px repeat(var(--n,2),minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(28px,1fr);column-gap:8px;font-size:15px}
 .board>*{min-width:0;display:flex;align-items:center}
-.board .band{grid-row:1/40;background:var(--tint);border-radius:16px}
+.board>*{grid-row:var(--r);grid-column:var(--c)}
+.board .band{grid-row:1/span calc(var(--k) + 1);background:var(--tint);border-radius:16px}
 .board .bv,.board .bl:not(.bh){border-top:1px solid color-mix(in srgb,var(--ink) 9%,transparent)}
 .board .bv{margin-inline:10px}
 .board.many .bv{margin-inline:4px}
 .board>.none{grid-column:1/-1;justify-content:center}
-.board .bl.bh{grid-row:1}
-.board .bl{grid-column:1;padding-left:4px;color:var(--sub);font-weight:500;font-size:14px;white-space:nowrap}
-.board .bl.bh{color:var(--ink);font-weight:700;align-items:flex-end;padding-bottom:9px}
+.board .bl{padding-left:4px;color:var(--sub);font-weight:500;font-size:14px;white-space:nowrap}
+.board .bl.bh{color:var(--ink);font-weight:700;align-items:flex-end;padding-bottom:7px}
 .board .bh[data-baby]{flex-direction:column;justify-content:center;padding:8px 2px 4px;line-height:1.2;position:relative}
 .board .bh .bn{font-size:14px;font-weight:700;color:var(--cink)}
-.board .big{font-size:26px;font-weight:700;letter-spacing:-.03em;white-space:nowrap}
-.board .big small{font-size:15px;font-weight:600;margin-left:1px;letter-spacing:0}
+.board .big{font-size:20px;font-weight:700;letter-spacing:-.03em;white-space:nowrap}
+.board .big small{font-size:14px;font-weight:600;margin-left:1px;letter-spacing:0}
 .board .big.hot{color:var(--del-ink)}
 .board .bh em{font-style:normal;font-size:13px;font-weight:600;color:var(--up)}.board .bh em.dn,.board .nov{color:var(--sub)}
 .board .bv{flex-direction:column;justify-content:center;text-align:center;line-height:1.25}
 .board .bv b{font-weight:600}.board .bv small{font-size:12.5px;color:var(--sub);white-space:nowrap}
 .board .bv.dash b{color:var(--sub);font-weight:500}
 .board.many{grid-template-columns:66px repeat(var(--n),minmax(0,1fr));column-gap:5px;font-size:13px}
-.board.many .big{font-size:18px}.board.many .big small{font-size:12px}.board.many .bl{font-size:13px;padding-left:0}.board.many .bv{letter-spacing:-.03em}
+.board.many .big{font-size:17px}.board.many .big small{font-size:12px}.board.many .bl{font-size:13px;padding-left:0}.board.many .bv{letter-spacing:-.03em}
 .board.many .bv small{white-space:normal}
 .sbody>.graph{flex:1.2 1 170px;min-height:170px;padding:12px 14px;display:flex;flex-direction:column}
 .graph .gh{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;margin-bottom:10px;font-size:14px;min-height:22px}
@@ -99,16 +103,16 @@
 .graph svg.chart{flex:1 1 0;min-height:110px;height:0;touch-action:none;cursor:pointer}
 .sbody[data-show=other]>.card{flex:0 0 auto}
 .sbody[data-show=other]>.card.lst .r:not(.h){min-height:40px}
-@media (max-width:389px){.cat i{display:none}}
+@media (max-width:389px){.cat i{display:none}.board .bv{margin-inline:3px}.board .bv small{font-size:12px;letter-spacing:-.03em;white-space:normal;text-wrap:balance}}
 @media (max-width:767px){.graph .gh>b{display:none}.graph .read{margin:0;width:100%;justify-content:space-between}.cats[style*="--n: 6"] .cat i,.cats[style*="--n:6"] .cat i{display:none}}
-@media (max-width:767px) and (max-height:700px){.board .bh[data-baby]{padding-top:4px}.sbody>.board{grid-auto-rows:minmax(22px,1fr);font-size:14px;padding-block:8px}.board .big{font-size:22px}.sbody>.graph{padding-block:10px;flex-basis:140px;min-height:140px}.sbar{gap:6px;margin-bottom:8px}.view[data-view=stats]>.pg>.top{padding-bottom:6px!important}}
-@media (max-width:360px){.view[data-view=stats] .top .filt>button{padding:0 9px}.board .big{font-size:21px}.sbody>.board{grid-template-columns:66px repeat(var(--n,2),minmax(0,1fr))}}
+@media (max-width:767px) and (max-height:700px){.board .bh[data-baby]{padding-top:4px}.sbody>.board{grid-auto-rows:minmax(22px,1fr);font-size:14px;padding-block:8px}.board .big{font-size:18px}.board .big small{font-size:13px}.sbody>.graph{padding-block:10px;flex-basis:140px;min-height:140px}}
+@media (max-width:360px){.view[data-view=stats] .top .filt>button{padding:0 9px}.view[data-view=stats]>.pg>.top{column-gap:4px}.sbody>.board{grid-template-columns:66px repeat(var(--n,2),minmax(0,1fr))}}
 
 /* ── 설정 ── */
-.setp>.mecard{padding:12px 14px;border-radius:22px;margin-bottom:10px}
+.setp>.mecard{padding:12px 14px;border-radius:22px;margin-bottom:var(--g)}
 .setp .person.big{width:52px;height:52px;font-size:21px}
-.kids{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
-.kids .row{flex:1 1 calc(50% - 52px);min-width:0;min-height:60px;padding:8px 12px;gap:10px;border:0;border-radius:18px;background:var(--card);box-shadow:var(--lift);display:grid;grid-template-columns:36px minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;align-content:center;text-align:left}
+.kids{display:flex;flex-wrap:wrap;gap:var(--g);margin-bottom:var(--g)}
+.kids .row{flex:1 1 calc(50% - 52px);min-width:0;min-height:60px;padding:8px 12px;gap:2px 10px;border:0;border-radius:18px;background:var(--card);box-shadow:var(--lift);display:grid;grid-template-columns:36px minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;align-content:center;text-align:left}
 .kids .row .ava{grid-row:1/3}
 .kids .row .nm{align-self:end;line-height:1.25}
 .kids .row .v{margin:0;padding:0!important;font-size:13px;align-self:start}
@@ -118,7 +122,7 @@
 .kids .kadd{flex:0 0 48px;min-height:60px;border-radius:18px;background:var(--card);box-shadow:var(--lift);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
 .kids .kadd:only-child{flex:1}
 .kadd svg{display:block;width:20px;height:20px}
-.view[data-view=settings]>.pg>.tgrid{flex:1 1 auto;min-height:232px;max-height:396px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(72px,1fr);gap:10px;margin-bottom:10px}
+.view[data-view=settings]>.pg>.tgrid{flex:1 1 auto;min-height:232px;max-height:460px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(72px,1fr);gap:var(--g);margin-bottom:var(--g)}
 .tgrid .tile{grid-column:span 2;position:relative;width:auto;min-height:0;min-width:0;padding:8px 4px;border:0;border-radius:18px;background:var(--card);box-shadow:var(--lift);flex-direction:column;justify-content:center;align-items:center;gap:2px;font-size:14px;line-height:1.25;text-align:center;text-decoration:none;color:var(--ink)}
 .tgrid .tile.w3{grid-column:span 3}.tgrid .tile.w6{grid-column:1/-1}
 .tgrid .tile .ri{width:34px;height:34px;margin-bottom:3px}
@@ -127,12 +131,12 @@
 .tgrid .tile .nmw{display:flex;flex-direction:column;align-items:center;gap:2px}
 .tgrid .tile .nmw small{font-size:13px;font-weight:500;color:var(--sub)}
 .tgrid .tile:has(.sw2) .ri{display:none} /* 켜고 끄는 칸은 아이콘 자리에 스위치 */
-.tgrid .tile .sw2{order:-1;margin:2px 0 5px}
-.setp>.list{margin-bottom:10px;border-radius:18px}
+.tgrid .tile .sw2{order:-1;margin:-5px 0 -2px}
+.setp>.list{margin-bottom:var(--g);border-radius:18px}
 .setp>.list .row{min-height:52px}
 .setp>.look .row{min-height:60px}
 .setp>.look{padding-right:6px}
-.acct{display:grid;grid-template-columns:1fr 1.45fr;gap:10px}
+.acct{display:grid;grid-template-columns:1fr 1.45fr;gap:var(--g)}
 .acct button{height:48px;border-radius:16px;background:var(--card);box-shadow:var(--lift);display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap}
 .acct i,.acct svg{display:block;width:18px;height:18px}
 .setp .foot2{margin-top:auto;padding:0;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:0 4px;font-size:12px;line-height:1.3}
@@ -141,16 +145,17 @@
 .setp .foot2 .lk{gap:0}.setp .foot2 .lk a{font-size:13px;padding:0 7px;min-height:40px;white-space:nowrap}
 .setp .foot2 .cr{flex:0 0 100%}
 @media (max-width:767px) and (max-height:700px){
-.setp>.mecard{padding:7px 12px;margin-bottom:8px}.setp .person.big{width:42px;height:42px;font-size:18px}
-.kids,.setp>.list,.view[data-view=settings]>.pg>.tgrid{margin-bottom:8px}
+.setp>.mecard{padding:7px 12px}.setp .person.big{width:42px;height:42px;font-size:18px}
 .kids .row,.kids .kadd{min-height:52px;padding-block:4px}
-.view[data-view=settings]>.pg>.tgrid{gap:8px;min-height:220px;grid-auto-rows:minmax(68px,1fr)}
-.tgrid .tile{padding:4px}.tgrid .tile .sw2{margin:-7px 0 -5px}.tgrid .tile .ri{width:28px;height:28px;margin-bottom:1px}.tgrid .tile .ri svg{width:16px;height:16px}
-.setp>.list .row{min-height:46px}.acct button{height:44px}
+.view[data-view=settings]>.pg>.tgrid{min-height:220px;grid-auto-rows:minmax(68px,1fr)}
+.tgrid .tile{padding:4px}.tgrid .tile .sw2{margin:-8px 0 -7px}.tgrid .tile .ri{width:28px;height:28px;margin-bottom:1px}.tgrid .tile .ri svg{width:16px;height:16px}
+.setp>.list .row{min-height:50px}.setp>.look .row.theme .seg{padding:2px}.setp>.look .row.theme .seg::before{top:2px;bottom:2px}.acct button{height:44px}
 .setp .foot2 .cr{display:none}
 }
 .view[data-view=settings]>.pg{overflow-y:auto;scrollbar-width:none}
 
+@media (max-width:767px) and (min-height:800px){.tgrid .tile{font-size:15px;gap:4px}.tgrid .tile .ri{width:42px;height:42px;margin-bottom:5px;border-radius:14px}.tgrid .tile .ri svg{width:22px;height:22px}.tgrid .tile .v{font-size:13.5px}.tgrid .tile .sw2{margin:-1px 0 4px}}
+@media (max-width:767px) and (min-height:880px){.setp>.mecard{min-height:88px}.kids .row,.kids .kadd{min-height:72px}.setp>.look .row{min-height:66px}.acct button{height:54px;font-size:15px}}
 @media (max-width:350px){.setp .look .ri,.kids .row .ava{display:none}.kids .row{grid-template-columns:minmax(0,1fr);padding-inline:12px}}
 
 @media (min-width:351px) and (max-width:374px){.kids .row{column-gap:8px;padding-inline:10px;grid-template-columns:24px minmax(0,1fr)}.kids .row .ava{width:24px;height:24px;grid-row:1;align-self:end}.kids .row .v{grid-column:1/-1;font-size:13px;letter-spacing:-.02em}}
@@ -160,7 +165,7 @@
 @media (min-width:768px){
 .view:is([data-view=today],[data-view=stats],[data-view=settings])>.pg{max-width:1240px}
 .tseg.both{display:none}
-.tbody.two{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,.76fr) minmax(0,1fr)}
+.tbody.two{margin:0;display:grid;gap:var(--g);grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,.76fr) minmax(0,1fr)}
 .tbody.two>.tcol[data-col=dial]{display:contents}
 .tbody.two>.tcol[data-col=list]{grid-column:1/-1;min-width:0;min-height:0}
 .tbody.two .dialcard,.tbody.two .sum{min-height:0}
@@ -171,51 +176,59 @@
 .lcard .filt>button:not(.sel):not(.on),.lcard .filt .addp{background:var(--well);box-shadow:none}
 .lcard .gapt{background:var(--well);box-shadow:none}
 .lcard .filt>.allb{margin-left:auto}.lcard .filt>.allb+.addp{margin-left:0}.lcard .fcnt{font-size:16px;font-weight:700}
-.view[data-view=stats]>.pg>.top{gap:16px;padding-bottom:12px}
+.view[data-view=stats]>.pg>.top{gap:16px}
 .view[data-view=stats] .pline{gap:10px;font-size:14px;padding-left:6px}.pline b{font-size:17px}
 .view[data-view=stats] .top .filt{gap:8px}.view[data-view=stats] .top .filt>button{height:44px;padding:0 18px;font-size:15px}
-.sbar{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.sbar{grid-template-columns:repeat(2,minmax(0,1fr))}
 .cat,.sbar .seg>*{height:44px;min-height:44px;font-size:15px}
-.view[data-view=stats]>.pg>.sbody{gap:12px}
 .sbody>.board{flex:0 0 auto;padding:14px 16px;grid-template-columns:120px repeat(var(--n,2),minmax(0,1fr));grid-auto-rows:minmax(42px,1fr);column-gap:12px;font-size:17px}
-.board .bl{font-size:16px;padding-left:8px}.board .bl.bh{padding-bottom:14px}
+.board .bl{font-size:16px;padding-left:8px}.board .bl.bh{padding-bottom:10px}
 .board .bh[data-baby]{padding:14px 4px 8px}.board .bh .bn{font-size:16px}
-.board .big{font-size:36px}.board .big small{font-size:19px}.board .bh em{font-size:14px}.board .bv small{font-size:14px}
-.board.many{grid-template-columns:96px repeat(var(--n),minmax(0,1fr));font-size:16px;column-gap:8px}.board.many .big{font-size:26px}.board.many .big small{font-size:15px}.board.many .bl{font-size:15px}
+.board .big{font-size:26px}.board .big small{font-size:17px}.board .bh em{font-size:14px}.board .bv small{font-size:14px}
+.board.many{grid-template-columns:96px repeat(var(--n),minmax(0,1fr));font-size:16px;column-gap:8px}.board.many .big{font-size:22px}.board.many .big small{font-size:15px}.board.many .bl{font-size:15px}
 .sbody>.graph{flex:1 1 0;min-height:0;padding:18px 20px}
 .graph .gh{font-size:15px;margin-bottom:16px}.graph .gh>b{font-size:17px}.graph .read{gap:2px 16px}
 .sbody[data-show=other]{display:grid!important;align-content:start;grid-template-rows:none!important;grid-template-columns:repeat(2,minmax(0,1fr))}
 /* 설정: 위에 나와 아기, 아래 두 단 목록(가족·기록 / 연결·화면·계정), 맨 끝에 앱 이름 */
-.setp.wide{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:0 16px}
+.setp.wide{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:0 var(--g)}
 .setp.wide>.top,.setp.wide>.cols,.setp.wide>.foot2{grid-column:1/-1}
 .setp.wide.many>:is(.mecard,.kids){grid-column:1/-1}
-.setp.wide>.mecard{padding:14px 18px;margin:0 0 14px;min-height:88px;border-radius:24px}
+.setp.wide>.mecard{padding:14px 18px;margin:0 0 var(--g);min-height:88px;border-radius:24px}
 .setp .person.big{width:56px;height:56px}
-.setp.wide .kids{gap:10px;flex-wrap:nowrap;margin:0 0 14px}
+.setp.wide .kids{flex-wrap:nowrap}
 .kids .row,.kids .kadd{min-height:88px;border-radius:24px}
-.kids .row{flex:1 1 0;padding:10px 14px;grid-template-columns:44px minmax(0,1fr);column-gap:10px;font-size:17px}.kids .row .ava{width:44px;height:44px}.kids .row .v{font-size:14px;white-space:nowrap;letter-spacing:-.02em}
+.kids .row{flex:1 1 0;padding:10px 14px;grid-template-columns:44px minmax(0,1fr);font-size:17px}.kids .row .ava{width:44px;height:44px}.kids .row .v{font-size:14px;white-space:nowrap;letter-spacing:-.02em}
 .kids .kadd{flex:0 0 56px}
-.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
-.cols .col{display:grid;gap:14px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--g);align-items:start}
+.cols .col{display:grid;gap:var(--g)}
 .sg h4{font-size:14px;font-weight:600;color:var(--sub);margin:0 0 6px 6px;letter-spacing:0}
 .setp .sg .list{margin:0;border-radius:24px;padding:4px 16px}
-.setp .sg .row{min-height:clamp(54px,calc((100dvh - var(--tabh) - 266px)/6),var(--rh,84px));width:100%;gap:12px;font-size:16px;font-weight:600;text-decoration:none;color:var(--ink)}
+.setp .sg .row{min-height:clamp(54px,calc((100dvh - var(--tabh) - 262px)/6),var(--rh,82px));width:100%;gap:12px;font-size:16px;font-weight:600;text-decoration:none;color:var(--ink)}
 .sg .row .ri{width:40px;height:40px;border-radius:12px}.sg .row .ri svg{width:21px;height:21px}
 .sg .row .nmw{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;text-align:left}
 .sg .row .nmw small{font-size:13.5px;font-weight:500;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sg .row .sw2{margin-right:-2px}
 .sg .row .v{font-size:15px;padding-left:4px;white-space:nowrap}
 [data-tone=gray] .ri{background:var(--well);color:var(--ink)}
-.setp.wide .foot2{margin-top:14px;gap:0 12px;font-size:13px}.setp.wide .foot2 .wm b{font-size:18px}.setp.wide .foot2 .wm em{font-size:13px}.setp.wide .foot2 .cr{flex:none}
+.setp.wide .foot2{margin-top:var(--g);gap:0 12px;font-size:13px}.setp.wide .foot2 .wm b{font-size:18px}.setp.wide .foot2 .wm em{font-size:13px}.setp.wide .foot2 .cr{flex:none}
 }
-@media (min-width:768px) and (orientation:portrait){.setp.wide{--rh:94px}.view[data-view=today] .sum:not(.many) .cell{padding:4px}.tbody.two .sum .cell b{font-size:21px}.sg .row .v .num{font-size:14px}}
+@media (min-width:768px) and (orientation:portrait){.setp.wide{--rh:84px}.view[data-view=today] .sum:not(.many) .cell{padding:4px}.tbody.two .sum .cell b{font-size:21px}.sg .row .v .num{font-size:14px}}
 @media (min-width:768px) and (orientation:landscape){
 .tbody.two{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-.tbody.two>.tcol[data-col=dial]{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
+.tbody.two>.tcol[data-col=dial]{display:flex;flex-direction:column;gap:var(--g);min-width:0;min-height:0}
 .tbody.two>.tcol[data-col=dial]>.sum{flex:none}
 .tbody.two>.tcol[data-col=list]{grid-column:auto}
-.view[data-view=stats]>.pg>.sbody{flex-direction:row}
-.sbody>.board{flex:1 1 0;font-size:19px}.board .bl{font-size:17px}.sbody>.graph{flex:1.5 1 0}
+/* 통계 가로: 아기가 줄, 항목이 칸인 낮은 표를 위에, 그래프를 아래에 넓게 */
+.sbody>.board,.board.many{padding:10px 16px 14px;grid-template-columns:minmax(0,1.9fr) repeat(var(--k),minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(60px,auto);row-gap:8px;column-gap:0;font-size:17px}
+.board>*{grid-row:var(--c);grid-column:var(--r)}
+.board .band{grid-row:var(--c);grid-column:1/-1}
+.board .bl,.board .bl.bh{height:28px;padding:0;justify-content:center;align-items:center;font-size:15px}
+.board .bv,.board .bl:not(.bh){border-top:0;margin-inline:0}
+.board .bh[data-baby]{flex-direction:row;gap:14px;padding:0 8px}
+.board.many{grid-auto-rows:minmax(48px,auto)}
 }
+
+@media (min-width:768px) and (max-height:740px) and (orientation:landscape){.tbody .sum{padding:8px 14px}.tbody .sum .cell{padding-block:3px;gap:1px}}
 
 /* 좁은 태블릿: 두 줄기 칸이 넘치지 않게 · 통계 큰 글씨는 칸 너비에 맞춤 */
 @media (min-width:768px){
@@ -223,5 +236,8 @@
 .setp.wide .cols{grid-template-columns:repeat(2,minmax(0,1fr))}
 .board .bv{white-space:nowrap}
 }
-@media (min-width:768px) and (max-width:900px){.sg .row .seg button{padding-inline:9px}.setp.wide .kids .kid{padding-inline:10px}}
-@media (min-width:900px) and (max-width:1160px) and (orientation:landscape){.board .big{font-size:25px}.board .big small{font-size:14px}.sbody>.board{font-size:16px;column-gap:8px;grid-template-columns:80px repeat(var(--n,2),minmax(0,1fr))}.board .bl{font-size:15px;padding-left:4px}.board .bv{margin-inline:4px}}
+@media (min-width:768px) and (max-width:900px){.sg .row .seg button{padding-inline:9px}.setp.wide .kids .row{padding-inline:10px}}
+/* 아기 셋·넷을 작은 휴대폰에서: 값이 한 글자만 다음 줄로 떨어지지 않게 */
+@media (max-width:400px){.board.many{column-gap:3px;grid-template-columns:62px repeat(var(--n),minmax(0,1fr))}.board.many .bv{margin-inline:0;font-size:12.5px;letter-spacing:-.05em}.board.many .bv b{text-wrap:balance}.board.many .big{font-size:15px;white-space:normal;text-align:center;line-height:1.15;letter-spacing:-.05em}.board.many .big small{white-space:nowrap;margin-left:0}.board.many .big:not(:has(.cnt)){white-space:nowrap;font-size:14px}}
+@media (max-width:379px){.setp .look .ri{display:none}}
+@media (min-width:768px) and (max-width:800px){.setp.wide .kids .row{grid-template-columns:36px minmax(0,1fr);column-gap:8px;padding-inline:8px}.setp.wide .kids .row .ava{width:36px;height:36px}.setp.wide .kids .row .v{font-size:13px;letter-spacing:-.04em}.setp.wide .kids .kadd{flex-basis:48px}}

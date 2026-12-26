@@ -13,7 +13,7 @@ import { loadGis } from '../google-token.js';
 // 서버 오류 코드 → 제목, 한 줄 안내
 const MSGS = {
   not_member: ['이 기록의 가족이 아님', '가족이면 받은 초대 링크 열기'],
-  no_record: ['이 기기에 기록 없음', '쓰던 기기의 설정 → 다른 기기에서 열기'],
+  no_record: ['이 기기에 기록 없음', '쓰던 기기의 설정 → 다른 기기'],
   already_setup: ['이미 있는 기록', '카카오로 시작 다시 누르기'],
   bad_invite: ['초대 확인 필요', '초대한 사람에게 새 링크 요청'],
   invite_expired: ['초대 만료', '초대한 사람에게 새 링크 요청'],
@@ -102,7 +102,7 @@ function whichSheet() {
   sheet = openSheet(h('div', { class: 'which' },
     h('h4', {}, '어느 기록?'),
     opt('plus', '처음이면', '새 기록 만들기', { 'data-which': 'new', onclick: () => { sheet.close(true); showView('setup'); } }),
-    opt('qr', '다른 기기에서 쓰던 기록', '쓰던 기기의 설정 → 다른 기기에서 열기', { 'data-which': 'other' }),
+    opt('qr', '다른 기기에서 쓰던 기록', '쓰던 기기의 설정 → 다른 기기', { 'data-which': 'other' }),
     opt('link', '가족이면', '받은 초대 링크 열기', { 'data-which': 'family' })));
   return sheet;
 }

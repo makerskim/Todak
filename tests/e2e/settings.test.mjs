@@ -27,7 +27,7 @@ async function phone(k, opts = {}) {
   open.push(p.ctx);
   return p;
 }
-const gotoSettings = async (page) => { await page.locator('.tabbar button', { hasText: '설정' }).click(); await page.waitForSelector('[data-view="settings"] .tgrid'); };
+const gotoSettings = async (page) => { await page.locator('.tabbar button', { hasText: '설정' }).click(); await page.waitForSelector('[data-view="settings"] .foot2'); };
 const sheet = (page) => page.locator('.sheet:not(.closing)');
 const toast = (page) => page.locator('.toast:not(.hide)');
 const btn = (loc, name) => loc.getByRole('button', { name, exact: true });
@@ -62,26 +62,26 @@ test('설정 화면: 맨 위 내 정보 카드(이름·권한·로그인), 네�
   await gotoSettings(page);
   const labels = await page.locator('[data-view=settings] [data-group]').evaluateAll((els) => els.map((e) => e.dataset.group));
   assert.deepEqual(labels, ['내 정보', '아기', '설정', '계정']);
-  assert.match(await page.locator('[data-version]').innerText(), /^Version \d+\.\d+$/); // 맨 아래 버전
+  assert.match(await page.locator('[data-version]').innerText(), /^Ver\. \d+\.\d+$/); // 맨 아래 버전
   assert.match(await page.locator('[data-view="settings"] .pg > :last-child').innerText(), /Todak[\s\S]*개인정보 처리방침[\s\S]*이용 안내[\s\S]*© 2026 MAKERSKIM\. All rights reserved\.$/);
   for (const n of ['privacy', 'terms']) assert.equal((await fetch(srv.url + '/guide/' + n + '.html')).status, 200);
-  // 맨 위 내 정보 카드: 설정 제목 바로 아래
-  assert.equal(await page.locator('[data-view=settings] .top + .mecard[data-row=name]').count(), 1);
+  // 맨 위는 내 정보 카드(화면 제목 없음)
+  assert.equal(await page.locator('[data-view=settings] .pg > .mecard[data-row=name]:first-child').count(), 1);
   assert.equal(await page.locator('.mecard .mi small').innerText(), '관리 · 카카오로 로그인');
   assert.equal(await page.locator('.mecard [data-kind=kakao] svg').count(), 1);
-  assert.equal(await page.locator('[data-view=settings] .top h3').innerText(), '설정');
+  assert.equal(await page.locator('[data-view=settings] .top').count(), 0);
   assert.equal(await babyRow(page, '하준').locator('.v').innerText(), '남아 · D+49');
   assert.equal(await babyRow(page, '서아').locator('.v').innerText(), '여아 · D+49');
   assert.equal(await babyRow(page, '하준').locator('.ph0').count(), 1, '사진 자리는 빈 그림');
-  assert.match(await page.locator('[data-row=family] .v').innerText(), /3명$/);
+  assert.match(await page.locator('[data-row=family] .v').innerText(), /^3명 참여$/);
   assert.equal(await page.locator('[data-row=night] .v').innerText(), '19:00–07:00');
   const sheetLink = page.locator('[data-row=sheet]');
   const url = (await pull(fam.k)).settings.sheetUrl;
   assert.match(url, /^https:\/\/docs\.google\.com\/spreadsheets\//);
   assert.equal(await sheetLink.getAttribute('href'), url);
   assert.equal(await sheetLink.getAttribute('target'), '_blank');
-  assert.equal(await sheetLink.locator('.v').innerText(), '열기');
-  assert.equal(await page.locator('[data-row=siri] .v').innerText(), '설정');
+  assert.equal(await sheetLink.locator('.v').innerText(), '기록 원본');
+  assert.equal(await page.locator('[data-row=siri] .v').innerText(), '말로 기록');
   assert.deepEqual(await page.locator('.tgrid .tile, .xtra .row').evaluateAll((els) => els.map((e) => e.dataset.row)), ['family', 'invite', 'reminders', 'autosleep', 'night', 'buttons', 'sheet', 'siri', 'open', 'code'], '서버가 최신이면 서버 줄 없음');
   assert.deepEqual(await page.locator('[data-group="계정"] button').evaluateAll((els) => els.map((e) => [[...e.childNodes].find((n) => n.nodeType === 3).textContent, !!e.querySelector('i svg')])), [['로그아웃', true], ['다른 기록으로 바꾸기', true]]);
   assert.equal(await page.locator('[data-row=name] .v').innerText(), '엄마');
@@ -661,7 +661,7 @@ test('버튼: 기본 8개(종류 글), 끌어서 순서 바꾸면 홈 순서가 
   const other = await phone(dad.k);
   assert.deepEqual(await homeOrder(other.page), ['분유', '모유', '수면', '소변', '대변', '체온', '체중', '특이사항']);
   await gotoSettings(page);
-  assert.equal(await page.locator('[data-row=buttons] .v').innerText(), '8개');
+  assert.equal(await page.locator('[data-row=buttons] .v').innerText(), '8개 표시');
   await gotoButtons(page);
   assert.equal(await page.locator('[data-view=buttons] .top h3').innerText(), '버튼');
   assert.equal(await page.locator('.note2').innerText(), '끌어서 순서 바꾸기 · 끄면 홈에서 숨김');
@@ -844,7 +844,6 @@ test('통계 그 외: 새 버튼마다 카드(횟수·하루 횟수·총 시간)
   assert.deepEqual(await c.locator('.tbl .r', { hasText: /^횟수/ }).first().locator('b').allInnerTexts(), ['2회', '1회']);
   assert.deepEqual(await cells('총 시간'), ['35분', '10분']);
   assert.equal(await page.locator('[data-card="c:목욕"]').count(), 0);
-  assert.equal(await page.locator('.prow .seg').isVisible(), false, '표뿐이라 고르기 칸 없음');
   assert.deepEqual(errors, []);
 });
 

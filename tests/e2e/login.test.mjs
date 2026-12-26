@@ -234,7 +234,7 @@ test('기록 주소가 없는 새 기기에서 카카오로 시작: 막다른 �
     await btn(page, '카카오로 시작').click();
     await page.locator('.sheet [data-which]').first().waitFor();
     assert.deepEqual(await page.locator('.sheet [data-which] b').allInnerTexts(), ['처음이면', '다른 기기에서 쓰던 기록', '가족이면']);
-    await page.getByText('쓰던 기기의 설정 → 다른 기기에서 열기').waitFor();
+    await page.getByText('쓰던 기기의 설정 → 다른 기기').waitFor();
     assert.equal(await lsGet(page, 'bl.pending'), null, '카카오로 떠나지 않음');
     assert.equal(await page.locator('[data-view="login"]').count(), 1);
     await page.locator('.sheet [data-which=new]').click();

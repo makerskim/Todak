@@ -115,7 +115,7 @@ for (const width of [375, 320]) {
           assert.ok(s.sw <= s.iw && s.bw <= s.iw, `${name} ${JSON.stringify(s)}`);
           if (view === 'stats') assert.equal(await page.locator('#x-stats').count(), 1);
           // 설정은 Task 14의 진짜 화면(빈 사본에서도 네모 칸이 보임)
-          if (view === 'settings') assert.equal(await page.locator('[data-view=settings] .tgrid').count(), 1);
+          if (view === 'settings') assert.equal(await page.locator('[data-view=settings] .foot2').count(), 1);
         }
         assert.deepEqual(await page.evaluate(() => window.__log), ['mount', 'unmount']);
         assert.deepEqual(errors, []);

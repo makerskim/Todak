@@ -109,7 +109,7 @@ test('그래프: 날짜 넘기기(오늘 너머 못 감), 시계 고리·점, �
   assert.deepEqual(await page.locator('.legend span').allInnerTexts(), ['하준', '서아', '수면', '수유']);
   // 합계 표: 수유 ml, 수면 시간, 기저귀(아래 작게 소변·대변)
   const sum = await sumTable(page);
-  assert.deepEqual(sum, [['수유', '240ml|1회 평균 120ml', '110ml|1회 평균 110ml'], ['수면', '1시간 36분|1회 평균 1시간 36분', '3시간 36분|1회 평균 1시간 36분'], ['기저귀', '1회|소변 1 · 대변 0|평균 간격 33시간 5분', '1회|소변 0 · 대변 1']]);
+  assert.deepEqual(sum, [['수유', '240ml|1회 평균 120ml', '110ml|1회 평균 110ml'], ['수면', '1시간 36분|1회 평균 1시간 36분', '3시간 36분|1회 평균 1시간 36분'], ['기저귀', '1회 소변 1 · 대변 0|평균 간격 33시간 5분', '1회 소변 0 · 대변 1']]);
   // 어제로: 서아의 22:00~24:00
   await btn(page, '이전 날').click();
   assert.equal(await title(page), '12월 19일 토요일');
@@ -117,7 +117,7 @@ test('그래프: 날짜 넘기기(오늘 너머 못 감), 시계 고리·점, �
   assert.deepEqual(await arcs(babies[1].id), [[22, 24]]);
   assert.equal(await page.locator('#dial path.dr').count(), 1);
   const sum2 = await sumTable(page);
-  assert.deepEqual(sum2, [['수유', '0ml', '0ml'], ['수면', '0분', '2시간|1회 평균 4시간'], ['기저귀', '1회|소변 1 · 대변 0', '0회|소변 0 · 대변 0']]);
+  assert.deepEqual(sum2, [['수유', '0ml', '0ml'], ['수면', '0분', '2시간|1회 평균 4시간'], ['기저귀', '1회 소변 1 · 대변 0', '0회 소변 0 · 대변 0']]);
   await btn(page, '다음 날').click();
   assert.equal(await title(page), '12월 20일 일요일');
   assert.deepEqual(errors, []);

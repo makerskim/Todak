@@ -41,7 +41,7 @@ async function waitSheet(page, title) {
 const goTab = async (page, tab, ready) => { await page.locator(`#tabbar [data-tab="${tab}"]`).click(); await page.waitForSelector(ready); };
 
 /** 한 화면 검사하고 실패를 모음 */
-const SHOT_VIEWS = new Set(['홈', '홈 특이사항 모아보기', '오늘 그래프', '오늘 목록', '오늘 수정 창', '통계 그래프 1개월', '통계 목록 1개월', '설정', '로그인', '아기 수정']);
+const SHOT_VIEWS = new Set(['홈', '홈 특이사항 모아보기', '오늘 그래프', '오늘 목록', '오늘 수정 창', '통계 1개월', '설정', '로그인', '아기 수정']);
 function makeAuditor(tag = '') {
   const fails = [];
   const seen = new Set();
@@ -177,16 +177,12 @@ async function statsViews(page, A, label = '') {
   await goTab(page, 'stats', '[data-view="stats"] .card');
   const periods = (await page.locator('.six.seg button').allInnerTexts()).map((t) => t.trim()).filter((t) => t !== '기간');
   assert.ok(periods.length >= 4, `기간 ${periods}`);
-  for (const mode of ['그래프', '목록']) {
-    const pickMode = page.locator('[data-view="stats"] .prow .seg button', { hasText: mode });
-    if (await pickMode.isVisible()) await pickMode.click(); else if (mode === '목록') continue; // 태블릿은 그래프와 표를 함께
-    for (const c of await page.locator('.cats .cat').all()) { const n = await c.innerText(); await c.click(); await settle(page); await A.check(page, `${label}통계 ${mode} ${n}`); }
-    await page.locator('.cats .cat').first().click();
-    for (const p of periods) {
-      await page.locator('.six.seg button', { hasText: new RegExp(`^${p}$`) }).click();
-      await settle(page);
-      await A.check(page, `${label}통계 ${mode} ${p}`);
-    }
+  for (const c of await page.locator('.cats .cat').all()) { const n = await c.innerText(); await c.click(); await settle(page); await A.check(page, `${label}통계 ${n}`); }
+  await page.locator('.cats .cat').first().click();
+  for (const p of periods) {
+    await page.locator('.six.seg button', { hasText: new RegExp(`^${p}$`) }).click();
+    await settle(page);
+    await A.check(page, `${label}통계 ${p}`);
   }
   await page.locator('.six.seg button').last().click();
   await page.waitForSelector('.rangesheet .cal');
@@ -194,26 +190,25 @@ async function statsViews(page, A, label = '') {
   await page.keyboard.press('Escape');
   await page.waitForSelector('.sheet', { state: 'detached' });
   await page.locator('.filt.bb button').nth(1).click();
-  await A.check(page, `${label}통계 목록 한 아기`);
-  await page.locator('[data-view="stats"] .seg button', { hasText: '그래프' }).click();
-  await A.check(page, `${label}통계 그래프 한 아기`);
+  await settle(page);
+  await A.check(page, `${label}통계 한 아기`);
 }
 
 async function settingsViews(page, A) {
-  await goTab(page, 'settings', '[data-view="settings"] .tgrid');
+  await goTab(page, 'settings', '[data-view="settings"] .foot2');
   await A.check(page, '설정');
   await page.locator('[data-baby-row]', { hasText: '하준' }).click();
   await page.waitForSelector('[data-view="baby-edit"]');
   await A.check(page, '아기 수정');
   await page.getByRole('button', { name: '뒤로' }).click();
-  await page.waitForSelector('[data-view="settings"] .tgrid');
+  await page.waitForSelector('[data-view="settings"] .foot2');
   await btn(page.locator('[data-view=settings]'), '아기 추가').click();
   await page.waitForSelector('[data-view="baby-edit"]');
   await A.check(page, '아기 추가');
   await page.getByLabel('이름', { exact: true }).fill('아주아주긴아기이름열두자이상');
   await A.check(page, '아기 추가 긴 이름');
   await page.getByRole('button', { name: '뒤로' }).click();
-  await page.waitForSelector('[data-view="settings"] .tgrid');
+  await page.waitForSelector('[data-view="settings"] .foot2');
   // 가족 권한 창 + 내보내기 확인
   await page.locator('[data-row=family]').click();
   await page.waitForSelector('[data-view="family"] .gcard');
@@ -243,7 +238,7 @@ async function settingsViews(page, A) {
   await page.waitForFunction(() => !document.querySelector('.sheet'));
   await A.check(page, '할 일 알림');
   await page.getByRole('button', { name: '뒤로' }).click();
-  await page.waitForSelector('[data-view="settings"] .tgrid');
+  await page.waitForSelector('[data-view="settings"] .foot2');
   // 초대: 권한 고르기 → 링크
   await page.locator('[data-row=invite]').click();
   await waitSheet(page, '초대');
@@ -272,7 +267,7 @@ async function settingsViews(page, A) {
   await A.check(page, '시리 새 주소 확인');
   await closeAll(page);
   await page.getByRole('button', { name: '뒤로' }).click();
-  await page.waitForSelector('[data-view="settings"] .tgrid');
+  await page.waitForSelector('[data-view="settings"] .foot2');
 }
 
 async function loginViews(ctxOpts, srv, fam, A) {
@@ -338,7 +333,7 @@ for (const width of [320, 375]) {
         g.page.setDefaultTimeout(10000);
         await A.check(g.page, '보기 홈');
         await todayViews(g.page, A, false, '보기 ');
-        await goTab(g.page, 'settings', '[data-view="settings"] .tgrid');
+        await goTab(g.page, 'settings', '[data-view="settings"] .foot2');
         await A.check(g.page, '보기 설정');
         assert.deepEqual(g.errors, []);
         await loginViews({ width, scheme }, srv, fam, A);
