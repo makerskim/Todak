@@ -14,7 +14,7 @@
 @keyframes countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 .play .tl .it{animation:rise .45s cubic-bezier(.32,.72,0,1) both}
 .sheet>*:not(.grab){animation:rise .5s cubic-bezier(.32,.72,0,1) both .12s}
-.play .sum .r,.play .card>*{animation:rise .5s cubic-bezier(.32,.72,0,1) both}
+.play .sum .r,.play .card:not(.board)>*{animation:rise .5s cubic-bezier(.32,.72,0,1) both}
 .tabbar button{transition:transform .15s ease}.tabbar button:active{transform:scale(.88)}
 /* ── 움직임 ──
    시트: 아래에서 올라옴 (iOS 곡선 .32,.72,0,1 / 0.5초), 배경은 0.3초 동안 어두워짐

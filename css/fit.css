@@ -82,6 +82,7 @@
 .board .bh .bn{font-size:14px;font-weight:700;color:var(--cink)}
 .board .big{font-size:20px;font-weight:700;letter-spacing:-.03em;white-space:nowrap}
 .board .big small{font-size:14px;font-weight:600;margin-left:1px;letter-spacing:0}
+.board .dg{display:inline-block;text-align:right;font-variant-numeric:tabular-nums}
 .board .big.hot{color:var(--del-ink)}
 .board .bh em{font-style:normal;font-size:13px;font-weight:600;color:var(--up)}.board .bh em.dn,.board .nov{color:var(--sub)}
 .board .bv{flex-direction:column;justify-content:center;text-align:center;line-height:1.25}
@@ -130,7 +131,7 @@
 .kids .kadd{flex:0 0 48px;min-height:60px;border-radius:18px;background:var(--card);box-shadow:var(--lift);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
 .kids .kadd:only-child{flex:1}
 .kadd svg{display:block;width:20px;height:20px}
-.view[data-view=settings]>.pg>.tgrid{flex:1 1 auto;min-height:232px;max-height:460px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(72px,1fr);gap:var(--g);margin-bottom:var(--g)}
+.view[data-view=settings]>.pg>.tgrid{flex:1 1 auto;min-height:232px;max-height:560px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(72px,1fr);gap:var(--g);margin-bottom:var(--g)}
 .tgrid .tile{grid-column:span 2;position:relative;width:auto;min-height:0;min-width:0;padding:8px 4px;border:0;border-radius:18px;background:var(--card);box-shadow:var(--lift);flex-direction:column;justify-content:center;align-items:center;gap:2px;font-size:14px;line-height:1.25;text-align:center;text-decoration:none;color:var(--ink)}
 .tgrid .tile.w3{grid-column:span 3}.tgrid .tile.w6{grid-column:1/-1}
 .tgrid .tile .ri{width:34px;height:34px;margin-bottom:3px}
@@ -212,17 +213,18 @@
 .col .sg{flex:var(--n,1) 0 auto;display:flex;flex-direction:column}.col .sg .list{flex:1;display:flex;flex-direction:column}.col .sg .row{flex:1 0 auto} /* 줄 수가 달라도 두 단의 아래가 맞게 */
 .sg h4{font-size:14px;font-weight:600;color:var(--sub);margin:0 0 6px 6px;letter-spacing:0}
 .setp .sg .list{margin:0;border-radius:24px;padding:4px 16px}
-.setp .sg .row{min-height:clamp(54px,calc((100dvh - var(--tabh) - 292px)/6),var(--rh,82px));width:100%;gap:12px;font-size:16px;font-weight:600;text-decoration:none;color:var(--ink)}
+.setp .sg .row{min-height:54px;width:100%;gap:12px;font-size:16px;font-weight:600;text-decoration:none;color:var(--ink)}
 .sg .row .ri{width:40px;height:40px;border-radius:12px}.sg .row .ri svg{width:21px;height:21px}
 .sg .row .nmw{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;text-align:left}
 .sg .row .nmw small{font-size:13.5px;font-weight:500;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sg .row .sw2{margin-right:-2px}
 .sg .row .v{font-size:15px;padding-left:4px;white-space:nowrap}
 [data-tone=gray] .ri{background:var(--well);color:var(--ink)}
-.setp.wide{grid-template-rows:auto auto 1fr}.setp.wide.many{grid-template-rows:auto auto auto 1fr}
-.setp.wide .foot2{margin-top:var(--g);align-self:end;gap:0 12px;font-size:13px}.setp.wide .foot2 .wm b{font-size:18px}.setp.wide .foot2 .wm em{font-size:13px}.setp.wide .foot2 .cr{flex:none}
+/* 남는 높이는 목록이 나눠 가짐: 아래에 빈 자리가 생기지 않게 */
+.setp.wide{grid-template-rows:auto 1fr auto}.setp.wide.many{grid-template-rows:auto auto 1fr auto}
+.setp.wide .foot2{margin-top:calc(var(--py) - 10px);margin-bottom:-12px;align-self:end;gap:0 12px;font-size:13px}.setp.wide .foot2 .wm b{font-size:18px}.setp.wide .foot2 .wm em{font-size:13px}.setp.wide .foot2 .cr{flex:none}
 }
-@media (min-width:768px) and (orientation:portrait){.setp.wide{--rh:100px}.view[data-view=today] .sum:not(.many) .cell{padding:6px 8px}.tbody.two .sum .cell b em{font-size:13px;margin-left:4px}.tbody.two .sum .cell b{font-size:21px}.sg .row .v .num{font-size:14px}}
+@media (min-width:768px) and (orientation:portrait){.view[data-view=today] .sum:not(.many) .cell{padding:6px 8px}.tbody.two .sum .cell b em{font-size:13px;margin-left:4px}.tbody.two .sum .cell b{font-size:21px}.sg .row .v .num{font-size:14px}}
 @media (min-width:768px) and (orientation:landscape){
 .tbody.two{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .tbody.two>.tcol[data-col=dial]{display:flex;flex-direction:column;gap:var(--g);min-width:0;min-height:0}
@@ -269,3 +271,10 @@
 @media (max-width:767px){.tbody .sum.many .cell{padding-inline:2px}}
 /* 아주 좁은 휴대폰: 그래프 칸 머리는 제목과 기간만, 이름이 길면 아기 고르기가 아랫줄로 */
 @media (max-width:350px){.gh{flex-wrap:wrap}.gh .pline small,.gh .fd{display:none}.gh .filt{margin-left:auto;max-width:100%}.gh .filt:has(>:nth-child(4))>button{padding:0 5px;gap:3px;letter-spacing:-.06em}.gh .filt:has(>:nth-child(5))>button i{display:none}.baby .now.done.r2 .val:not(.txt){letter-spacing:-.05em}}
+/* 세로 태블릿 설정: 높이가 넉넉하면 칸과 함께 아이콘·글씨도 커짐 */
+@media (min-width:768px) and (min-height:1000px){.setp.wide>.mecard,.setp.wide .kids .row,.setp.wide .kids .kadd{min-height:100px}.sg h4{margin-bottom:8px}}
+@media (min-width:768px) and (min-height:1120px){.setp.wide>.mecard,.setp.wide .kids .row,.setp.wide .kids .kadd{min-height:116px}.setp .person.big{width:66px;height:66px;font-size:26px}.setp.wide>.mecard .mi b{font-size:22px}.setp .sg .row{font-size:19px;gap:14px}.sg .row .nmw{gap:4px}.sg .row .nmw small{font-size:15px}.sg .row .v,.sg .row .v .num{font-size:16.5px}.sg .row .ri{width:54px;height:54px;border-radius:16px}.sg .row .ri svg{width:28px;height:28px}.sg h4{font-size:15.5px;margin-bottom:10px}.setp.wide .cols .col{gap:18px}}
+@media (min-width:768px) and (max-width:900px) and (min-height:1120px){.sg .row.theme{gap:10px!important}.sg .row.theme .seg button{padding-inline:7px;min-width:0}.sg .row.theme .nmw{flex:1 0 auto}}
+/* 앱 이름 줄: 글씨 위아래의 빈 공간이 같게(누르는 칸 40px 안에서 글씨가 가운데라 10px쯤 뺌) */
+@media (max-width:767px){.setp .foot2{padding-top:6px}}
+@media (max-width:767px) and (max-height:700px){.setp .foot2{padding-top:4px;margin-bottom:-8px}}
