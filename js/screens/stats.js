@@ -1,6 +1,6 @@
 // 통계: 한 화면에 한 항목. 항목 버튼(수유량·수면·기저귀·체온·체중, 새 버튼 기록이 있으면 그 외)으로 바꿈. 그 옆(아래)에 기간(1주~1년·기간).
 // 위에 숫자 판, 아래에 꺾은선 그래프(제목·날짜·아기 고르기도 그래프 칸 안). 계산은 stats-data.js(→ stats.js)가 렌더마다 한 번. 새 카드(예: 그 외)는 CARDS 에 한 줄 더하면 됨.
-// 열 때는 늘 수유량. 숫자가 세어 올라가는 것은 처음·값이 바뀔 때만. 사본이 다시 와도 값이 같으면 다시 안 그림.
+// 열 때는 늘 수유량. 숫자는 움직임 없이 바로 보임. 사본이 다시 와도 값이 같으면 다시 안 그림.
 import { registerScreen, playScreen } from '../shell.js';
 import * as store from '../store.js';
 import { h } from '../ui/dom.js';
@@ -9,7 +9,6 @@ import { seg } from '../ui/seg.js';
 import { durText, md, dayStart, hhmmOf } from '../time.js';
 import { visibleBabies, babyVars } from './home/common.js';
 import { PERIODS, rangeLabel, compareLabel, vs, buildStats, barUnit, dot } from './stats-data.js';
-import { countUp, stopCount, resetCount } from './count-up.js';
 import { drawLines } from './chart.js';
 import { openRange } from './stats-range.js';
 import { customButtons } from './home/buttons.js';
@@ -41,7 +40,8 @@ const DASH = '–';
 const dur = (m) => (m > 0 ? durText(m) : DASH);
 const hmm = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 const sign = (c) => (c.pct === null || c.pct === 0 ? '' : c.up ? '+' : '−');
-const cnt = (v, fmt, key) => h('span', { class: 'cnt', 'data-count': String(v), 'data-fmt': fmt, 'data-key': key });
+// 큰 숫자: 바로 보임(세어 올리지 않음). 시간은 단위를 작게
+const cnt = (v, fmt) => { const n = Math.round(v); return h('span', { class: 'cnt' }, ...(fmt !== 'dur' ? [String(n)] : n <= 0 ? [DASH] : durText(n).split(/(시간|분)/).filter(Boolean).map((t) => (/[시분]/.test(t) ? h('small', {}, t) : t)))); };
 const none = () => h('div', { class: 'none' }, '기록 없음');
 const times = (n) => `${n}회`;
 const kg = (v) => `${v.toFixed(2)}kg`;
@@ -110,7 +110,7 @@ function board(c, model, cmp) {
     const v = h('b', { class: 'big' });
     if (c.big) { const b = c.big(r); v.append(b.text, h('small', {}, b.unit)); if (b.hot) v.classList.add('hot'); cell.append(v); return cell; }
     const [cur, prev] = c.pick(r), ch = vs(cur, prev);
-    v.append(cnt(cur, c.fmt, `${c.key}:${r.baby.id}`), c.unit ? h('small', {}, c.unit) : '');
+    v.append(cnt(cur, c.fmt), c.unit ? h('small', {}, c.unit) : '');
     cell.append(v);
     if (ch.pct !== null && ch.pct > 0) cell.append(h('em', { class: ch.up ? '' : 'dn' }, `${sign(ch)}${ch.pct}%`));
     return cell;
@@ -262,8 +262,7 @@ function render(force = false) {
   body.replaceChildren(...(!now1 ? [h('div', { class: 'card ghead2' }, headOf('그 외')), ...used.map((b) => otherCard(b, model))] : [model.rows.some((r) => r.has[now1.key]) ? board(now1, model, cmp) : null, graph(now1, model)].filter(Boolean)));
   const boxes = charts.map((c) => c.svg.getBoundingClientRect()); // 모두 잰 뒤에 그림
   charts.forEach((c, i) => c.draw(boxes[i].width, boxes[i].height));
-  body.dataset.ready = '0'; // 값 세어 올리기가 끝나면 1(시험이 기다리는 신호)
-  countUp(body, animate, () => { body.dataset.ready = '1'; });
+  body.dataset.ready = '1'; // 다 그림(시험이 기다리는 신호)
   if (animate) playScreen();
 }
 
@@ -275,7 +274,7 @@ function schedule() {
 
 registerScreen('stats', {
   mount(el) {
-    root = el; sig = ''; cat = 'feed'; resetCount(); // 열 때는 늘 수유량부터
+    root = el; sig = ''; cat = 'feed'; // 열 때는 늘 수유량부터
     build();
     unsub = store.subscribe(schedule);
     onResize = () => { clearTimeout(rt); rt = setTimeout(() => render(), 150); };
@@ -285,7 +284,7 @@ registerScreen('stats', {
   unmount() {
     unsub?.(); unsub = null;
     window.removeEventListener('resize', onResize);
-    clearTimeout(rt); stopCount();
+    clearTimeout(rt);
     root = null; parts = null; charts = [];
   },
 });
