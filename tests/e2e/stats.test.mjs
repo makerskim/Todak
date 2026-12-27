@@ -214,16 +214,15 @@ for (const [w, H, g] of [[390, 844, 10], [360, 740, 10], [375, 667, 8], [820, 11
   });
 }
 
-test('통계는 늘 수유량부터 열리고, 시간 숫자는 한 방향으로만 세며 옆으로 안 밀림', async () => {
+test('통계는 늘 수유량부터 열리고, 숫자는 세어 올리지 않고 바로 보임', async () => {
   const { page, errors } = await phone();
   await goStats(page); await settled(page);
-  const f = await page.evaluate(() => new Promise((done) => {
-    const out = [], t = performance.now(); document.querySelector('[data-cat=sleep]').click();
-    const look = () => { const e = document.querySelector('.board .big'), b = e.getBoundingClientRect(); out.push({ n: [...e.querySelectorAll('.dg')].map((x) => +x.textContent), at: [b.left, b.width].map(Math.round) }); if (performance.now() - t < 1000) requestAnimationFrame(look); else done(out); };
+  const seen = await page.evaluate(() => new Promise((done) => {
+    const out = new Set(), t = performance.now(); document.querySelector('[data-cat=sleep]').click();
+    const look = () => { out.add(document.querySelector('.board .big').textContent); if (performance.now() - t < 700) requestAnimationFrame(look); else done([...out]); };
     look();
   }));
-  assert.ok(f[0].n[0] < f.at(-1).n[0], '0부터 셈');
-  for (let i = 1; i < f.length; i++) { f[i].n.forEach((v, k) => assert.ok(v >= f[i - 1].n[k], '되돌아가지 않음')); assert.deepEqual(f[i].at, f[0].at, '자리 그대로'); }
+  assert.equal(seen.length, 1, '숫자가 안 바뀜'); assert.match(seen[0], /시간/);
   await page.locator('#tabbar [data-tab="today"]').click();
   await page.locator('#tabbar [data-tab="stats"]').click();
   assert.equal(await page.locator('.cat.sel').getAttribute('data-cat'), 'feed');
