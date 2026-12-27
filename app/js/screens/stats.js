@@ -1,6 +1,6 @@
 // 통계: 한 화면에 한 항목. 항목 버튼(수유량·수면·기저귀·체온·체중, 새 버튼 기록이 있으면 그 외)으로 바꿈. 그 옆(아래)에 기간(1주~1년·기간).
 // 위에 숫자 판, 아래에 꺾은선 그래프(제목·날짜·아기 고르기도 그래프 칸 안). 계산은 stats-data.js(→ stats.js)가 렌더마다 한 번. 새 카드(예: 그 외)는 CARDS 에 한 줄 더하면 됨.
-// 숫자가 세어 올라가는 것은 처음·바꿀 때만. 사본이 다시 와도 값이 같으면 다시 안 그림.
+// 열 때는 늘 수유량. 숫자가 세어 올라가는 것은 처음·값이 바뀔 때만. 사본이 다시 와도 값이 같으면 다시 안 그림.
 import { registerScreen, playScreen } from '../shell.js';
 import * as store from '../store.js';
 import { h } from '../ui/dom.js';
@@ -9,7 +9,7 @@ import { seg } from '../ui/seg.js';
 import { durText, md, dayStart, hhmmOf } from '../time.js';
 import { visibleBabies, babyVars } from './home/common.js';
 import { PERIODS, rangeLabel, compareLabel, vs, buildStats, barUnit, dot } from './stats-data.js';
-import { countUp, stopCount } from './count-up.js';
+import { countUp, stopCount, resetCount } from './count-up.js';
 import { drawLines } from './chart.js';
 import { openRange } from './stats-range.js';
 import { customButtons } from './home/buttons.js';
@@ -17,7 +17,7 @@ import { customButtons } from './home/buttons.js';
 const DAY = 86400e3;
 const KEY = 'bl.statsPeriod';
 let root = null, unsub = null, parts = null, onResize = null, rt = 0, queued = false;
-let cat = loadCat(), filter = null, sig = '', charts = [];
+let cat = 'feed', filter = null, sig = '', charts = [];
 let { per, custom } = loadPeriod();
 
 function loadPeriod() {
@@ -35,16 +35,13 @@ function savePeriod() {
   try { localStorage.setItem(KEY, JSON.stringify({ p: PERIODS[per][0], ...(custom || {}) })); } catch { /* 저장 못 해도 이번엔 그대로 */ }
 }
 
-const CAT_KEY = 'bl.statsItem';
-function loadCat() { try { return localStorage.getItem(CAT_KEY) || 'feed'; } catch { return 'feed'; } }
-function setCat(k) { cat = k; try { localStorage.setItem(CAT_KEY, k); } catch { /* 이번엔 그대로 */ } render(true); }
 const wideQ = window.matchMedia('(min-width:768px)'); // 태블릿
 
 const DASH = '–';
 const dur = (m) => (m > 0 ? durText(m) : DASH);
 const hmm = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 const sign = (c) => (c.pct === null || c.pct === 0 ? '' : c.up ? '+' : '−');
-const cnt = (v, fmt) => h('span', { class: 'cnt', 'data-count': String(v), 'data-fmt': fmt });
+const cnt = (v, fmt, key) => h('span', { class: 'cnt', 'data-count': String(v), 'data-fmt': fmt, 'data-key': key });
 const none = () => h('div', { class: 'none' }, '기록 없음');
 const times = (n) => `${n}회`;
 const kg = (v) => `${v.toFixed(2)}kg`;
@@ -113,7 +110,7 @@ function board(c, model, cmp) {
     const v = h('b', { class: 'big' });
     if (c.big) { const b = c.big(r); v.append(b.text, h('small', {}, b.unit)); if (b.hot) v.classList.add('hot'); cell.append(v); return cell; }
     const [cur, prev] = c.pick(r), ch = vs(cur, prev);
-    v.append(cnt(cur, c.fmt), c.unit ? h('small', {}, c.unit) : '');
+    v.append(cnt(cur, c.fmt, `${c.key}:${r.baby.id}`), c.unit ? h('small', {}, c.unit) : '');
     cell.append(v);
     if (ch.pct !== null && ch.pct > 0) cell.append(h('em', { class: ch.up ? '' : 'dn' }, `${sign(ch)}${ch.pct}%`));
     return cell;
@@ -220,7 +217,7 @@ function build() {
 function drawCats(cur, other) {
   const list = [...CARDS.map((c) => [c.key, c.ic, c.title]), ...(other ? [['other', 'blocks', '그 외']] : [])];
   parts.cats.style.setProperty('--n', list.length);
-  parts.cats.replaceChildren(...list.map(([k, ic, name]) => h('button', { type: 'button', class: 'cat tap' + (k === cur ? ' sel' : ''), 'data-cat': k, 'aria-pressed': String(k === cur), onclick: () => { if (k !== cur) setCat(k); } }, h('i', { html: icon(ic, 1.9) }), name)));
+  parts.cats.replaceChildren(...list.map(([k, ic, name]) => h('button', { type: 'button', class: 'cat tap' + (k === cur ? ' sel' : ''), 'data-cat': k, 'aria-pressed': String(k === cur), onclick: () => { if (k !== cur) cat = k; render(true); } }, h('i', { html: icon(ic, 1.9) }), name)));
 }
 
 function chips(babies) {
@@ -278,7 +275,7 @@ function schedule() {
 
 registerScreen('stats', {
   mount(el) {
-    root = el; sig = '';
+    root = el; sig = ''; cat = 'feed'; resetCount(); // 열 때는 늘 수유량부터
     build();
     unsub = store.subscribe(schedule);
     onResize = () => { clearTimeout(rt); rt = setTimeout(() => render(), 150); };

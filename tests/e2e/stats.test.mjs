@@ -202,9 +202,33 @@ for (const [w, H, g] of [[390, 844, 10], [360, 740, 10], [375, 667, 8], [820, 11
     await page.locator('#tabbar [data-tab="settings"]').click();
     await page.waitForSelector('.mecard');
     assert.deepEqual(await gaps(wide ? ['.mecard', '.cols'] : ['.mecard', '.kids', '.tgrid']), Array(wide ? 1 : 2).fill(g), '설정');
+    // 앱 이름 줄: 글씨 위(설정 칸까지)와 아래(탭 막대까지)의 빈 공간이 같음
+    const [up, down] = await page.evaluate(() => {
+      const text = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+      const f = document.querySelector('.foot2'), link = text(f.querySelector('.lk a')), cr = f.querySelector('.cr');
+      const last = cr.offsetHeight ? Math.max(link.bottom, text(cr).bottom) : link.bottom;
+      return [link.top - f.previousElementSibling.getBoundingClientRect().bottom, document.querySelector('#tabbar').getBoundingClientRect().top - last];
+    });
+    assert.ok(Math.abs(up - down) <= 1.5, `앱 이름 줄 위 ${up} · 아래 ${down}`);
     assert.deepEqual(await top('.mecard'), [edge, wide ? (w <= 900 ? 24 : 28) : w >= 380 ? 18 : 16], '설정 가장자리');
   });
 }
+
+test('통계는 늘 수유량부터 열리고, 시간 숫자는 한 방향으로만 세며 옆으로 안 밀림', async () => {
+  const { page, errors } = await phone();
+  await goStats(page); await settled(page);
+  const f = await page.evaluate(() => new Promise((done) => {
+    const out = [], t = performance.now(); document.querySelector('[data-cat=sleep]').click();
+    const look = () => { const e = document.querySelector('.board .big'), b = e.getBoundingClientRect(); out.push({ n: [...e.querySelectorAll('.dg')].map((x) => +x.textContent), at: [b.left, b.width].map(Math.round) }); if (performance.now() - t < 1000) requestAnimationFrame(look); else done(out); };
+    look();
+  }));
+  assert.ok(f[0].n[0] < f.at(-1).n[0], '0부터 셈');
+  for (let i = 1; i < f.length; i++) { f[i].n.forEach((v, k) => assert.ok(v >= f[i - 1].n[k], '되돌아가지 않음')); assert.deepEqual(f[i].at, f[0].at, '자리 그대로'); }
+  await page.locator('#tabbar [data-tab="today"]').click();
+  await page.locator('#tabbar [data-tab="stats"]').click();
+  assert.equal(await page.locator('.cat.sel').getAttribute('data-cat'), 'feed');
+  assert.deepEqual(errors, []);
+});
 
 test('기간 칸: 1주·3개월(태어난 날부터)·6개월·1년(주별), 머리 날짜와 비교 글자, 배경이 미끄러짐(동작 줄이기면 바로)', async () => {
   const { page, errors } = await phone();
