@@ -36,7 +36,10 @@ store.load();
 auth.initEndpoint();
 const ret = auth.finishKakao(); // 카카오에서 돌아왔으면 {code, pending}
 start();
-if (getKey()) auth.resume();
+if (getKey()) {
+  auth.resume();
+  if (auth.openedOtherLink()) toast('지금 기록으로 열림', { sub: '다른 기록은 로그아웃 뒤 열기' });
+}
 else if (ret) handleReturn(ret);
 
 // 새 버전 받기: 새 서비스 워커가 자리를 잡으면(controllerchange) 한 번 새로고침해 옛 화면이 남지 않게.

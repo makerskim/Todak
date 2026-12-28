@@ -105,7 +105,7 @@ export function start({ interval = 15000 } = {}) {
   const id = setInterval(tick, interval);
   if (id && typeof id.unref === 'function') id.unref();
   const onVis = () => { if (typeof document !== 'undefined' && document.visibilityState === 'visible') tick(); };
-  const onOnline = () => outbox.kick();
+  const onOnline = () => tick(); // 끊겼던 동안의 다른 기기 것도 바로 받음
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
   if (typeof window !== 'undefined') window.addEventListener('online', onOnline);
   tick();

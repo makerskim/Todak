@@ -6,6 +6,7 @@ import { call } from '../../api.js';
 import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { openSheet } from '../../ui/sheet.js';
+import { layer } from '../../back.js';
 import { hm, durText, relDay, ago } from '../../time.js';
 import { isTimedItem, unitOf } from './buttons.js';
 
@@ -90,6 +91,12 @@ export function sheet(baby, content, opts = {}) {
   return s;
 }
 export const sheetOpen = () => !!document.querySelector('.sheet:not(.closing)');
+/** 이 창을 닫고 다음 창을 엶. 열리기 전 잠깐 사이에 뒤로가기를 누르면 열지 않고, 다른 창을 이미 열었으면 겹쳐 열지 않음 */
+export function swap(s, open) {
+  if (!s.close(true)) return;
+  const t = setTimeout(() => { left(); if (!sheetOpen()) open(); }, 200);
+  const left = layer(() => clearTimeout(t));
+}
 
 export const button = (cls, label, onclick, attrs = {}) => h('button', { type: 'button', class: cls, onclick, ...attrs }, label);
 

@@ -1,6 +1,6 @@
 // 카카오 로그인 · 처음 시작 · 초대 참여 · 연결 코드 · 다른 기기에서 열기 링크. 화면은 screens/login.js, setup.js.
 // 홈 화면 앱 연결 코드는 설정 → 기기에서만 보인다(로그인 직후 화면 아래에 띄우던 줄은 없앰).
-import { call, setEndpoint, setKey, getEndpoint } from './api.js';
+import { call, setEndpoint, setKey, getKey, getEndpoint } from './api.js';
 import * as store from './store.js';
 import * as sync from './sync.js';
 import * as outbox from './outbox.js';
@@ -15,23 +15,33 @@ const ls = () => (typeof localStorage !== 'undefined' ? localStorage : null);
 export function readHash() {
   const p = new URLSearchParams(location.hash.replace(/^#/, ''));
   const out = {};
-  if (p.get('s')) out.s = p.get('s');
+  if (validAddress(p.get('s') || '')) out.s = p.get('s'); // 기록 서버 모양이 아닌 주소는 없는 것으로
   if (p.get('i')) out.i = p.get('i');
   return out;
 }
 
-/** 시작할 때: 주소 뒤 s, 없으면 저장된 주소를 쓴다. 쓸 주소를 돌려줌(없으면 ''). */
+/**
+ * 시작할 때 쓸 주소를 정해 돌려줌(없으면 ''). 로그인 전: 주소 뒤 s, 없으면 저장된 주소.
+ * 로그인된 기기: 늘 저장된 주소. 열쇠는 그 열쇠를 준 서버에만 보냄(남이 만든 링크를 열어도 열쇠가 딴 곳으로 가지 않게).
+ */
 export function initEndpoint() {
-  const url = readHash().s || (ls() && ls().getItem(ENDPOINT)) || '';
+  const link = readHash().s || '', saved = (ls() && ls().getItem(ENDPOINT)) || '';
+  const keep = !!(getKey() && saved), url = keep ? saved : link || saved;
+  if (keep && link && link !== saved) { otherLink = true; setUrl('#s=' + encodeURIComponent(saved)); }
   if (url) setEndpoint(url);
   return url;
 }
 
+let otherLink = false;
+/** 로그인된 채로 다른 기록의 링크를 열었는지(한 번만 true) */
+export const openedOtherLink = () => { const v = otherLink; otherLink = false; return v; };
+
 export const redirectUri = () => location.origin + location.pathname;
 
-/** 시트 주소 모양 확인: https:// 또는 시험용 http://127.0.0.1 */
+const REAL_EXEC = /^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/;
+/** 기록 서버 주소 모양 확인: 구글 앱스 스크립트 웹 앱 또는 시험용 http://127.0.0.1 */
 export function validAddress(s) {
-  return /^https:\/\/[^\s/]+\/\S*$/.test(s) || /^http:\/\/127\.0\.0\.1(:\d+)?(\/\S*)?$/.test(s);
+  return REAL_EXEC.test(s) || /^http:\/\/127\.0\.0\.1(:\d+)?(\/\S*)?$/.test(s);
 }
 
 /** 주소가 config에 답하는지 확인. 답하면 config, 아니면 null. 성공해도 저장은 로그인이 끝난 뒤. */
@@ -112,10 +122,11 @@ export async function afterLogin(res, how) {
 export function logout({ keepEndpoint = true } = {}) {
   if (stopSync) { stopSync(); stopSync = null; }
   outbox.reset();
+  outbox.clearSaved();
   setKey(null);
   const s = ls();
   store.clearSaved();
-  if (s) { s.removeItem('bl.outbox'); s.removeItem('bl.buttonsq'); s.removeItem('bl.remind.seen'); s.removeItem('bl.siri'); s.removeItem(PENDING); if (!keepEndpoint) s.removeItem(ENDPOINT); }
+  if (s) { s.removeItem('bl.buttonsq'); s.removeItem('bl.remind.seen'); s.removeItem('bl.siri'); s.removeItem(PENDING); if (!keepEndpoint) s.removeItem(ENDPOINT); }
   store.reset();
   if (!keepEndpoint) {
     setEndpoint('');
@@ -136,7 +147,6 @@ export function resume() {
 // 옛 서버(설정에 address가 없음)·관리자 아님·시험 주소면 하지 않음. 한 번 보냈으면 true.
 let addressSent = '';
 let updatePrompted = false;
-const REAL_EXEC = /^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/;
 export function rememberAddress() {
   const exec = getEndpoint();
   const st = store.state;

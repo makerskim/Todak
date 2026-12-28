@@ -6,7 +6,7 @@ import { icon } from '../../ui/icons.js';
 import { toast } from '../../ui/toast.js';
 import { hm } from '../../time.js';
 import { mlSheet } from './sheets.js';
-import { head, sheet, button, lastMl } from './common.js';
+import { head, sheet, button, lastMl, swap } from './common.js';
 
 let extras = null;
 /** Task 12: setMoreExtras((baby) => [{label:'지난 기록 추가', run(){...}}]) — 더보기 창 끝에 줄을 더함 */
@@ -18,7 +18,7 @@ const MORE_ICON = { 유축수유: 'bottle2', 유축: 'breast', 약: 'pill', 키:
 export function openMore(baby) {
   const now = Date.now();
   const more = extras ? (extras(baby) || []) : [];
-  const row = (label, fn) => h('button', { type: 'button', class: 'f tap', onclick: () => { if (s.close(true)) setTimeout(fn, 200); } },
+  const row = (label, fn) => h('button', { type: 'button', class: 'f tap', onclick: () => swap(s, fn) },
     h('span', { class: 'mi', html: icon(MORE_ICON[label] || 'plus') }), h('b', {}, label), h('span', { class: 'mc', html: icon('chev') }));
   const s = sheet(baby, h('div', { class: 'more' }, head(baby, `${baby.name} 더보기`, hm(now)),
     h('div', { class: 'fields' }, ITEMS.map((it) => row(it, () => OPEN[it](baby))), more.map((x) => row(x.label, () => x.run(baby))))));
