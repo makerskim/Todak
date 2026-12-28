@@ -2,13 +2,14 @@
 import { call, ApiError, NetworkError } from './api.js';
 import * as store from './store.js';
 
-const KEY = 'bl.outbox';
+const KEY = 'bl.outbox', SLOT = 'bl.op.';
 const BATCH = 20;
 const AUTO_END = { '모유': '수면', '수면': '모유' };
 const ls = () => (typeof localStorage !== 'undefined' ? localStorage : null);
 const uuid = () => globalThis.crypto.randomUUID();
 
-let queue = [];
+let queue = [], lastQ = 0;
+const slots = new Map(); // 제 칸에 저장해 둔 것: 동작 번호 → 저장한 글
 let running = null;
 let again = false;
 let failures = 0;
@@ -18,25 +19,50 @@ let onDropped = null;
 let beforeSend = null;
 let held = null;
 
-// 보낼 목록 저장. 자리가 없으면 사본 쪽 자리를 비우고 한 번 더. 그래도 안 되면 알림(목록은 메모리에 있어 이번엔 보냄).
+// 목록 전체는 bl.outbox에, 하나하나는 제 칸(bl.op.번호)에도 저장. 두 창을 함께 켜면 bl.outbox는 나중에 쓴 창의 것만 남으므로,
+// 켤 때 제 칸에만 있는 것을 다시 넣음. 칸이 있던 것(k)인데 칸이 없으면 다른 창이 이미 보낸 것이라 버림.
+const read = (s, key) => { try { return JSON.parse((s && s.getItem(key)) || 'null'); } catch { return null; } };
+
+function write(s) {
+  for (const op of queue) {
+    const text = JSON.stringify(op);
+    if (slots.get(op.opId) === text) continue;
+    try { s.setItem(SLOT + op.opId, JSON.stringify({ ...op, k: 1 })); op.k = 1; slots.set(op.opId, JSON.stringify(op)); } catch { /* 자리가 없으면 목록에만 */ }
+  }
+  const ids = new Set(queue.map((op) => op.opId));
+  s.setItem(KEY, JSON.stringify(queue));
+  for (const id of [...slots.keys()]) if (!ids.has(id)) { s.removeItem(SLOT + id); slots.delete(id); }
+}
+
+// 저장. 자리가 없으면 사본 쪽 자리를 비우고 한 번 더. 그래도 안 되면 알림(목록은 메모리에 있어 이번엔 보냄).
 function persist() {
   const s = ls();
   if (!s) return true;
-  const text = JSON.stringify(queue);
-  try { s.setItem(KEY, text); return true; } catch (e) {
-    if (store.makeRoom()) { try { s.setItem(KEY, text); return true; } catch { /* 아래 */ } }
+  try { write(s); return true; } catch (e) {
+    if (store.makeRoom()) { try { write(s); return true; } catch { /* 아래 */ } }
     store.saveFailed(e);
     return false;
   }
 }
 
+const savedSlots = (s) => { const out = []; for (let i = 0; s && i < (s.length || 0); i++) { const k = s.key(i); if (k && k.startsWith(SLOT)) out.push(k); } return out; };
+
 export function load() {
+  const s = ls(), list = read(s, KEY), keys = savedSlots(s);
+  queue = (Array.isArray(list) ? list : []).filter((op) => op && op.opId && (!op.k || read(s, SLOT + op.opId)));
+  const known = new Set(queue.map((op) => op.opId));
+  for (const k of keys) { const op = read(s, k); if (op && op.opId && !known.has(op.opId)) queue.push(op); }
+  queue.sort((x, y) => (x.q || 0) - (y.q || 0)); // 누른 차례대로
+  slots.clear();
+  for (const op of queue) if (op.k) slots.set(op.opId, JSON.stringify(op));
+}
+/** 저장된 보낼 목록 지우기(나가기) */
+export function clearSaved() {
   const s = ls();
-  try { queue = JSON.parse((s && s.getItem(KEY)) || '[]'); } catch (e) { queue = []; }
-  if (!Array.isArray(queue)) queue = [];
+  if (s) for (const k of [KEY, ...savedSlots(s)]) s.removeItem(k);
 }
 export function reset() {
-  queue = []; running = null; again = false; failures = 0;
+  queue = []; slots.clear(); running = null; again = false; failures = 0;
   if (timer) clearTimeout(timer);
   timer = null;
 }
@@ -52,7 +78,7 @@ export function setHeld(fn) { held = fn; }
 
 // undo = { remove: [id], restore: [rec] }: 서버가 거절하면 사본을 이 모양으로 되돌림(op와 함께 저장).
 export function enqueue(op, undo) {
-  const full = { ...op, opId: uuid() };
+  const full = { ...op, opId: uuid(), q: (lastQ = Math.max(Date.now(), lastQ + 0.001)) };
   if (undo) full.undo = undo;
   queue.push(full);
   persist();

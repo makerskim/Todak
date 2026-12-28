@@ -159,6 +159,22 @@ test('초대 없이 가족이 아닌 사람: 가족이 아님 안내, 이상한 
   } finally { await ctx.close(); }
 });
 
+test('로그인된 기기에서 다른 기록의 링크를 열어도: 열쇠는 원래 서버에만 보내고 그대로 쓰며, 구글 서버가 아닌 주소는 무시', async () => {
+  const { ctx, page } = await phone();
+  try {
+    const sent = [];
+    await ctx.route('http://127.0.0.1:9/**', (r) => { sent.push(r.request().postData()); r.abort(); });
+    await page.goto(srv.url);
+    await page.evaluate(([k, e]) => { localStorage.setItem('bl.key', k); localStorage.setItem('bl.endpoint', e); }, [shared.key, srv.execUrl]);
+    await page.goto(`${srv.url}/?x#s=${encodeURIComponent('http://127.0.0.1:9/exec')}`);
+    await page.getByText('지금 기록으로 열림').waitFor();
+    assert.deepEqual(sent, []);
+    assert.equal(new URL(page.url()).hash, '#s=' + encodeURIComponent(srv.execUrl));
+    assert.equal(await lsGet(page, 'bl.endpoint'), srv.execUrl);
+    assert.equal(await page.evaluate(async () => (await import('/js/auth.js')).validAddress('https://example.com/macros/s/x/exec')), false);
+  } finally { await ctx.close(); }
+});
+
 test('카카오 돌아온 주소의 state가 다르면 무시하고 주소만 정리', async () => {
   const { ctx, page } = await phone();
   try {

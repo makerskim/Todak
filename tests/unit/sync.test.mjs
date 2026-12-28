@@ -7,6 +7,8 @@ globalThis.localStorage = {
   getItem: (k) => (mem.has(k) ? mem.get(k) : null),
   setItem: (k, v) => mem.set(k, String(v)),
   removeItem: (k) => mem.delete(k),
+  key: (i) => [...mem.keys()][i] ?? null,
+  get length() { return mem.size; },
 };
 // 결정적 id
 let uid = 0;
@@ -144,6 +146,25 @@ test('앱 재시작: 남은 목록과 사본이 다시 읽히고 다시 보내�
   const ops = calls.find((c) => c.body.a === 'ops').body.ops;
   assert.deepEqual(ops.map((o) => o.opId), sentOpIds);
   assert.equal(OUTBOX.size(), 0);
+});
+
+test('두 창: 다른 창이 목록을 덮어써도 다음에 켤 때 누른 차례대로 살아나고, 다른 창이 보낸 것은 다시 보내지 않음', async () => {
+  online = false;
+  SYNC.toggle('b1', '분유'); SYNC.toggle('b1', '소변');
+  await SYNC.flushNow();
+  const [a, b] = OUTBOX.peek().map((o) => o.opId);
+  mem.set('bl.outbox', '[]'); // 다른 창이 제 목록으로 덮어씀
+  OUTBOX.reset(); OUTBOX.load();
+  assert.deepEqual(OUTBOX.peek().map((o) => o.opId), [a, b]);
+  OUTBOX.enqueue({ t: 'delete', id: 'z' });
+  mem.delete('bl.op.' + a); // 다른 창이 첫째를 보냄
+  OUTBOX.reset(); OUTBOX.load();
+  assert.deepEqual(OUTBOX.peek().map((o) => o.t), ['toggle', 'delete']);
+  online = true;
+  await OUTBOX.flush();
+  assert.equal([...mem.keys()].some((k) => k.startsWith('bl.op.')), false);
+  OUTBOX.enqueue({ t: 'delete', id: 'z' }); OUTBOX.clearSaved();
+  assert.equal([...mem.keys()].some((k) => k.startsWith('bl.op.') || k === 'bl.outbox'), false);
 });
 
 test('받아온 삭제 기록은 사본에서 지워짐', async () => {

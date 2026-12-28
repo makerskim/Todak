@@ -113,3 +113,34 @@ test('버튼 끌기(손가락): 끌면 자리만 바뀌고 켜기는 그대로, 
   assert.equal(await page.locator('[data-btn="모유"]').getAttribute('aria-checked'), 'false');
   assert.deepEqual(errors, []);
 });
+
+test('모아보기로 넘어가는 사이: 뒤로가기면 열리지 않고, 다른 창을 열면 겹쳐 열리지 않음', async () => {
+  const { page, errors } = await phone();
+  const tap = (sel, text) => page.evaluate(([q, t]) => [...document.querySelectorAll(q)].find((b) => b.textContent.includes(t)).click(), [sel, text]);
+  await view(page, 'home');
+  await tap('.view button', '특이사항'); await page.waitForSelector('.sheet:not(.closing)'); await page.waitForTimeout(300);
+  await tap('.sheet:not(.closing) button', '모아보기'); await page.waitForTimeout(50); await back(page); await page.waitForTimeout(500);
+  assert.equal(await sheets(page), 0); await depth(page, 1);
+  await tap('.view button', '특이사항'); await page.waitForTimeout(300);
+  await tap('.sheet:not(.closing) button', '모아보기'); await tap('.view button', '체온'); await page.waitForTimeout(500);
+  assert.equal(await sheets(page), 1); await depth(page, 2);
+  assert.match(await page.locator('.sheet:not(.closing)').innerText(), /체온/);
+  await back(page); await page.waitForTimeout(200); assert.equal(await sheets(page), 0); await depth(page, 1);
+  await tap('.view button', '특이사항'); await page.waitForTimeout(300);
+  await tap('.sheet:not(.closing) button', '모아보기'); await page.getByText('특이사항 모아보기').waitFor(); await depth(page, 2);
+  assert.deepEqual(errors, []);
+});
+
+test('두 기기: 한쪽에서 넣고 고치고 지운 것이 다른 쪽 화면에 저절로(15초 안) 나타나고, 인터넷이 돌아오면 바로', { timeout: 90000 }, async () => {
+  const a = await phone(), b = await phone({ width: 1180, height: 820 });
+  const edit = (p, fn, ...x) => p.page.evaluate(async ([f, x]) => { const m = await import('/js/sync.js'); return m[f](...x); }, [fn, x]);
+  const until = async (p, fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn(await p.page.evaluate(async () => (await import('/js/store.js')).list()))) return; await p.page.waitForTimeout(100); } assert.fail('다른 기기에 안 나타남'); };
+  const babyId = await a.page.evaluate(async () => (await import('/js/store.js')).state.babies[0].id);
+  const rec = await edit(a, 'addRecord', { babyId, item: '특이사항', start: Date.now(), memo: '공유' });
+  await until(b, (l) => l.some((r) => r.id === rec.id), 17000);
+  await edit(b, 'updateRecord', rec.id, { memo: '고침' });
+  await until(a, (l) => l.some((r) => r.id === rec.id && r.memo === '고침'), 17000);
+  await b.ctx.setOffline(true); await edit(a, 'deleteRecord', rec.id); await b.page.waitForTimeout(500); await b.ctx.setOffline(false);
+  await until(b, (l) => !l.some((r) => r.id === rec.id), 3000);
+  assert.deepEqual([...a.errors, ...b.errors], []);
+});

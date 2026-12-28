@@ -7,7 +7,8 @@
   "fonts": "node tools/copy-fonts.mjs",
   "icons": "node tools/make-icons.mjs",
   "sw:version": "node tools/sw-version.mjs",
-  "sim": "node tests/sim/screens.mjs & node tests/sim/records.mjs; wait",
+  "sim": "node tests/sim/screens.mjs & node tests/sim/back.mjs & node tests/sim/network.mjs & node tests/sim/records.mjs; wait",
+  "check": "node tools/check.mjs",
   "release": "node tools/release.mjs"
  },
  "devDependencies": {

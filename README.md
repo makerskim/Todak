@@ -13,4 +13,5 @@
 - `npm test`: 계산·서버 시험
 - `npm run test:e2e`: 실제 브라우저 화면 시험
 - `npm run sim`: 무작위 기록으로 화면과 기록 계산을 흔들어 보는 모의실험
+- `npm run check`: 올리기 전 전체 검사(모든 시험 + 모의실험, 약 20분). 하나라도 걸리면 올리지 않음
 - 앱 파일을 고친 뒤에는 `npm run sw:version`, 올릴 때는 `npm run release`(큰 변화는 `npm run release -- big`)

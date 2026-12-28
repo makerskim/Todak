@@ -3,7 +3,7 @@ import * as sync from '../../sync.js';
 import { h } from '../../ui/dom.js';
 import { toast } from '../../ui/toast.js';
 import { hm, md } from '../../time.js';
-import { head, sheet, button, mine } from './common.js';
+import { head, sheet, button, mine, swap } from './common.js';
 
 const ITEM = '특이사항';
 const notes = (babyId) => mine(babyId).filter((r) => r.item === ITEM).sort((a, b) => b.start - a.start);
@@ -23,7 +23,7 @@ export function openWrite(baby, item = ITEM) {
   });
   ta.addEventListener('input', () => save.classList.toggle('off', !ta.value.trim()));
   const s = sheet(baby, h('div', {}, head(baby, `${baby.name} ${item}`, `${md(now)} ${hm(now)}`), ta,
-    isNote ? h('div', { class: 'row2' }, button('cta soft tap', '모아보기', () => { if (s.close(true)) setTimeout(() => openAll(baby), 200); }), save) : save));
+    isNote ? h('div', { class: 'row2' }, button('cta soft tap', '모아보기', () => swap(s, () => openAll(baby))), save) : save));
 }
 
 export function openAll(baby) {
@@ -40,5 +40,5 @@ export function openAll(baby) {
     toast(`${baby.name} 특이사항 공유`, { sub: `${L.length}건` });
   };
   const s = sheet(baby, h('div', {}, head(baby, `${baby.name} 특이사항 모아보기`, `${L.length}건 · 최근 순`), list,
-    h('div', { class: 'row2' }, button('cta soft tap', '추가', () => { if (s.close(true)) setTimeout(() => openWrite(baby), 200); }), button('cta tap', '공유', share))));
+    h('div', { class: 'row2' }, button('cta soft tap', '추가', () => swap(s, () => openWrite(baby))), button('cta tap', '공유', share))));
 }
