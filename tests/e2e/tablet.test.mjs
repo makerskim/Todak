@@ -396,7 +396,7 @@ test('타일 안 글: 마지막 기록 한 줄, 38.0도 이상은 경고 색, �
       const card = (name) => page.locator('.tcard', { has: page.locator('.bn', { hasText: new RegExp(`^${name}$`) }) });
       const tile = (name, item) => card(name).locator(`.tl8[data-item="${item}"]`);
       const lines = async (name, item) => (await tile(name, item).innerText()).split('\n').map((x) => x.trim()).filter(Boolean);
-      assert.deepEqual(await lines('하준', '분유'), ['분유', '120ml', '2시간 40분 전']);
+      assert.deepEqual(await lines('하준', '분유'), ['분유', '120ml', '3시간 전']); // 수유는 시작부터 셈
       assert.deepEqual(await lines('하준', '수면'), ['수면', '진행 중', '21:05 시작']);
       assert.deepEqual(await lines('하준', '소변'), ['소변', '양 · 중', '40분 전']);
       assert.deepEqual(await lines('하준', '대변'), ['대변', '소 · 노랑 · 보통', '5시간 전']);

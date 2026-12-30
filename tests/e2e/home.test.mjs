@@ -299,7 +299,7 @@ test('진행 중이 없으면 가장 최근 기록(항목 무엇이든) + [수�
   assert.equal(await d.locator('.lab').textContent(), '소변');
   assert.equal(await d.locator('.when').textContent(), '02:42 (30분 전)');
   assert.deepEqual(await d.locator('button').allInnerTexts(), ['수정']);
-  assert.equal((await done(page, '서아').locator('.when').textContent()).replace(/ \(.*\)$/, ''), '02:32 – 02:47');
+  assert.equal(await done(page, '서아').locator('.when').textContent(), '02:32 – 02:47 (40분 전)', '수유는 시작부터 셈');
   assert.equal(await done(page, '서아').locator('.val').textContent(), '15분');
   await page.clock.runFor(61e3);
   assert.equal(await d.locator('.when').textContent(), '02:42 (31분 전)', '1분마다 갱신');

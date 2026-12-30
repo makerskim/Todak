@@ -7,6 +7,7 @@ import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { openSheet } from '../../ui/sheet.js';
 import { layer } from '../../back.js';
+import { FEEDS } from '../../autosleep.js';
 import { hm, durText, relDay, ago } from '../../time.js';
 import { isTimedItem, unitOf } from './buttons.js';
 
@@ -104,6 +105,8 @@ export const button = (cls, label, onclick, attrs = {}) => h('button', { type: '
 export const mine = (babyId) => store.list().filter((r) => r.babyId === babyId);
 export const liveOf = (babyId) => mine(babyId).filter((r) => r.end === null && isTimedItem(r.item)).sort((a, b) => a.start - b.start);
 const when = (r) => r.end ?? r.start;
+/** "얼마 전"을 세는 때: 수유는 시작부터(수유 간격과 같게), 수면 등 나머지 시간 기록은 끝부터 */
+export const agoFrom = (r) => (FEEDS.includes(r.item) ? r.start : when(r));
 /** 그 아기의 가장 최근 기록(항목 무엇이든, 진행 중인 것은 뺌) */
 export const latest = (babyId) => mine(babyId).filter((r) => !(isTimedItem(r.item) && r.end === null))
   .sort((a, b) => when(b) - when(a))[0] || null;
@@ -137,7 +140,7 @@ export function doneLines(r, now) {
   const agoOf = (t) => (now - t < MIN ? '방금' : ago(now - t));
   if (isTimedItem(r.item) && r.end !== null) {
     const dur = durText((r.end - r.start) / MIN);
-    return { value: typeof r.ml === 'number' ? `${r.ml}ml · ${dur}` : dur, when: `${pre}${hm(r.start)} – ${hm(r.end)} (${agoOf(r.end)})` };
+    return { value: typeof r.ml === 'number' ? `${r.ml}ml · ${dur}` : dur, when: `${pre}${hm(r.start)} – ${hm(r.end)} (${agoOf(agoFrom(r))})` };
   }
   const t = doneText(r, now);
   const when = `${pre}${hm(r.start)} (${agoOf(r.start)})`;
