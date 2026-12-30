@@ -4,7 +4,7 @@ import * as store from '../../store.js';
 import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { hm, clock, dPlus, milestone, durText, relDay, md, ago } from '../../time.js';
-import { babyVars, photoAva, liveOf, doneLines, pooText, button, MIN } from './common.js';
+import { babyVars, photoAva, liveOf, doneLines, pooText, button, agoFrom, MIN } from './common.js';
 import { homeButtons, itemOf, isTimedItem } from './buttons.js';
 import { plan, sizes, tsize } from './layout.js';
 
@@ -21,7 +21,7 @@ export function tileInfo(btn, mine, now) {
     if (run) return { on: true, v: '진행 중', w: `${hm(run.start)} 시작` };
     const r = rs.sort((a, b) => b.end - a.end)[0];
     if (!r) return none;
-    return { v: typeof r.ml === 'number' ? `${r.ml}ml` : durText((r.end - r.start) / MIN), w: whenText(r.end, now) };
+    return { v: typeof r.ml === 'number' ? `${r.ml}ml` : durText((r.end - r.start) / MIN), w: whenText(agoFrom(r), now) };
   }
   const r = rs.sort((a, b) => b.start - a.start)[0];
   if (!r) return none;
